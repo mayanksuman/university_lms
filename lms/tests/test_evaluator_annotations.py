@@ -37,15 +37,16 @@ class TestEvaluatorAnnotations(BaseTestUtils):
 		frappe.set_user(self.student.name)
 		doc = self._new_submission()
 		doc.evaluator_annotations = INK_PAYLOAD
-		doc.insert()
-		self.assertIsNone(self._stored(doc))
+		with self.assertRaises(frappe.PermissionError):
+			doc.insert()
 
 	def test_student_cannot_write_annotations_on_update(self):
 		frappe.set_user(self.student.name)
 		doc = self._new_submission()
 		doc.insert()
 		doc.evaluator_annotations = INK_PAYLOAD
-		doc.save()
+		with self.assertRaises(frappe.PermissionError):
+			doc.save()
 		self.assertIsNone(self._stored(doc))
 
 	def test_student_update_keeps_the_evaluators_annotations(self):
@@ -58,7 +59,12 @@ class TestEvaluatorAnnotations(BaseTestUtils):
 		doc = frappe.get_doc("LMS Assignment Submission", doc.name)
 		doc.evaluator_annotations = "{}"
 		doc.answer = "edited answer"
-		doc.save()
+		with self.assertRaises(frappe.PermissionError):
+			doc.save()
+		self.assertEqual(self._stored(doc), INK_PAYLOAD)
+		doc = frappe.get_doc("LMS Assignment Submission", doc.name)
+		doc.answer = "edited answer"
+		doc.save()  # the answer alone is theirs to change
 		self.assertEqual(self._stored(doc), INK_PAYLOAD)
 
 	def test_privileged_user_can_write_annotations(self):

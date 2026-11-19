@@ -44,6 +44,7 @@ from frappe.utils.password import get_decrypted_password, remove_encrypted_passw
 from frappe.utils.response import Response
 from pypika import functions as fn
 
+from lms.lms.assessment_marks import compute_exercise_marks, exercise_status
 from lms.lms.bulk_enrollment import (
 	can_enroll_others,
 	can_record_payments,
@@ -3403,7 +3404,8 @@ def make_new_exercise_submission(exercise: str, code: str):
 	for row in rows:
 		submission.append("test_cases", row)
 
-	submission.status = get_exercise_status(rows)
+	submission.status = exercise_status(exercise, rows)
+	submission.obtained_marks = compute_exercise_marks(exercise, rows)
 	submission.flags.graded_on_server = True
 	submission.insert()
 	return submission.name
@@ -3419,11 +3421,16 @@ def update_exercise_submission(submission: str, code: str):
 	# Run against the submission's own exercise, never one named in the request.
 	rows, stored_code = run_submitted_code(exercise, code)
 	update_test_cases(rows, submission)
-	status = get_exercise_status(rows)
+	status = exercise_status(exercise, rows)
 	frappe.db.set_value(
 		"LMS Programming Exercise Submission",
 		submission,
-		{"status": status, "code": stored_code, "full_code": stored_code == code},
+		{
+			"status": status,
+			"code": stored_code,
+			"full_code": stored_code == code,
+			"obtained_marks": compute_exercise_marks(exercise, rows),
+		},
 	)
 
 

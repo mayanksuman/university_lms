@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.assessment_marks import apply_exercise_marks
 from lms.lms.permissions import can_review_submission, is_site_administrator
 from lms.lms.utils import has_moderator_role
 
@@ -12,6 +13,7 @@ from lms.lms.utils import has_moderator_role
 class LMSProgrammingExerciseSubmission(Document):
 	def validate(self):
 		self.validate_grading_source()
+		apply_exercise_marks(self)
 
 	def validate_grading_source(self):
 		"""A learner's row is written only by create_programming_exercise_submission,

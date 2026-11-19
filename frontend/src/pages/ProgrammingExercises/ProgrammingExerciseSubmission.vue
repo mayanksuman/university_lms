@@ -55,6 +55,9 @@
 				@run="submitCode"
 				@reset="resetCode"
 			>
+				<template #status>
+					<SubmissionMarks :submission="submissionDoc" />
+				</template>
 				<template #editor>
 					<ExerciseCodeEditor
 						:modelValue="code"
@@ -81,6 +84,7 @@ import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
+import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ExerciseCodeEditor from '@/components/ProgrammingExercises/ExerciseCodeEditor.vue'
 import ExerciseWorkspace from '@/components/ProgrammingExercises/ExerciseWorkspace.vue'
 import ExerciseWorkspaceSkeleton from '@/components/ProgrammingExercises/ExerciseWorkspaceSkeleton.vue'
