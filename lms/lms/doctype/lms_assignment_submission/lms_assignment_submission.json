@@ -20,6 +20,8 @@
   "section_break_ydgh",
   "column_break_oqqy",
   "status",
+  "obtained_marks",
+  "max_marks",
   "question",
   "column_break_tbnv",
   "comments",
@@ -83,6 +85,24 @@
    "fieldtype": "Select",
    "label": "Status",
    "options": "Pass\nFail\nNot Graded\nNot Applicable"
+  },
+  {
+   "default": "0",
+   "description": "Set by the evaluator; at most the assignment's max marks. Two decimal places. Learners cannot write it.",
+   "fieldname": "obtained_marks",
+   "fieldtype": "Float",
+   "label": "Obtained Marks",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "description": "The assignment's max marks, fetched.",
+   "fetch_from": "assignment.max_marks",
+   "fieldname": "max_marks",
+   "fieldtype": "Float",
+   "label": "Max Marks",
+   "precision": "2",
+   "read_only": 1
   },
   {
    "fieldname": "comments",

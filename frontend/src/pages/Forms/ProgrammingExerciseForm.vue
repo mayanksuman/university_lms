@@ -146,6 +146,12 @@
 				:options="languageOptions"
 				:required="true"
 			/>
+			<MaxMarksInput v-model="exercise.max_marks" variant="outline" />
+			<PassingPercentageInput
+				v-if="exercise.max_marks > 0"
+				v-model="exercise.passing_percentage"
+				variant="outline"
+			/>
 		</div>
 	</fieldset>
 </template>
@@ -165,6 +171,8 @@ import {
 import type { FrappeResourceError } from 'frappe-ui'
 import { ProgrammingExercise, TestCase } from '@/types'
 import ChildTable from '@/components/Controls/ChildTable.vue'
+import MaxMarksInput from '@/components/MaxMarksInput.vue'
+import PassingPercentageInput from '@/components/PassingPercentageInput.vue'
 import ExerciseCodeEditor from '@/components/ProgrammingExercises/ExerciseCodeEditor.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -259,6 +267,8 @@ type ExerciseForm = {
 	language: 'Python' | 'JavaScript'
 	problem_statement: string
 	starter_code: string
+	max_marks: number
+	passing_percentage: number
 }
 
 const emptyExercise = (): ExerciseForm => ({
@@ -266,6 +276,8 @@ const emptyExercise = (): ExerciseForm => ({
 	language: 'Python',
 	problem_statement: '',
 	starter_code: '',
+	max_marks: 0,
+	passing_percentage: 30,
 })
 
 const exercise = ref<ExerciseForm>(emptyExercise())
@@ -290,6 +302,8 @@ const formPayload = () => ({
 	language: exercise.value.language,
 	problem_statement: exercise.value.problem_statement,
 	starter_code: exercise.value.starter_code,
+	max_marks: exercise.value.max_marks,
+	passing_percentage: exercise.value.passing_percentage,
 	test_cases: completeRows().map((row, index) => ({
 		input: row.input,
 		expected_output: row.expected_output,
@@ -363,6 +377,9 @@ watch(
 			language: doc.language,
 			problem_statement: doc.problem_statement,
 			starter_code: doc.starter_code ?? '',
+			max_marks: (doc as { max_marks?: number }).max_marks ?? 0,
+			passing_percentage:
+				(doc as { passing_percentage?: number }).passing_percentage ?? 30,
 		}
 		testCaseRows.value = (doc.test_cases || []).map((row: TestCase) => ({
 			input: row.input,

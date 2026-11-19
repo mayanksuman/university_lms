@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.assessment_marks import round_max_marks
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.utils import generate_slug
@@ -18,6 +19,7 @@ class LMSProgrammingExercise(RenamableAssessment, AuthoredDocument, Document):
 
 	def validate(self):
 		self.validate_test_cases()
+		round_max_marks(self)
 
 	def validate_test_cases(self):
 		if not self.test_cases:

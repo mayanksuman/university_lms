@@ -213,6 +213,10 @@
 								}}
 							</p>
 						</div>
+						<SubmissionMarks
+							v-if="user.data?.name == submissionDoc?.owner"
+							:submission="submissionDoc"
+						/>
 
 						<div
 							v-if="
@@ -235,11 +239,17 @@
 								{{ __('Grading') }}
 							</div>
 							<FormControl
-								v-if="submissionDoc"
+								v-if="submissionDoc && !(Number(assignment.data?.max_marks) > 0)"
 								v-model="submissionDoc.status"
 								:label="__('Grade')"
 								type="select"
 								:options="submissionStatusOptions"
+							/>
+							<AssignmentObtainedMarks
+								v-if="submissionDoc"
+								:submission="submissionDoc"
+								:assignment="assignment.data"
+								:resource="submissionResource"
 							/>
 							<div>
 								<InputLabel
@@ -324,6 +334,8 @@ import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
+import AssignmentObtainedMarks from '@/components/AssignmentObtainedMarks.vue'
+import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
 import { firstLoadError } from '@/utils/loadError'
@@ -349,6 +361,8 @@ interface AssignmentDetails extends ScheduledAssessment {
 	title: string
 	question: string
 	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video'
+	max_marks?: number | null
+	passing_percentage?: number | null
 }
 
 interface SubmissionDoc {

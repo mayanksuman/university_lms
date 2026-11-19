@@ -8,6 +8,8 @@
   "exercise",
   "exercise_title",
   "status",
+  "obtained_marks",
+  "max_marks",
   "column_break_jkjs",
   "member",
   "member_name",
@@ -49,6 +51,24 @@
    "fieldtype": "Select",
    "label": "Status",
    "options": "\nPassed\nFailed"
+  },
+  {
+   "default": "0",
+   "description": "Computed from the test cases passed, or set by a reviewer; at most the exercise's max marks. Two decimal places. Learners cannot write it.",
+   "fieldname": "obtained_marks",
+   "fieldtype": "Float",
+   "label": "Obtained Marks",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "description": "The exercise's max marks, fetched.",
+   "fetch_from": "exercise.max_marks",
+   "fieldname": "max_marks",
+   "fieldtype": "Float",
+   "label": "Max Marks",
+   "precision": "2",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_jkjs",

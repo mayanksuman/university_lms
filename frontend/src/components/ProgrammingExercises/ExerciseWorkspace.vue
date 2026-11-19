@@ -16,6 +16,7 @@
 			>
 				{{ __(submissionStatus) }}
 			</Badge>
+			<slot name="status" />
 			<Button
 				variant="ghost"
 				size="sm"

@@ -89,6 +89,7 @@
 					/>
 				</div>
 			</fieldset>
+			<AssignmentGradingFields :assignment="assignment" :disabled="!canEdit" />
 		</template>
 		<template #actions>
 			<HeaderButton
@@ -124,6 +125,8 @@ import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
+import AssignmentGradingFields from '@/components/AssignmentGradingFields.vue'
+import { gradingFields } from '@/utils/assignmentGrading'
 import { useFormRoute } from '@/composables/useFormRoute'
 import Link from '@/components/Controls/Link.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
@@ -186,6 +189,8 @@ interface AssignmentFields {
 	enable_scheduling: number
 	schedule_start: string | null
 	schedule_end: string | null
+	max_marks?: number
+	passing_percentage?: number
 }
 
 const assignment = reactive<AssignmentFields>({
@@ -243,6 +248,7 @@ watch(
 		assignment.enable_scheduling = doc.enable_scheduling ? 1 : 0
 		assignment.schedule_start = doc.schedule_start || null
 		assignment.schedule_end = doc.schedule_end || null
+		Object.assign(assignment, gradingFields(doc))
 	},
 	{ immediate: true }
 )

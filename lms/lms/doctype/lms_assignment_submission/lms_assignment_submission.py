@@ -7,6 +7,7 @@ from frappe.desk.doctype.notification_log.notification_log import make_notificat
 from frappe.model.document import Document
 from frappe.utils import validate_url
 
+from lms.lms.assessment_marks import apply_assignment_marks, refuse_learner_grading
 from lms.lms.evaluator_annotations import guard_evaluator_annotations
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import ADMIN_SITE_ROLES, can_grade
@@ -22,8 +23,10 @@ class LMSAssignmentSubmission(Document):
 	def validate(self):
 		self.enforce_member_ownership()
 		self.enforce_assignment_access()
+		refuse_learner_grading(self)  # fork: lms/lms/assessment_marks.py
 		self.enforce_grading_permission()
 		guard_evaluator_annotations(self)
+		apply_assignment_marks(self)
 		self.sanitize_rich_text_fields()
 		self.validate_schedule_window()
 		self.validate_duplicates()
