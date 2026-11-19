@@ -82,7 +82,6 @@ class TestAssignmentMarks(BaseTestUtils):
 		grade_submission(doc.name, 15.5)
 		frappe.set_user(self.student.name)
 		doc = frappe.get_doc("LMS Assignment Submission", doc.name)
-		doc.answer = "edited"
 		doc.obtained_marks = 20
 		with self.assertRaises(frappe.PermissionError):
 			doc.save()
