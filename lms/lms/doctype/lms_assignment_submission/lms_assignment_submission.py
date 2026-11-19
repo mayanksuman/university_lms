@@ -8,6 +8,11 @@ from frappe.model.document import Document
 from frappe.utils import validate_url
 
 from lms.lms.assessment_marks import apply_assignment_marks, refuse_learner_grading
+from lms.lms.assignment_attachment import (
+	keep_graded_attachment,
+	remove_replaced_attachment,
+	validate_attachment_type,
+)
 from lms.lms.evaluator_annotations import guard_evaluator_annotations
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import ADMIN_SITE_ROLES, can_grade
@@ -32,6 +37,8 @@ class LMSAssignmentSubmission(Document):
 		self.validate_duplicates()
 		self.validate_url()
 		self.validate_audio_attachment()
+		validate_attachment_type(self)
+		keep_graded_attachment(self)
 		validate_attachable_file(self, "assignment_attachment")
 		self.validate_status()
 
@@ -127,6 +134,7 @@ class LMSAssignmentSubmission(Document):
 
 	def on_update(self):
 		self.validate_private_attachments()
+		remove_replaced_attachment(self)
 		self.complete_lessons_on_pass()
 
 	def complete_lessons_on_pass(self):

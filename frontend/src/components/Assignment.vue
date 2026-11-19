@@ -573,7 +573,7 @@ const saveSubmission = (file: { file_url: string }): void => {
 const getType = (): string[] | undefined => {
 	const type = assignment.data?.type
 	if (type == 'Image') {
-		return ['image/*']
+		return ['.png', '.jpg', '.jpeg', 'image/png', 'image/jpeg']
 	} else if (type == 'Document') {
 		return [
 			'.doc',
@@ -581,6 +581,8 @@ const getType = (): string[] | undefined => {
 			'.xml',
 			'application/msword',
 			'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+			'.odt',
+			'application/vnd.oasis.opendocument.text',
 		]
 	} else if (type == 'PDF') {
 		return ['.pdf']
