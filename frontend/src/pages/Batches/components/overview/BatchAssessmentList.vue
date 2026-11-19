@@ -45,6 +45,19 @@
 				<span class="min-w-0 flex-1 truncate text-p-base text-ink-gray-8">
 					{{ row.title || row.assessment_name }}
 				</span>
+				<!-- fork: the batch's own evaluator and window (lms/lms/batch_assessment.py) -->
+				<span
+					v-if="batchName && !draft"
+					class="flex shrink-0 items-center gap-3 text-p-sm text-ink-gray-7"
+				>
+					<BatchAssessmentSettingCell
+						v-for="column in SETTING_CELLS"
+						:key="column"
+						:batch="batchName"
+						:column="column"
+						:row="row"
+					/>
+				</span>
 				<Button
 					variant="ghost"
 					size="sm"
@@ -83,6 +96,9 @@ import {
 	assessmentTypes,
 	type BatchAssessment,
 } from '@/pages/Batches/components/overview/assessmentTypes'
+// fork: per-batch evaluator and window
+import BatchAssessmentSettingCell from '@/components/BatchAssessmentSettingCell.vue'
+import { useBatchAssessmentSettings } from '@/composables/useBatchAssessmentSettings'
 
 /** The batch's assessments as instructors edit them: open, remove, add. */
 const props = defineProps<{
@@ -101,6 +117,18 @@ const assessments = createResource({
 })
 
 const types = assessmentTypes()
+
+// fork: reloads the batch's settings when an assessment is added or removed.
+useBatchAssessmentSettings(
+	() => props.batchName,
+	() => assessments.data
+)
+const SETTING_CELLS = [
+	'setting_evaluator',
+	'setting_opens',
+	'setting_closes',
+	'setting_edit',
+]
 
 const isPending = computed<boolean>(
 	() =>

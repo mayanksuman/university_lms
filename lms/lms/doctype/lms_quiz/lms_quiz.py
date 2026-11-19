@@ -242,6 +242,9 @@ def submit_quiz(
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to submit this quiz."), frappe.PermissionError)
 
+	from lms.lms.batch_assessment import apply_batch_window
+
+	apply_batch_window(quiz_details, doctype="LMS Quiz")  # a batch's window overrides the quiz's
 	assert_within_schedule(
 		quiz_details.enable_scheduling,
 		quiz_details.schedule_start,

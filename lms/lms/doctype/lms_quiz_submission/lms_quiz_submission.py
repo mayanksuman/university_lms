@@ -9,6 +9,7 @@ from frappe.query_builder.functions import Count
 from frappe.utils import cint
 
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.quiz_evaluation import stamp_quiz_evaluation
 from lms.lms.quiz_marks import format_marks, round_marks
 
 
@@ -22,6 +23,7 @@ class LMSQuizSubmission(Document):
 			self.validate_result_questions()
 		self.sanitize_result_html()
 		self.validate_marks()
+		stamp_quiz_evaluation(self)
 		self.set_percentage()
 
 	def sanitize_result_html(self):

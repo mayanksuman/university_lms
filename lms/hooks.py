@@ -279,6 +279,8 @@ scheduler_events = {
 		"lms.lms.doctype.lms_course.lms_course.send_notification_for_published_courses",
 		"lms.lms.doctype.course_lesson.course_lesson.rename_settled_untitled_lessons",
 		"lms.lms.doctype.course_evaluator.course_evaluator.clear_expired_time_off",
+		# fork: a day's reminders to graders, one digest each (lms/lms/evaluation_reminders.py)
+		"lms.lms.evaluation_reminders.send_evaluation_reminders",
 	],
 }
 

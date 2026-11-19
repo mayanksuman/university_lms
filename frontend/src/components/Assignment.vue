@@ -51,6 +51,7 @@
 						v-safe-html:rich="assignment.data.question"
 						class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal"
 					></div>
+					<RubricPreview :assignment="assignment.data" />
 				</div>
 
 				<div class="flex min-w-0 flex-col">
@@ -187,7 +188,7 @@
 							:key="attachment"
 							:file="attachment"
 							:resource="submissionResource"
-							:can-grade="canGradeSubmission"
+							:can-grade="canGradeSubmission && !gradingLock.locked"
 						/>
 
 						<div
@@ -217,6 +218,10 @@
 							v-if="user.data?.name == submissionDoc?.owner"
 							:submission="submissionDoc"
 						/>
+						<GradedRubric
+							v-if="user.data?.name == submissionDoc?.owner"
+							:submission="submissionDoc"
+						/>
 
 						<div
 							v-if="
@@ -238,9 +243,17 @@
 							<div class="text-sm-semibold text-ink-gray-9">
 								{{ __('Grading') }}
 							</div>
+							<AssignedEvaluatorLabel
+								:name="gradingLock.assignedEvaluatorName"
+							/>
+							<GradingLockNotice
+								:graderName="gradingLock.graderName"
+								:opensOn="gradingLock.opensOn"
+							/>
 							<FormControl
 								v-if="submissionDoc && !(Number(assignment.data?.max_marks) > 0)"
 								v-model="submissionDoc.status"
+								:disabled="gradingLock.locked || !!gradingLock.opensOn"
 								:label="__('Grade')"
 								type="select"
 								:options="submissionStatusOptions"
@@ -250,6 +263,19 @@
 								:submission="submissionDoc"
 								:assignment="assignment.data"
 								:resource="submissionResource"
+								:locked="gradingLock.locked || !!gradingLock.opensOn"
+								:comments="comments"
+								@graded="isDirty = false"
+							/>
+							<RubricGrading
+								v-if="submissionDoc"
+								:assignment="assignment.data"
+								:submission="submissionDoc"
+								:resource="submissionResource"
+								:locked="gradingLock.locked"
+								:opensOn="gradingLock.opensOn"
+								:comments="comments"
+								@graded="isDirty = false"
 							/>
 							<div>
 								<InputLabel
@@ -266,7 +292,7 @@
 											isDirty = true
 										}
 									"
-									:editable="true"
+									:editable="!gradingLock.locked"
 									:fixedMenu="true"
 									:uploadArgs="{
 										private: true,
@@ -334,7 +360,14 @@ import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
+import AssignedEvaluatorLabel from '@/components/AssignedEvaluatorLabel.vue'
+import GradingLockNotice from '@/components/GradingLockNotice.vue'
+import { useGradingLock } from '@/composables/useGradingLock'
 import AssignmentObtainedMarks from '@/components/AssignmentObtainedMarks.vue'
+import GradedRubric from '@/components/GradedRubric.vue'
+import RubricGrading from '@/components/RubricGrading.vue'
+import RubricPreview from '@/components/RubricPreview.vue'
+import { confirmStatusClear } from '@/utils/rubric'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
@@ -430,6 +463,8 @@ const assignment = createResource<AssignmentDetails>({
 	url: 'lms.lms.utils.get_assignment',
 	params: {
 		name: props.assignmentID,
+		// A grader gets the window of the learner whose submission this is.
+		submission: props.submissionName,
 	},
 	auto: true,
 	onSuccess() {
@@ -537,15 +572,11 @@ const addNewSubmission = () => {
 }
 
 const updateSubmission = () => {
-	const evaluator =
-		submissionDoc.value && submissionDoc.value.owner != user.data?.name
-			? user.data?.name
-			: null
-
+	if (!confirmStatusClear(submissionResource.value, assignment.data)) return void (isSubmitting.value = false)
+	// The server records who graded (lms/lms/grading_lock.py); no evaluator is sent.
 	submissionResource.value?.setValue.submit(
 		{
 			...submissionDoc.value,
-			evaluator: evaluator,
 			comments: comments.value,
 			answer: answer.value,
 			assignment_attachment: attachment.value,
@@ -613,6 +644,11 @@ const canGradeSubmission = computed(() => {
 	)
 })
 
+const gradingLock = useGradingLock(
+	() => submissionDoc.value,
+	() => canGradeSubmission.value
+)
+
 const canModifyAssignment = computed(() => {
 	if (scheduleBlocked.value) {
 		return false
@@ -631,8 +667,12 @@ const canModifyAssignment = computed(() => {
 const { scheduleBlocked, scheduleMessage } = useAssessmentSchedule(
 	() => assignment.data,
 	{
-		opensOn: (date) => __('This assignment opens on {0}.').format(date),
-		ended: () => __('The schedule for this assignment has ended.'),
+		opens: {
+			today: __('This assignment opens today at {0}.'),
+			tomorrow: __('This assignment opens tomorrow at {0}.'),
+			later: __('This assignment opens on {0} at {1}.'),
+		},
+		ended: __('This assignment closed on {0} at {1}.'),
 	}
 )
 

@@ -1,5 +1,13 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
+import dayjs from '@/utils/dayjs'
 import { getScheduleBlockReason } from '@/utils/schedule'
+import {
+	dateLabel,
+	instant,
+	onDay,
+	timeLabel,
+	type OnDayCopy,
+} from '@/utils/quizSchedule'
 
 export interface ScheduledAssessment {
 	enable_scheduling?: 0 | 1
@@ -12,15 +20,6 @@ export interface ScheduledAssessment {
 type BlockReason = 'not_started' | 'ended' | null
 
 const CLOCK_INTERVAL_MS = 15000
-
-export const formatScheduleDate = (
-	value: string | null | undefined
-): string => {
-	if (!value) return ''
-	const date = new Date(value)
-	if (Number.isNaN(date.getTime())) return String(value)
-	return date.toLocaleString()
-}
 
 // The clock ticks only while scheduling is on, so an unscheduled card leaves
 // no interval behind.
@@ -47,26 +46,30 @@ function useScheduleClock(enabled: () => unknown) {
 
 export function useAssessmentSchedule(
 	assessment: () => ScheduledAssessment | null | undefined,
-	messages: { opensOn: (date: string) => string; ended: () => string }
+	// Worded like the quiz's notice: `opens` per day, `ended` with {0} date, {1} time.
+	messages: { opens: OnDayCopy; ended: string }
 ) {
 	const now = useScheduleClock(() => assessment()?.enable_scheduling)
 	const start = () =>
 		assessment()?.schedule_start_iso || assessment()?.schedule_start
+	const end = () => assessment()?.schedule_end_iso || assessment()?.schedule_end
 
 	const scheduleBlockReason = computed<BlockReason>(() =>
 		getScheduleBlockReason(
 			assessment()?.enable_scheduling,
 			start(),
-			assessment()?.schedule_end_iso || assessment()?.schedule_end,
+			end(),
 			now.value
 		)
 	)
 	const scheduleBlocked = computed(() => !!scheduleBlockReason.value)
 	const scheduleMessage = computed(() => {
-		if (scheduleBlockReason.value === 'not_started')
-			return messages.opensOn(formatScheduleDate(start()))
-		if (scheduleBlockReason.value === 'ended') return messages.ended()
-		return ''
+		const reason = scheduleBlockReason.value
+		const moment = instant(reason === 'not_started' ? start() : end())
+		if (!reason || !moment) return ''
+		const at = dayjs(now.value)
+		if (reason === 'not_started') return onDay(moment, at, messages.opens)
+		return messages.ended.format(dateLabel(moment, at), timeLabel(moment))
 	})
 
 	return { now, scheduleBlockReason, scheduleBlocked, scheduleMessage }

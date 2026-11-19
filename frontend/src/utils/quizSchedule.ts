@@ -86,29 +86,28 @@ function ended(end: Dayjs, at: Dayjs): ScheduleNotice {
 	}
 }
 
+export type OnDayCopy = { today: string; tomorrow: string; later: string }
+
 // "today at" and "tomorrow at" are whole sentences so each can be translated.
-function onDay(
-	moment: Dayjs,
-	at: Dayjs,
-	copy: { today: string; tomorrow: string; later: string }
-): string {
+// Shared with the assignment and programming-exercise schedule messages.
+export function onDay(moment: Dayjs, at: Dayjs, copy: OnDayCopy): string {
 	if (moment.isSame(at, 'day')) return copy.today.format(timeLabel(moment))
 	if (moment.isSame(at.add(1, 'day'), 'day'))
 		return copy.tomorrow.format(timeLabel(moment))
 	return copy.later.format(dateLabel(moment, at), timeLabel(moment))
 }
 
-function dateLabel(moment: Dayjs, at: Dayjs): string {
+export function dateLabel(moment: Dayjs, at: Dayjs): string {
 	return moment.format(
 		moment.isSame(at, 'year') ? 'dddd, D MMMM' : 'dddd, D MMMM YYYY'
 	)
 }
 
-function timeLabel(moment: Dayjs): string {
+export function timeLabel(moment: Dayjs): string {
 	return moment.format('LT')
 }
 
-function instant(value: string | null | undefined): Dayjs | null {
+export function instant(value: string | null | undefined): Dayjs | null {
 	if (!value) return null
 	const moment = dayjs(value)
 	return moment.isValid() ? moment : null

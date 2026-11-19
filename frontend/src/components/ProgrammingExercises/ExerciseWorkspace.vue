@@ -26,24 +26,34 @@
 			>
 				{{ __('Reset') }}
 			</Button>
+			<!-- fork: Run tries the visible cases and saves nothing; Submit is graded on every case. -->
 			<Tooltip>
 				<Button
-					variant="solid"
+					variant="subtle"
 					size="sm"
-					data-testid="run-code"
-					:loading="running"
+					data-testid="run-only"
 					:disabled="running || !canRun"
-					@click="emit('run')"
+					@click="emit('run-only')"
 				>
-					{{ running ? __('Running') : __('Run code') }}
+					{{ __('Run and Test') }}
 				</Button>
 				<template #content>
 					<span class="flex items-center gap-x-1.5">
-						{{ __('Run code') }}
+						{{ __('Run on the visible test cases') }}
 						<KeyboardShortcut combo="Mod+Enter" />
 					</span>
 				</template>
 			</Tooltip>
+			<Button
+				variant="solid"
+				size="sm"
+				data-testid="run-code"
+				:loading="running"
+				:disabled="running || !canRun || !canSubmit"
+				@click="emit('run')"
+			>
+				{{ running ? __('Running') : __('Submit') }}
+			</Button>
 		</AssessmentCardHeader>
 
 		<div
@@ -90,6 +100,11 @@
 					:duration="duration"
 					:running="running"
 				/>
+				<RunTestsNotice
+					v-if="runNotice"
+					:results="results"
+					:canSubmit="canSubmit"
+				/>
 				<ExerciseTestCases
 					data-testid="tests-pane"
 					class="max-h-80 shrink-0 overflow-y-auto border-t border-outline-gray-1"
@@ -110,6 +125,7 @@ import ExerciseTestCases, {
 import ExerciseConsole, {
 	type ConsoleLine,
 } from '@/components/ProgrammingExercises/ExerciseConsole.vue'
+import RunTestsNotice from '@/components/ProgrammingExercises/RunTestsNotice.vue'
 
 withDefaults(
 	defineProps<{
@@ -121,17 +137,26 @@ withDefaults(
 		duration: number | null
 		running: boolean
 		canRun: boolean
+		canSubmit?: boolean
+		// fork: the results are the learner's Run and Test, not a grading (RunTestsNotice)
+		runNotice?: boolean
 		saved: boolean
 		submissionStatus?: string
 		// Boxed where it sits among other content, as in a lesson. On a page of
 		// its own it fills the page instead: a box there only adds a frame.
 		framed?: boolean
 	}>(),
-	{ submissionStatus: undefined, framed: true }
+	{
+		submissionStatus: undefined,
+		framed: true,
+		canSubmit: true,
+		runNotice: false,
+	},
 )
 
 const emit = defineEmits<{
 	run: []
+	'run-only': []
 	reset: []
 }>()
 </script>

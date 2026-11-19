@@ -18,6 +18,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.command_palette.search_sqlite",
 	# Scores outputs, stores nothing.
 	"lms.lms.api.evaluate_programming_exercise",
+	# A submission's graded cases, hidden ones whole, for staff; reads only.
+	"lms.lms.exercise_grading.get_graded_cases",
 	"lms.lms.api.get_admin_evals",
 	"lms.lms.api.get_admin_live_classes",
 	"lms.lms.api.get_all_users",

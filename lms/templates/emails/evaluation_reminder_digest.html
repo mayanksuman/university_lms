@@ -1,0 +1,21 @@
+<p>{{ _("Hello {0},").format(recipient_name) }}</p>
+<p>{{ _("These assessments still have submissions to grade ({0}):").format(items | length) }}</p>
+<ul>
+	{% for item in items %}
+	<li>{{ item.title }}: {{ item.ungraded | length }}</li>
+	{% endfor %}
+</ul>
+{% for item in items %}
+<h3>{{ item.title }}</h3>
+<p>{{ item.message }}</p>
+<ul>
+	{% for submission in item.ungraded %}
+	<li><a href="{{ submission.url }}">{{ submission.member_name or submission.member }}</a></li>
+	{% endfor %}
+</ul>
+<p>{{ _("Evaluation deadline: {0}").format(item.deadline) }}</p>
+{% if item.earlier %}
+<p>{{ item.earlier }}</p>
+{% endif %}
+<p><a href="{{ item.list_url }}">{{ _("Open the submissions") }}</a></p>
+{% endfor %}

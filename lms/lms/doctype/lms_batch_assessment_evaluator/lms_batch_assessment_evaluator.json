@@ -1,0 +1,32 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 12:00:00.000000",
+ "description": "One of the people responsible for marking an assessment in a batch (LMS Batch Assessment Setting). A label: how they share the work is theirs to settle.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "evaluator"
+ ],
+ "fields": [
+  {
+   "fieldname": "evaluator",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Evaluator",
+   "options": "User",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-10 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Batch Assessment Evaluator",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

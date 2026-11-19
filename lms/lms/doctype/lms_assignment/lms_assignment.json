@@ -14,6 +14,10 @@
   "grade_assignment",
   "max_marks",
   "passing_percentage",
+  "section_break_rubric",
+  "use_rubric",
+  "rubric",
+  "section_break_course",
   "course",
   "column_break_hmwv",
   "question",
@@ -93,6 +97,31 @@
    "fieldtype": "Int",
    "label": "Passing Percentage",
    "non_negative": 1
+  },
+  {
+   "fieldname": "section_break_rubric",
+   "fieldtype": "Section Break",
+   "label": "Rubric"
+  },
+  {
+   "fieldname": "use_rubric",
+   "fieldtype": "Check",
+   "label": "Use a Rubric",
+   "default": "0",
+   "depends_on": "grade_assignment",
+   "description": "Grade by picking a level per criterion. The rubric must add up to Max Marks, which is then locked."
+  },
+  {
+   "depends_on": "use_rubric",
+   "description": "{description, criteria: [{key, question, description, levels: [{key, label, description, marks}]}]}, edited in the assignment editor (spec-assignment-rubric.md).",
+   "fieldname": "rubric",
+   "fieldtype": "JSON",
+   "label": "Rubric"
+  },
+  {
+   "fieldname": "section_break_course",
+   "fieldtype": "Section Break",
+   "label": ""
   },
   {
    "fieldname": "section_break_sjti",

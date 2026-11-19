@@ -38,13 +38,22 @@
 				:duration="duration"
 				:running="running"
 				:canRun="canRun"
+				:canSubmit="!preview && !submitClosed"
+				:runNotice="ownsSubmission"
 				:saved="saved"
 				:submissionStatus="submissionDoc?.status"
 				@run="submitCode"
+				@run-only="tryCode"
 				@reset="resetCode"
 			>
 				<template #status>
 					<SubmissionMarks :submission="submissionDoc" />
+					<GradedTestsCount :submission="submissionDoc" />
+					<AssessmentWindowNotice
+						doctype="LMS Programming Exercise"
+						:name="exerciseID"
+						@closed="submitClosed = $event"
+					/>
 				</template>
 				<template #editor>
 					<ExerciseCodeEditor
@@ -73,6 +82,9 @@ import { useDebounceFn } from '@vueuse/core'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
+import AssessmentWindowNotice from '@/components/AssessmentWindowNotice.vue'
+import GradedTestsCount from '@/components/ProgrammingExercises/GradedTestsCount.vue'
+import { useGradedCases } from '@/composables/useGradedCases'
 import ExerciseCodeEditor from '@/components/ProgrammingExercises/ExerciseCodeEditor.vue'
 import ExerciseWorkspace from '@/components/ProgrammingExercises/ExerciseWorkspace.vue'
 import ExerciseWorkspaceSkeleton from '@/components/ProgrammingExercises/ExerciseWorkspaceSkeleton.vue'
@@ -102,14 +114,10 @@ import {
 	draftWriter,
 	messageOf,
 	orderCasesForRun,
-	restoredResults,
 	runnerCommand,
 	sourceFilename,
 } from '@/pages/ProgrammingExercises/exerciseRunFlow'
-import type {
-	ExerciseTestCase,
-	StoredTestCase,
-} from '@/pages/ProgrammingExercises/exerciseRunFlow'
+import type { ExerciseTestCase } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import type { ExerciseLanguage } from '@/types'
 // @ts-expect-error utils/dialogs.js has no type declarations yet
 import { createDialog } from '@/utils/dialogs'
@@ -122,8 +130,6 @@ type Exercise = {
 	starter_code: string | null
 	test_cases: ExerciseTestCase[]
 }
-
-type ScoredCase = Omit<TestCaseResult, 'input' | 'elapsed'>
 
 const props = withDefaults(
 	defineProps<{
@@ -139,7 +145,7 @@ const props = withDefaults(
 		preview: false,
 		embedded: false,
 		studentView: false,
-	}
+	},
 )
 
 const realUser = inject<UserResource>('$user')!
@@ -150,7 +156,7 @@ const studentViewInURL =
 	new URLSearchParams(window.location.search).get('studentView') === '1'
 const { mockedUser: user } = provideStudentView(
 	realUser,
-	() => props.studentView || studentViewInURL
+	() => props.studentView || studentViewInURL,
 )
 const code = ref<string>('')
 const exercise = ref<Exercise | null>(null)
@@ -164,6 +170,8 @@ const root = ref<HTMLElement | null>(null)
 const falconURL = ref<string>('https://falcon.frappe.io')
 const falconError = ref<string | undefined>(undefined)
 const running = ref<boolean>(false)
+// fork: Submit waits for the learner's window (AssessmentWindowNotice says why).
+const submitClosed = ref<boolean>(false)
 const exerciseLoading = ref<boolean>(true)
 const falconReady = ref<boolean>(false)
 
@@ -190,7 +198,7 @@ onMounted(() => {
 		})
 		.catch(() => {
 			falconError.value = __(
-				'The code runner could not be loaded, so this exercise cannot be run.'
+				'The code runner could not be loaded, so this exercise cannot be run.',
 			)
 		})
 })
@@ -215,7 +223,7 @@ watch(
 		duration.value = null
 		submission.value = name === 'new' ? null : submissionFor(name)
 		submission.value?.reload()
-	}
+	},
 )
 
 const rootClass = computed<string>(() => {
@@ -243,7 +251,6 @@ const loadExercise = async () => {
 		if (requested !== props.exerciseID) return
 		exercise.value = data
 		applySourceCode()
-		restoreResults()
 	} catch (failure: unknown) {
 		if (requested !== props.exerciseID) return
 		toast.error(messageOf(failure))
@@ -265,7 +272,7 @@ watch(exerciseID, () => {
 // submit, and swapping the workspace out then would reset its editor.
 const submissionPending = ref<boolean>(props.submissionID != 'new')
 const loading = computed<boolean>(
-	() => exerciseLoading.value || submissionPending.value
+	() => exerciseLoading.value || submissionPending.value,
 )
 
 const submissionFor = (name: string) =>
@@ -294,39 +301,46 @@ const onSubmissionError = (error: FrappeResourceError) => {
 // frappe-ui caches document resources per name, so every block holding 'new'
 // would share one. A resource exists only for a real name.
 const submission = shallowRef(
-	props.submissionID === 'new' ? null : submissionFor(props.submissionID)
+	props.submissionID === 'new' ? null : submissionFor(props.submissionID),
 )
 const submissionDoc = computed(() => submission.value?.doc ?? null)
 
 // Viewing someone else's submission neither reads nor writes this viewer's draft.
 const ownsSubmission = computed<boolean>(
 	() =>
-		submissionID.value == 'new' || user.data?.name == submissionDoc.value?.owner
+		submissionID.value == 'new' ||
+		user.data?.name == submissionDoc.value?.owner,
 )
+// fork: staff see each graded case of someone else's submission (useGradedCases).
+useGradedCases({
+	submission: () => submissionDoc.value?.name,
+	ownsSubmission: () => ownsSubmission.value,
+	results,
+})
 
 const boilerplate = computed<string>(() =>
-	boilerplateFor(exercise.value?.language)
+	boilerplateFor(exercise.value?.language),
 )
 
 const startingCode = computed<string>(
-	() => exercise.value?.starter_code || boilerplate.value
+	() => exercise.value?.starter_code || boilerplate.value,
 )
 
 const editorLanguage = computed<ExerciseLanguage>(() =>
-	exercise.value?.language === 'JavaScript' ? 'JavaScript' : 'Python'
+	exercise.value?.language === 'JavaScript' ? 'JavaScript' : 'Python',
 )
 
 const runCommand = computed<string>(
 	() =>
 		`${runnerCommand(exercise.value?.language)} ${sourceFilename(
-			exercise.value?.language
-		)}`
+			exercise.value?.language,
+		)}`,
 )
 
 // Submissions store the code minus the boilerplate, unless the learner edited
 // the boilerplate. Starter code is stored whole.
 const storedPrefix = computed<string>(() =>
-	exercise.value?.starter_code ? '' : boilerplate.value
+	exercise.value?.starter_code ? '' : boilerplate.value,
 )
 
 // Only the learner's own edits arm a draft; code the page puts in the editor does not.
@@ -363,7 +377,7 @@ watch(
 		if (ownsSubmission.value && value !== null && value !== code.value)
 			code.value = value
 	},
-	{ immediate: true }
+	{ immediate: true },
 )
 
 // save() reads the key when it fires, so a write armed under one exercise
@@ -377,7 +391,7 @@ watch([exerciseID, userName], () => {
 
 const writeDraft = useDebounceFn(
 	draftWriter(saveDraft, () => draftGeneration.value),
-	800
+	800,
 )
 
 // Inline, AssessmentBlock has already gated on a session, and moving the
@@ -387,8 +401,8 @@ const checkIfUserIsPermitted = (doc: any = null) => {
 	if (!user.data) {
 		redirectToLogin(
 			getLmsRoute(
-				`programming-exercise-submission/${props.exerciseID}/${props.submissionID}`
-			)
+				`programming-exercise-submission/${props.exerciseID}/${props.submissionID}`,
+			),
 		)
 	}
 
@@ -406,41 +420,16 @@ const checkIfUserIsPermitted = (doc: any = null) => {
 	}
 }
 
-// Needs both resources: visibility of a stored row is read from the exercise.
-// A no-op until then, so the call after the exercise lands is not blocked.
-const restoreResults = () => {
-	if (results.value.length) return
-	if (!exercise.value) return
-	const stored: StoredTestCase[] = submissionDoc.value?.test_cases || []
-	if (!stored.length) return
-	results.value = restoredResults(stored, exercise.value.test_cases)
-}
-
-// After a save, the stored rows are the server's own run of the code: the verdict
-// that counts. They replace this run's rows so the screen matches it; only the
-// timings, which the server does not keep, carry over. Returns whether any
-// verdict changed.
-const showSavedResults = (ran: TestCaseResult[]): boolean => {
-	const stored: StoredTestCase[] = submissionDoc.value?.test_cases || []
-	if (!exercise.value || !stored.length) return false
-	const byIdx = new Map(ran.map((row) => [row.idx, row]))
-	results.value = restoredResults(stored, exercise.value.test_cases).map(
-		(row) => ({ ...row, elapsed: byIdx.get(row.idx)?.elapsed ?? null })
-	)
-	return results.value.some((row) => row.status !== byIdx.get(row.idx)?.status)
-}
-
 watch(
 	submissionDoc,
 	(doc) => {
 		if (doc) {
 			submissionPending.value = false
 			checkIfUserIsPermitted(doc)
-			restoreResults()
 			applySourceCode()
 		}
 	},
-	{ immediate: true }
+	{ immediate: true },
 )
 
 const loadFalcon = async (): Promise<void> => {
@@ -457,14 +446,25 @@ const loadFalcon = async (): Promise<void> => {
 }
 
 const canRun = computed<boolean>(
-	() => falconReady.value && !falconError.value && ownsSubmission.value
+	() => falconReady.value && !falconError.value && ownsSubmission.value,
 )
 
-const submitCode = async () => {
+// fork: Run tries the code on the visible cases, here, and saves nothing. Submit
+// sends it to the server, which grades it on every case (exercise_grading.py).
+const tryCode = async () => {
 	if (running.value || !canRun.value) return
 	running.value = true
 	try {
 		await runCode()
+	} finally {
+		running.value = false
+	}
+}
+
+const submitCode = async () => {
+	if (running.value || !canRun.value || submitClosed.value) return
+	running.value = true
+	try {
 		await createSubmission()
 	} finally {
 		running.value = false
@@ -475,7 +475,7 @@ const runCode = async () => {
 	// The endpoint wants one output per case in idx order, so the run and the
 	// merge below both walk this one ordered list.
 	const cases: ExerciseTestCase[] = orderCasesForRun(
-		exercise.value?.test_cases ?? []
+		(exercise.value?.test_cases ?? []).filter((row) => !row.hidden),
 	)
 	if (!cases.length) return
 
@@ -493,25 +493,22 @@ const runCode = async () => {
 	if (!collected) return
 	const { outputs, elapsed } = collected
 
-	// Scored on the server: the browser holds each input by necessity, but it
-	// must never hold a hidden case's answer to compare against.
-	let scored: ScoredCase[]
-	try {
-		scored = await call('lms.lms.api.evaluate_programming_exercise', {
-			exercise: props.exerciseID,
-			outputs,
-		})
-	} catch (failure: unknown) {
-		consoleLines.value.push({ text: messageOf(failure), stream: 'stderr' })
-		toast.error(__('The run could not be scored. Please try again.'))
-		return
-	}
-
-	results.value = scored.map((row: ScoredCase, index: number) => ({
-		...row,
-		input: cases[index]?.input,
-		elapsed: elapsed[index] ?? null,
-	}))
+	// fork: visible cases only, so their answers are here to compare against.
+	results.value = cases.map((row, index) => {
+		const output = String(outputs[index] ?? '').trim()
+		return {
+			idx: row.idx,
+			hidden: 0,
+			input: row.input,
+			output,
+			expected_output: row.expected_output,
+			status:
+				output === String(row.expected_output ?? '').trim()
+					? ('Passed' as const)
+					: ('Failed' as const),
+			elapsed: elapsed[index] ?? null,
+		}
+	})
 	duration.value = (performance.now() - startedAt) / 1000
 }
 
@@ -523,7 +520,7 @@ const resetCode = () => {
 	createDialog({
 		title: __('Start again?'),
 		message: __(
-			'This replaces what is in the editor with the starting code. Your run results are cleared too.'
+			'This replaces what is in the editor with the starting code. Your run results are cleared too.',
 		),
 		actions: [
 			{
@@ -559,7 +556,7 @@ useKeyboardShortcuts({
 				(e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'Enter',
 			guard: inThisBlock,
 			action: () => {
-				submitCode()
+				tryCode()
 			},
 		},
 	],
@@ -569,7 +566,6 @@ const createSubmission = async () => {
 	// Guarded here, not on the button, because Mod+Enter reaches it too. A
 	// preview would otherwise write a real submission under the author's name.
 	if (props.preview) return
-	if (!results.value.length) return
 	// markLessonProgress reads the URL, which may be another lesson by the time
 	// the save lands.
 	const lessonPath = window.location.pathname
@@ -590,24 +586,15 @@ const createSubmission = async () => {
 					params: { exerciseID: props.exerciseID, submissionID: name },
 				})
 			}
-			const ran = results.value
 			await fetchSubmission(name)
 			if (props.embedded && window.location.pathname === lessonPath)
 				markLessonProgress()
-			if (showSavedResults(ran)) {
-				toast.warning(
-					__(
-						'Saved, but the result differs from this run. The saved result is shown.'
-					)
-				)
-			} else {
-				toast.success(__('Submission saved!'))
-			}
+			toast.success(__('Submission saved!'))
 		})
 		.catch((error: any) => {
 			console.error('Error creating submission:', error)
 			toast.error(
-				__('Failed to submit. Please try again. {0}').format({ error })
+				__('Failed to submit. Please try again. {0}').format({ error }),
 			)
 		})
 }

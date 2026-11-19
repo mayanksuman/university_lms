@@ -252,8 +252,8 @@ describe('the assignment card', () => {
 		}
 		const wrapper = await mountAssignment()
 
-		expect(wrapper.text()).toContain(
-			'The schedule for this assignment has ended.'
+		expect(wrapper.text()).toMatch(
+			/This assignment closed on Wednesday, 1 January 2020 at \d{1,2}:\d\d [AP]M\./
 		)
 		expect(wrapper.find('[data-testid="url-input"]').exists()).toBe(false)
 	})

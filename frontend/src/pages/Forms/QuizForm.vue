@@ -361,22 +361,22 @@
 					/>
 					<FormControl
 						v-if="doc.enable_scheduling"
-						type="datetime-local"
-						:model-value="toDatetimeLocal(doc.schedule_start)"
-						@update:model-value="
-							(val) => (doc.schedule_start = fromDatetimeLocal(val))
-						"
+						type="datetime"
+						v-model="doc.schedule_start"
+						format="YYYY-MM-DD HH:mm"
 						:label="__('Schedule Start')"
 						variant="outline"
 						:required="true"
 					/>
 					<FormControl
 						v-if="doc.enable_scheduling"
-						type="datetime-local"
-						:model-value="toDatetimeLocal(doc.schedule_end)"
+						type="datetime"
+						:model-value="doc.schedule_end"
 						@update:model-value="
-							(val) => (doc.schedule_end = fromDatetimeLocal(val))
+							(val) =>
+								(doc.schedule_end = endOfDayIfNew(doc.schedule_end, val))
 						"
+						format="YYYY-MM-DD HH:mm"
 						:label="__('Schedule End')"
 						:description="
 							__('Optional. Leave empty to keep the quiz open after it starts.')
@@ -389,6 +389,7 @@
 	</div>
 </template>
 <script setup>
+import { endOfDayIfNew } from '@/utils/scheduleEnd'
 import {
 	Alert,
 	createResource,
@@ -403,7 +404,6 @@ import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
-import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
 import { displayMarks } from '@/utils/marks'
 import Draggable from 'vuedraggable'
 import QuestionCard from '@/components/Quiz/QuestionCard.vue'
