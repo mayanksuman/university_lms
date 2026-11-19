@@ -55,7 +55,7 @@
 						:label="__('Save')"
 						icon="lucide-check"
 						variant="solid"
-						:loading="submissionDetails.save.loading"
+						:loading="marking"
 						@click="saveSubmission()"
 					/>
 				</ShortcutTooltip>
@@ -238,6 +238,7 @@
 							</div>
 						</div>
 					</div>
+					<QuizMarkedBy :submission="submissionDetails.doc" />
 				</div>
 			</aside>
 
@@ -391,6 +392,8 @@ import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import HeaderButton from '@/components/HeaderButton.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import QuizMarkedBy from '@/components/QuizMarkedBy.vue'
+import { saveQuizMarks } from '@/utils/quizMarking'
 import {
 	useKeyboardShortcuts,
 	saveShortcut,
@@ -556,21 +559,19 @@ const isOwnSubmission = computed(
 		submissionDetails.doc?.member === user.data?.name
 )
 
+const marking = ref(false)
+
 const saveSubmission = (opts = {}) => {
 	if (isOwnSubmission.value || !submissionDetails.doc) return
 	// Silent autosaves still run so the unmount flush is never dropped.
-	if (!opts.silent && submissionDetails.save.loading) return
-	submissionDetails.save.submit(
-		{},
-		{
-			onSuccess() {
-				if (!opts.silent) toast.success(__('Saved'))
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-			},
-		}
-	)
+	if (!opts.silent && marking.value) return
+	marking.value = true
+	saveQuizMarks(submissionDetails)
+		.then(() => {
+			if (!opts.silent) toast.success(__('Saved'))
+		})
+		.catch((err) => toast.error(err.messages?.[0] || err))
+		.finally(() => (marking.value = false))
 }
 
 // Marks are typed one field at a time, so the grade is committed as it is

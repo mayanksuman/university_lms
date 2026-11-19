@@ -70,6 +70,7 @@ from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.embeds import get_embed_config
+from lms.lms.exercise_grading import graded_rows, save_hidden_outputs
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import forget_evaluator, is_grader
 from lms.lms.permissions import (
@@ -3374,26 +3375,22 @@ def run_submitted_code(exercise: str, code: str) -> tuple[list[dict], str]:
 	"""Run `code`, as the page ran it, against every test case on the code runner
 	and score it. Nothing the browser reports about a run is trusted, so a learner
 	cannot save a pass it did not earn, nor store a hidden case's answer in a row
-	it can read back. Returns the scored rows and the code to store."""
+	it can read back. Returns the scored rows, the code to store and the hidden
+	cases' outputs (fork: exercise_grading.py)."""
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
 	doc.check_permission("read")
 
-	outputs = run_test_cases(doc.language, code, doc.test_cases)
-	scored = _score_outputs(doc, outputs)
-	rows = [
-		{
-			"input": case.input,
-			"output": row["output"],
-			"expected_output": row["expected_output"],
-			"status": row["status"],
-		}
-		for case, row in zip(doc.test_cases, scored, strict=True)
-	]
-	return rows, code_to_store(doc.language, doc.starter_code, code)
+	cases = list(doc.test_cases)
+	outputs = run_test_cases(doc.language, code, cases)
+	author = can_read_expected_output(doc)
+	scored = [_score_test_case(case, out, author) for case, out in zip(cases, outputs, strict=True)]
+	# fork: a hidden case's row is its verdict only; staff get its output (exercise_grading.py)
+	rows, hidden_outputs = graded_rows(cases, scored)
+	return rows, code_to_store(doc.language, doc.starter_code, code), hidden_outputs
 
 
 def make_new_exercise_submission(exercise: str, code: str):
-	rows, stored_code = run_submitted_code(exercise, code)
+	rows, stored_code, hidden_outputs = run_submitted_code(exercise, code)
 
 	submission = frappe.new_doc("LMS Programming Exercise Submission")
 	submission.exercise = exercise
@@ -3408,6 +3405,7 @@ def make_new_exercise_submission(exercise: str, code: str):
 	submission.obtained_marks = compute_exercise_marks(exercise, rows)
 	submission.flags.graded_on_server = True
 	submission.insert()
+	save_hidden_outputs(submission.name, hidden_outputs)
 	return submission.name
 
 
@@ -3419,8 +3417,9 @@ def update_exercise_submission(submission: str, code: str):
 		frappe.throw(_("You do not have permission to update this submission."), frappe.PermissionError)
 
 	# Run against the submission's own exercise, never one named in the request.
-	rows, stored_code = run_submitted_code(exercise, code)
+	rows, stored_code, hidden_outputs = run_submitted_code(exercise, code)
 	update_test_cases(rows, submission)
+	save_hidden_outputs(submission, hidden_outputs)
 	status = exercise_status(exercise, rows)
 	frappe.db.set_value(
 		"LMS Programming Exercise Submission",
@@ -3446,13 +3445,14 @@ def get_exercise_status(test_cases: list):
 
 def update_test_cases(test_cases: list, submission: str):
 	frappe.db.delete("LMS Test Case Submission", {"parent": submission})
-	for row in test_cases:
+	for idx, row in enumerate(test_cases, 1):  # fork: kept in the cases' order
 		test_case = frappe.new_doc("LMS Test Case Submission")
 		test_case.update(
 			{
 				"parent": submission,
 				"parenttype": "LMS Programming Exercise Submission",
 				"parentfield": "test_cases",
+				"idx": idx,
 				"input": row.get("input"),
 				"output": row.get("output"),
 				"expected_output": row.get("expected_output"),

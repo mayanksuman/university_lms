@@ -2660,6 +2660,7 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 	it ends). Metadata including ``schedule_block_reason`` is still returned so
 	the UI can show the availability message.
 	"""
+	from lms.lms.batch_assessment import apply_batch_window
 	from lms.lms.doctype.lms_question.lms_question import (
 		QUESTION_EXPLANATION_FIELDS,
 		QUESTION_OPTION_FIELDS,
@@ -2677,7 +2678,9 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 		)
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 
-	quiz_doc = enrich_schedule_payload(frappe.get_doc("LMS Quiz", quiz).as_dict())
+	quiz_doc = enrich_schedule_payload(
+		apply_batch_window(frappe.get_doc("LMS Quiz", quiz).as_dict(), doctype="LMS Quiz")
+	)
 	reason = quiz_doc.get("schedule_block_reason")
 
 	# Student view only drops the privileged-role bypasses, so it needs no author check.
@@ -2763,12 +2766,13 @@ def _rewrite_question_private_media(row: dict) -> dict:
 
 
 @frappe.whitelist()
-def get_assignment(name: str) -> dict:
+def get_assignment(name: str, submission: str | None = None) -> dict:
 	"""Return an LMS Assignment with a server-computed schedule_block_reason.
 
 	Mirrors ``frappe.client.get`` permission checks so callers cannot bypass
 	DocPerm by hitting this whitelist directly.
 	"""
+	from lms.lms.batch_assessment import apply_batch_window
 	from lms.lms.schedule_utils import enrich_schedule_payload
 
 	if not isinstance(name, str):
@@ -2777,7 +2781,7 @@ def get_assignment(name: str) -> dict:
 	doc = frappe.get_doc("LMS Assignment", name)
 	doc.check_permission("read")
 	doc.apply_fieldlevel_read_permissions()
-	return enrich_schedule_payload(doc.as_dict())
+	return enrich_schedule_payload(apply_batch_window(doc.as_dict(), submission))
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.

@@ -44,21 +44,21 @@
 				/>
 				<FormControl
 					v-if="assignment.enable_scheduling"
-					type="datetime-local"
-					:model-value="toDatetimeLocal(assignment.schedule_start)"
-					@update:model-value="
-						(val) => (assignment.schedule_start = fromDatetimeLocal(val))
-					"
+					type="datetime"
+					v-model="assignment.schedule_start"
+					format="YYYY-MM-DD HH:mm"
 					:label="__('Schedule Start')"
 					:required="true"
 				/>
 				<FormControl
 					v-if="assignment.enable_scheduling"
-					type="datetime-local"
-					:model-value="toDatetimeLocal(assignment.schedule_end)"
+					type="datetime"
+					:model-value="assignment.schedule_end"
 					@update:model-value="
-						(val) => (assignment.schedule_end = fromDatetimeLocal(val))
+						(val) =>
+							(assignment.schedule_end = endOfDayIfNew(assignment.schedule_end, val))
 					"
+					format="YYYY-MM-DD HH:mm"
 					:label="__('Schedule End')"
 					:description="
 						__(
@@ -89,7 +89,11 @@
 					/>
 				</div>
 			</fieldset>
-			<AssignmentGradingFields :assignment="assignment" :disabled="!canEdit" />
+			<AssignmentGradingFields
+				:assignment="assignment"
+				:disabled="!canEdit"
+				:rubricLocked="Boolean(assignmentDoc?.doc?.use_rubric)"
+			/>
 		</template>
 		<template #actions>
 			<HeaderButton
@@ -113,6 +117,7 @@
 	</FormShell>
 </template>
 <script setup lang="ts">
+import { endOfDayIfNew } from '@/utils/scheduleEnd'
 import {
 	FormControl,
 	createDocumentResource,
@@ -127,6 +132,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import AssignmentGradingFields from '@/components/AssignmentGradingFields.vue'
 import { gradingFields } from '@/utils/assignmentGrading'
+import { rubricProblem } from '@/utils/rubric'
 import { useFormRoute } from '@/composables/useFormRoute'
 import Link from '@/components/Controls/Link.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
@@ -134,7 +140,6 @@ import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { InputLabel } from 'frappe-ui/experimental'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
 import { useCanWrite } from '@/composables/useCanWrite'
 
 const questionLabelId = useId()
@@ -354,6 +359,8 @@ const saveAssignment = (): void => {
 	if (saving.value) return
 	if (!canManageAssignments.value || !canEdit.value) return
 	if (!validateFields()) return
+	const rubricError = rubricProblem(assignment)
+	if (rubricError) return void toast.error(rubricError)
 	if (isNew.value) newAssignment.submit()
 	else updateAssignment()
 }

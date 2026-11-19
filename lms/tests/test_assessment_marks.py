@@ -87,12 +87,21 @@ class TestAssignmentMarks(BaseTestUtils):
 			doc.save()
 		self.assertEqual(self._stored(doc, "obtained_marks"), 15.5)
 
-	def test_max_marks_follows_the_assignment(self):
+	def test_max_marks_is_frozen_until_a_regrade(self):
 		doc = self._graded(18)
 		frappe.db.set_value("LMS Assignment", self.assignment.name, "max_marks", 25)
 		doc.reload()
-		doc.max_marks = 100  # a client value is replaced by the fetched one
+		doc.max_marks = 100  # a client value is ignored
 		doc.comments = "<p>Note.</p>"
+		doc.save()
+		self.assertEqual(self._stored(doc, "max_marks"), 20)
+		grade_submission(doc.name, 18)
+		self.assertEqual(self._stored(doc, "max_marks"), 25)
+
+	def test_an_ungraded_submission_follows_the_assignments_max_marks(self):
+		doc = self._submission().insert()
+		frappe.db.set_value("LMS Assignment", self.assignment.name, "max_marks", 25)
+		doc.reload()
 		doc.save()
 		self.assertEqual(self._stored(doc, "max_marks"), 25)
 

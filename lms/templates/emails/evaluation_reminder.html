@@ -1,0 +1,13 @@
+<p>{{ _("Hello {0},").format(recipient_name) }}</p>
+<p>{{ message }}</p>
+<p>{{ _("Submissions still to grade ({0}):").format(ungraded | length) }}</p>
+<ul>
+	{% for submission in ungraded %}
+	<li><a href="{{ submission.url }}">{{ submission.member_name or submission.member }}</a></li>
+	{% endfor %}
+</ul>
+<p>{{ _("Evaluation deadline: {0}").format(deadline) }}</p>
+{% if earlier %}
+<p>{{ earlier }}</p>
+{% endif %}
+<p><a href="{{ list_url }}">{{ _("Open the submissions") }}</a></p>

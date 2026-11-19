@@ -217,6 +217,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	`can_access_quiz` alone is not enough: scheduling withholds the question list,
 	and explanations are answer-key material gated by can_view_quiz_answers.
 	"""
+	from lms.lms.batch_assessment import apply_batch_window
 	from lms.lms.schedule_utils import get_schedule_block_reason
 	from lms.lms.utils import PRIVILEGED_ROLES, can_view_quiz_answers
 
@@ -231,6 +232,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	)
 	if not row:
 		return False
+	apply_batch_window(row, doctype="LMS Quiz", name=quiz)  # a batch's window overrides the quiz's
 
 	privileged = bool(PRIVILEGED_ROLES & set(frappe.get_roles()))
 	if (

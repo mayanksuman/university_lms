@@ -21,7 +21,7 @@ vi.mock('frappe-ui', () => ({
 				),
 	}),
 	FormControl: defineComponent({
-		props: ['modelValue', 'label', 'max', 'step', 'description'],
+		props: ['modelValue', 'label', 'max', 'step', 'description', 'disabled'],
 		emits: ['update:modelValue'],
 		setup: (props, { emit, attrs }) => () =>
 			h('input', {
@@ -30,6 +30,7 @@ vi.mock('frappe-ui', () => ({
 				'data-description': props.description,
 				'data-max': props.max,
 				'data-step': props.step,
+				disabled: props.disabled,
 				value: props.modelValue,
 				onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLInputElement).value),
 			}),
@@ -53,7 +54,8 @@ afterEach(() => {
 const mountWith = (
 	maxMarks: number | null,
 	submission = reactive({ name: 'SUB-1', status: 'Not Graded', obtained_marks: 0 as number | string }),
-	passingPercentage: number | null = 40
+	passingPercentage: number | null = 40,
+	locked = false
 ) => {
 	const resource = { reload: vi.fn() }
 	const wrapper = mount(AssignmentObtainedMarks, {
@@ -61,6 +63,7 @@ const mountWith = (
 			submission,
 			assignment: { title: 'Essay', max_marks: maxMarks, passing_percentage: passingPercentage },
 			resource,
+			locked,
 		},
 		global: { mocks: { __: (s: string) => s } },
 	})
@@ -95,6 +98,25 @@ describe('AssignmentObtainedMarks', () => {
 		expect(resource.reload).toHaveBeenCalled()
 	})
 
+	it('saves the comments with the grade, and says so only once saved', async () => {
+		api.call.mockRejectedValueOnce(new Error('No'))
+		const { wrapper } = mountWith(20)
+		await wrapper.setProps({ comments: '<p>Check units.</p>' })
+		await wrapper.find('input').setValue('12')
+		await wrapper.find('[data-testid="assignment-grade"]').trigger('click')
+		await flushPromises()
+		expect(wrapper.emitted('graded')).toBeUndefined()
+		api.call.mockResolvedValue({ status: 'Pass' })
+		await wrapper.find('[data-testid="assignment-grade"]').trigger('click')
+		await flushPromises()
+		expect(api.call).toHaveBeenLastCalledWith('lms.lms.grading.grade_submission', {
+			submission: 'SUB-1',
+			obtained_marks: 12,
+			comments: '<p>Check units.</p>',
+		})
+		expect(wrapper.emitted('graded')).toHaveLength(1)
+	})
+
 	it('offers Clear evaluation only on a graded submission, after confirming', async () => {
 		expect(mountWith(20).wrapper.find('[data-testid="assignment-clear-evaluation"]').exists()).toBe(false)
 		api.call.mockResolvedValue({ status: 'Not Graded' })
@@ -114,5 +136,13 @@ describe('AssignmentObtainedMarks', () => {
 		await wrapper.find('[data-testid="assignment-grade"]').trigger('click')
 		await flushPromises()
 		expect(api.error).toHaveBeenCalledWith('Obtained marks (25) cannot exceed the max marks (20).')
+	})
+
+	it('is read-only when the grade is locked to someone else', () => {
+		const { wrapper } = mountWith(20, reactive({ name: 'SUB-1', status: 'Pass', obtained_marks: 12 }), 40, true)
+		expect(wrapper.find('input').attributes('disabled')).toBeDefined()
+		for (const id of ['assignment-grade', 'assignment-clear-evaluation']) {
+			expect(wrapper.find(`[data-testid="${id}"]`).attributes('disabled')).toBeDefined()
+		}
 	})
 })

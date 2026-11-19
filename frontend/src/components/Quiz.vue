@@ -1772,8 +1772,12 @@ const attemptsExhausted = computed(
 const { now, scheduleBlockReason, scheduleBlocked } = useAssessmentSchedule(
 	() => quiz.data,
 	{
-		opensOn: (date) => __('This quiz opens on {0}.').format(date),
-		ended: () => __('The schedule for this quiz has ended.'),
+		opens: {
+			today: __('Opens today at {0}'),
+			tomorrow: __('Opens tomorrow at {0}'),
+			later: __('Opens on {0} at {1}'),
+		},
+		ended: __('This quiz closed on {0} at {1}'),
 	}
 )
 

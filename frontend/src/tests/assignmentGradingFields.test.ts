@@ -31,6 +31,7 @@ const mountWith = (assignment: Record<string, unknown>) =>
 			stubs: {
 				MaxMarksInput: input('max'),
 				PassingPercentageInput: input('passing'),
+				RubricBuilder: true,
 			},
 		},
 	})

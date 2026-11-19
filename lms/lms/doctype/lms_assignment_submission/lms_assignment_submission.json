@@ -14,6 +14,8 @@
   "member",
   "member_name",
   "evaluator",
+  "evaluator_name",
+  "evaluated_on",
   "section_break_dlzh",
   "assignment_attachment",
   "answer",
@@ -22,6 +24,7 @@
   "status",
   "obtained_marks",
   "max_marks",
+  "rubric_scores",
   "question",
   "column_break_tbnv",
   "comments",
@@ -96,12 +99,18 @@
    "precision": "2"
   },
   {
-   "description": "The assignment's max marks, fetched.",
-   "fetch_from": "assignment.max_marks",
+   "description": "The max marks it was graded against: the assignment's while Not Graded, frozen at each grading (spec-assignment-rubric.md §5.5).",
    "fieldname": "max_marks",
    "fieldtype": "Float",
    "label": "Max Marks",
    "precision": "2",
+   "read_only": 1
+  },
+  {
+   "description": "The rubric levels picked at the last Grade: [{criterion, criterion_question, criterion_description, level, level_label, level_description, marks, comment}].",
+   "fieldname": "rubric_scores",
+   "fieldtype": "JSON",
+   "label": "Rubric Scores",
    "read_only": 1
   },
   {
@@ -121,6 +130,18 @@
    "fieldtype": "Link",
    "label": "Evaluator",
    "options": "User"
+  },
+  {
+   "fieldname": "evaluator_name",
+   "fieldtype": "Data",
+   "label": "Evaluator Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "evaluated_on",
+   "fieldtype": "Datetime",
+   "label": "Evaluated On",
+   "read_only": 1
   },
   {
    "depends_on": "eval:!([\"URL\", \"Text\"]).includes(doc.type);",

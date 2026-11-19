@@ -93,7 +93,7 @@ const courseColumns = [
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	selectable: user.data?.is_student ? false : true,
+	selectable: isAdmin(),
 	getRowRoute: (row) => ({
 		name: 'CourseDetail',
 		params: { courseName: row.course },
@@ -116,10 +116,7 @@ const isAdmin = () => {
 	if (readOnlyMode) {
 		return false
 	}
-	return (
-		user.data?.is_moderator ||
-		user.data?.is_evaluator ||
-		Boolean(props.batch.data?.can_manage)
-	)
+	// Only the batch's instructors change its courses; its TAs read them.
+	return Boolean(props.batch.data?.can_change_instructors)
 }
 </script>

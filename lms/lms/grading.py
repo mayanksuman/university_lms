@@ -4,7 +4,8 @@ On an assignment with `max_marks` > 0 a submission's status and obtained_marks
 change only through these two actions (spec-passing-percentage.md): they set a
 flag that `apply_assignment_marks` (lms/lms/assessment_marks.py) honours, and a
 client can't set that flag, so no other save can change the grade. Grading at 0
-marks is just a Grade with 0.
+marks is just a Grade with 0. Who graded (`evaluator`) is recorded by the grading
+lock (lms/lms/grading_lock.py).
 """
 
 import frappe
@@ -12,6 +13,7 @@ from frappe import _
 
 from lms.lms.assessment_marks import CLEAR, GRADE
 from lms.lms.quiz_marks import round_marks
+from lms.lms.rubric import active_rubric, score_rubric
 from lms.lms.utils import PRIVILEGED_ROLES
 
 SUBMISSION = "LMS Assignment Submission"
@@ -32,17 +34,31 @@ def _result(doc) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def grade_submission(submission: str, obtained_marks: float, comments: str | None = None) -> dict:
-	"""Grade (or re-grade) a submission at `obtained_marks`. The server sets Pass or
-	Fail from the marks and the assignment's passing_percentage."""
+def grade_submission(
+	submission: str,
+	obtained_marks: float | None = None,
+	rubric_scores: list | str | None = None,
+	comments: str | None = None,
+) -> dict:
+	"""Grade (or re-grade) a submission: with the assignment's active rubric from
+	`rubric_scores` ([{criterion, level, comment}]), else at `obtained_marks`. The
+	server sets Pass or Fail from the marks and the assignment's passing_percentage."""
 	doc = _submission_for_grading(submission)
 	max_marks = round_marks(frappe.db.get_value("LMS Assignment", doc.assignment, "max_marks"))
 	if max_marks <= 0:
 		frappe.throw(_("This assignment doesn't track marks. Set Pass or Fail instead."))
-	doc.obtained_marks = obtained_marks
+	rubric = active_rubric(doc.assignment)
+	if rubric:
+		rows = score_rubric(rubric, rubric_scores)
+		doc.rubric_scores = frappe.as_json(rows)
+		doc.obtained_marks = round_marks(sum(row["marks"] for row in rows))
+	elif obtained_marks is None:
+		frappe.throw(_("Enter the obtained marks."))
+	else:
+		doc.rubric_scores = None
+		doc.obtained_marks = obtained_marks
 	if comments is not None:
 		doc.comments = comments
-	doc.evaluator = frappe.session.user
 	doc.flags.grading_action = GRADE
 	doc.save()
 	return _result(doc)

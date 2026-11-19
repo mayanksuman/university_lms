@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.assessment_marks import apply_exercise_marks
+from lms.lms.batch_assessment import validate_batch_window
 from lms.lms.permissions import can_review_submission, is_site_administrator
 from lms.lms.utils import has_moderator_role
 
@@ -13,7 +14,13 @@ from lms.lms.utils import has_moderator_role
 class LMSProgrammingExerciseSubmission(Document):
 	def validate(self):
 		self.validate_grading_source()
+		validate_batch_window(self)
 		apply_exercise_marks(self)
+
+	def on_trash(self):
+		from lms.lms.exercise_grading import delete_hidden_outputs
+
+		delete_hidden_outputs(self.name)  # fork: the staff-only hidden-case outputs go with it
 
 	def validate_grading_source(self):
 		"""A learner's row is written only by create_programming_exercise_submission,

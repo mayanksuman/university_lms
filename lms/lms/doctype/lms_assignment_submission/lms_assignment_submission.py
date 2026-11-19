@@ -13,10 +13,13 @@ from lms.lms.assignment_attachment import (
 	remove_replaced_attachment,
 	validate_attachment_type,
 )
+from lms.lms.batch_assessment import batches_using, validate_windows
 from lms.lms.evaluator_annotations import guard_evaluator_annotations
+from lms.lms.grading_lock import enforce_grading_lock, notify_grading
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import ADMIN_SITE_ROLES, can_grade
 from lms.lms.permissions import can_access_assessment
+from lms.lms.rubric import guard_rubric_scores
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import PRIVILEGED_ROLES, get_attachable_files, get_lms_route, validate_attachable_file
 
@@ -32,15 +35,17 @@ class LMSAssignmentSubmission(Document):
 		self.enforce_grading_permission()
 		guard_evaluator_annotations(self)
 		apply_assignment_marks(self)
+		guard_rubric_scores(self)
 		self.sanitize_rich_text_fields()
-		self.validate_schedule_window()
+		enforce_grading_lock(self)
+		validate_windows(self)  # fork: both windows; a refusal drops its upload (batch_assessment.py)
 		self.validate_duplicates()
 		self.validate_url()
 		self.validate_audio_attachment()
 		validate_attachment_type(self)
 		keep_graded_attachment(self)
 		validate_attachable_file(self, "assignment_attachment")
-		self.validate_status()
+		notify_grading(self)
 
 	def validate_audio_attachment(self):
 		"""The upload picker filters by type in the browser; a submission saved through the API skips it."""
@@ -74,6 +79,8 @@ class LMSAssignmentSubmission(Document):
 
 		if not self.assignment:
 			return
+		if batches_using("LMS Assignment", self.assignment, self.member):
+			return  # the learner's batch's window applies instead (lms/lms/batch_assessment.py)
 
 		schedule = frappe.db.get_value(
 			"LMS Assignment",
@@ -207,7 +214,8 @@ class LMSAssignmentSubmission(Document):
 				"email_content": self.comments,
 				"document_type": self.doctype,
 				"document_name": self.name,
-				"from_user": self.evaluator,
+				# Whoever made the change: `evaluator` is the original grader (lms/lms/grading_lock.py).
+				"from_user": frappe.session.user,
 				"type": "Alert",
 				"link": get_lms_route(f"assignment-submission/{self.assignment}/{self.name}"),
 			}
