@@ -24,10 +24,11 @@
   {
    "default": "1",
    "fieldname": "marks",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Marks",
    "non_negative": 1,
+   "precision": "2",
    "reqd": 1
   },
   {

@@ -270,7 +270,7 @@
 						disabled
 					/>
 					<FormControl
-						v-model="doc.total_marks"
+						:model-value="displayMarks(doc.total_marks)"
 						:label="__('Total Marks')"
 						variant="outline"
 						disabled
@@ -404,6 +404,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
+import { displayMarks } from '@/utils/marks'
 import Draggable from 'vuedraggable'
 import QuestionCard from '@/components/Quiz/QuestionCard.vue'
 import QuestionBankPanel from '@/components/Quiz/QuestionBankPanel.vue'

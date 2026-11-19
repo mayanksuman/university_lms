@@ -9,6 +9,7 @@ from frappe.query_builder.functions import Count
 from frappe.utils import cint
 
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.quiz_marks import format_marks, round_marks
 
 
 class LMSQuizSubmission(Document):
@@ -110,15 +111,16 @@ class LMSQuizSubmission(Document):
 	def validate_marks(self):
 		self.score = 0
 		for row in self.result:
-			if cint(row.marks) > cint(row.marks_out_of):
+			row.marks, row.marks_out_of = round_marks(row.marks), round_marks(row.marks_out_of)
+			if row.marks > row.marks_out_of:
 				frappe.throw(
 					_(
 						"Marks for question number {0} cannot be greater than the marks allotted for that question."
 					).format(row.idx)
 				)
 			else:
-				self.score += cint(row.marks)
-		self.score = max(0, self.score)
+				self.score += row.marks
+		self.score = max(0.0, round_marks(self.score))
 
 	def set_percentage(self):
 		if self.score_out_of:
@@ -130,11 +132,11 @@ class LMSQuizSubmission(Document):
 			notification = frappe._dict(
 				{
 					"subject": _("You have got a score of {0} for the quiz {1}").format(
-						(frappe.bold(self.score)), frappe.bold(self.quiz_title)
+						(frappe.bold(format_marks(self.score))), frappe.bold(self.quiz_title)
 					),
 					"email_content": _(
 						"There has been an update on your submission. You have got a score of {0} for the quiz {1}"
-					).format(frappe.bold(self.score), frappe.bold(self.quiz_title)),
+					).format(frappe.bold(format_marks(self.score)), frappe.bold(self.quiz_title)),
 					"document_type": self.doctype,
 					"document_name": self.name,
 					"for_user": self.member,

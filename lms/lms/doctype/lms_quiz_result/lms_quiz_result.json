@@ -59,15 +59,17 @@
   },
   {
    "fieldname": "marks",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Marks"
+   "label": "Marks",
+   "precision": "2"
   },
   {
    "fieldname": "marks_out_of",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Marks out of",
+   "precision": "2",
    "read_only": 1
   }
  ],

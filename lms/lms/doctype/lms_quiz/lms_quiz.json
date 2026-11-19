@@ -112,15 +112,16 @@
   {
    "default": "0",
    "fieldname": "total_marks",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Total Marks",
    "non_negative": 1,
+   "precision": "2",
    "read_only": 1,
    "reqd": 1
   },
   {
-   "default": "0",
+   "default": "1",
    "fieldname": "shuffle_questions",
    "fieldtype": "Check",
    "label": "Shuffle Questions"
@@ -175,8 +176,9 @@
    "default": "1",
    "depends_on": "enable_negative_marking",
    "fieldname": "marks_to_cut",
-   "fieldtype": "Int",
-   "label": "Marks To Cut"
+   "fieldtype": "Float",
+   "label": "Marks To Cut",
+   "precision": "2"
   },
   {
    "default": "0",
