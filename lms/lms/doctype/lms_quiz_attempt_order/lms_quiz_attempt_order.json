@@ -1,0 +1,59 @@
+{
+ "actions": [],
+ "creation": "2026-11-19 12:00:00.000000",
+ "description": "The shuffled question and option order a learner's current quiz attempt was drawn with, kept until the attempt is submitted (then copied to LMS Quiz Submission.attempt_order). One row per learner per quiz. quiz and member are Data, not Link, so a leftover row never blocks deleting a quiz or a user; lms.lms.quiz_attempt_cleanup removes leftovers daily.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "quiz",
+  "member",
+  "attempt_order"
+ ],
+ "fields": [
+  {
+   "fieldname": "quiz",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Quiz",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "member",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Member",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "attempt_order",
+   "fieldtype": "Long Text",
+   "label": "Attempt Order",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-11-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Quiz Attempt Order",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -17,6 +17,7 @@
   "column_break_gkip",
   "percentage",
   "passing_percentage",
+  "attempt_order",
   "section_break_6",
   "result",
   "violation_count",
@@ -39,9 +40,10 @@
   },
   {
    "fieldname": "score",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Score",
+   "precision": "2",
    "reqd": 1
   },
   {
@@ -81,9 +83,10 @@
   {
    "fetch_from": "quiz.total_marks",
    "fieldname": "score_out_of",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "label": "Score Out Of",
    "non_negative": 1,
+   "precision": "2",
    "read_only": 1,
    "reqd": 1
   },
@@ -109,6 +112,13 @@
    "non_negative": 1,
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "description": "JSON {question_order, option_orders} captured at attempt start when the quiz shuffles. Read-only; drives instructor replay.",
+   "fieldname": "attempt_order",
+   "fieldtype": "Long Text",
+   "label": "Attempt Order",
+   "read_only": 1
   },
   {
    "fetch_from": "quiz.title",

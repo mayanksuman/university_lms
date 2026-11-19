@@ -12,6 +12,7 @@ from frappe.rate_limiter import rate_limit
 
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.permissions import can_access_quiz, is_content_author
+from lms.lms.quiz_marks import round_marks
 
 # Each LMS Question carries up to 10 option/correctness/explanation/possibility
 # columns. Keep these lists as the single source of truth so any future change
@@ -29,6 +30,7 @@ QUESTION_MEDIA_FIELDS = (*STUDENT_QUESTION_FIELDS, *QUESTION_EXPLANATION_FIELDS)
 
 class LMSQuestion(AuthoredDocument, Document):
 	def validate(self):
+		self.marks = round_marks(self.marks)
 		validate_correct_answers(self)
 		update_question_title(self)
 

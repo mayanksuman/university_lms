@@ -441,7 +441,10 @@
 									:aria-labelledby="questionTextId"
 									class="flex flex-col gap-1.5"
 								>
-									<template v-for="index in MAX_OPTIONS" :key="index">
+									<template
+										v-for="index in attemptShuffle.slots(currentQuestion, MAX_OPTIONS)"
+										:key="index"
+									>
 										<template v-if="questionDetails.data[`option_${index}`]">
 											<OptionRow
 												:letter="optionLetter(index)"
@@ -1148,6 +1151,7 @@ import {
 import type { FrappeResourceError } from 'frappe-ui'
 import { CalendarClock, CircleCheck, Lock, Timer } from 'lucide-vue-next'
 import { quizAnswerStorageKey } from '@/utils/quizStorage'
+import { useQuizAttemptOrder } from '@/composables/useQuizAttemptOrder'
 import {
 	computed,
 	inject,
@@ -1527,7 +1531,7 @@ const populateQuestions = () => {
 			row?.question && questionsByName.value[row.question]
 	)
 	if (data?.shuffle_questions) {
-		let next = shuffleArray([...resolvable])
+		let next = attemptShuffle.order(resolvable, shuffleArray)
 		if (data.limit_questions_to) {
 			next = next.slice(0, data.limit_questions_to)
 		}
@@ -1713,12 +1717,13 @@ const choiceCorrect = computed(
 	() => !showAnswers.some((answer) => answer == 0 || answer == 2)
 )
 
-// Each answer is keyed by its place among the answers shown, A for the first.
+// Each answer is keyed by its place among the answers shown, A for the first
+// (fork: in the order shown, which a shuffle changes).
 const optionLetter = (index: number): string => {
-	let place = 0
-	for (let i = 1; i <= index; i++)
-		if (questionDetails.data?.[`option_${i}`]) place++
-	return String.fromCharCode(64 + place)
+	const shown = attemptShuffle
+		.slots(currentQuestion.value, MAX_OPTIONS)
+		.filter((i: number) => questionDetails.data?.[`option_${i}`])
+	return String.fromCharCode(65 + shown.indexOf(index))
 }
 
 // After Check: 1 a right pick, 2 a right answer not picked, 0 a wrong pick.
@@ -1860,6 +1865,14 @@ const quizSubmission = createResource<QuizSubmissionResult>({
 			violation_events: serialiseViolationLog(),
 		}
 	},
+})
+// Server-drawn question and option order (composables/useQuizAttemptOrder).
+const attemptShuffle = useQuizAttemptOrder({
+	quizName: () => quiz.data?.name,
+	userName: () => user.data?.name,
+	shuffles: () => Boolean(quiz.data?.shuffle_questions),
+	populate: () => populateQuestions(),
+	submitted: () => quizSubmission.data,
 })
 
 watch(isFullscreenLocked, async (locked) => {

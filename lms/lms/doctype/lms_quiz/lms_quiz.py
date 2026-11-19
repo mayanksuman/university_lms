@@ -19,6 +19,7 @@ from frappe.utils import (
 	convert_utc_to_system_timezone,
 	cstr,
 	escape_html,
+	flt,
 	get_datetime,
 	now_datetime,
 	strip_html_tags,
@@ -44,6 +45,8 @@ from lms.lms.doctype.lms_question.lms_question import (
 	QUESTION_POSSIBILITY_FIELDS,
 )
 from lms.lms.lesson_assessments import RenamableAssessment
+from lms.lms.quiz_marks import partial_choice_marks, round_marks, round_quiz_marks
+from lms.lms.quiz_shuffle import save_attempt_order
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
 from lms.lms.utils import (
 	generate_slug,
@@ -90,6 +93,7 @@ class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
 	def validate(self):
 		self.validate_duplicate_questions()
 		self.validate_limit()
+		round_quiz_marks(self)
 		self.calculate_total_marks()
 		self.validate_open_ended_questions()
 		validate_schedule_fields(self)
@@ -121,11 +125,11 @@ class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
 			return
 
 		if self.limit_questions_to:
-			self.total_marks = sum(
-				question.marks for question in self.questions[: cint(self.limit_questions_to)]
+			self.total_marks = round_marks(
+				sum(flt(question.marks) for question in self.questions[: cint(self.limit_questions_to)])
 			)
 		else:
-			self.total_marks = sum(cint(question.marks) for question in self.questions)
+			self.total_marks = round_marks(sum(flt(question.marks) for question in self.questions))
 
 	def validate_open_ended_questions(self):
 		types = [question.type for question in self.questions]
@@ -266,6 +270,7 @@ def submit_quiz(
 
 	_save_violation_events(submission.name, proctoring["events"])
 	_attach_answer_files(data["answer_files"], submission.name)
+	save_attempt_order(submission.name, quiz)
 
 	return {
 		"score": submission.score,
@@ -657,12 +662,15 @@ def process_results(results: list, quiz_details: dict):
 				correct = bool(check_input_answers(question_details.question, result["answer"][0]))
 			else:
 				correct = verify_answer(question_details.question, result["answer"])
+			partial_marks = 0 if correct else partial_choice_marks(question_details, result["answer"])
 			result["answer"] = ", ".join(result["answer"])
 			if correct:
 				result["marks"] = question_details.marks
 			else:
 				result["marks"] = -quiz_details.marks_to_cut if quiz_details.enable_negative_marking else 0
 			result["is_correct"] = 1 if correct else 0
+			if partial_marks:
+				result["marks"] = partial_marks
 
 		else:
 			is_open_ended = True
@@ -1023,7 +1031,7 @@ def get_question_bank(
 	# number, but the bank offers the question's, which is what a new row starts on.
 	for q in questions:
 		q["already_in_quiz"] = q["name"] in in_quiz
-		# cint, not `or 1`: a question deliberately worth 0 marks (the field is
+		# flt, not `or 1`: a question deliberately worth 0 marks (the field is
 		# non_negative, not > 0) would otherwise be offered to the quiz as worth 1.
-		q["default_marks"] = cint(q["marks"]) if q.get("marks") is not None else 1
+		q["default_marks"] = flt(q["marks"]) if q.get("marks") is not None else 1
 	return questions
