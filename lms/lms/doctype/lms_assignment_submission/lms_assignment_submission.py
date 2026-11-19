@@ -41,7 +41,7 @@ FILE_EXTENSIONS = {
 }
 # What the member files, and what a reviewer sets.
 ANSWER_FIELDS = ("answer", "assignment_attachment")
-GRADE_FIELDS = ("status", "comments", "evaluator")
+GRADE_FIELDS = ("status", "comments", "evaluator_annotations", "evaluator")
 GRADES = ("Pass", "Fail", "Not Graded")
 
 
@@ -62,6 +62,7 @@ class LMSAssignmentSubmission(Document):
 		comments: DF.TextEditor | None
 		course: DF.Link | None
 		evaluator: DF.Link | None
+		evaluator_annotations: DF.LongText | None
 		lesson: DF.Link | None
 		member: DF.Link
 		member_name: DF.Data | None
@@ -129,6 +130,8 @@ class LMSAssignmentSubmission(Document):
 			frappe.throw(_("Only the member can change their answer."), frappe.PermissionError)
 		if before.status != "Not Graded":
 			frappe.throw(_("This submission is graded, so its answer cannot change."))
+		if before.assignment_attachment != self.assignment_attachment:
+			self.evaluator_annotations = None  # they mark the file it replaces
 
 	def validate_answer(self) -> None:
 		if not (self.is_new() or self.changed(ANSWER_FIELDS)):
@@ -286,6 +289,7 @@ def get_submission(name: str) -> dict:
 			"answer",
 			"assignment_attachment",
 			"comments",
+			"evaluator_annotations",
 			"course",
 			"batch",
 		],

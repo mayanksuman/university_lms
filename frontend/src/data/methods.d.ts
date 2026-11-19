@@ -202,6 +202,7 @@ declare module './sdk/types' {
 		'lms.lms.evaluations.requests.schedule_meeting': { params: { request: string }; result: null }
 		'lms.lms.evaluations.requests.get_evaluation_outcome': { params: { request: string }; result: Record<string, any> }
 		'lms.lms.evaluations.requests.get_evaluation_attempts': { params: { request: string }; result: Array<Record<string, any>> }
+		'lms.lms.evaluator_annotations.save_annotations': { params: { submission: string; annotations: string }; result: null }
 		'lms.lms.home.admin.admin_home': { params: {}; result: Record<string, any> }
 		'lms.lms.home.learner.my_learning_home': { params: {}; result: Array<Record<string, any>> }
 		'lms.lms.home.learner.discover_home': { params: {}; result: Record<string, any> }
@@ -240,6 +241,7 @@ declare module './sdk/types' {
 		'lms.lms.payments.gateways.search_currencies': { params: { doctype: string; txt: string; searchfield?: string | null; start?: number; page_len?: number; filters?: Record<string, any> | string | null }; result: any[] }
 		'lms.lms.payments.gateways.get_payment_gateway_details': { params: { payment_gateway: string }; result: Record<string, any> }
 		'lms.lms.payments.gateways.get_new_gateway_fields': { params: { doctype: string }; result: Array<Record<string, any>> }
+		'lms.lms.pdf_viewer.get_course_pdf_viewer': { params: { course: string }; result: boolean | 0 | 1 }
 		'lms.lms.profile.get_profile_details': { params: { username: string }; result: Record<string, any> }
 		'lms.lms.profile.get_badges': { params: { username: string }; result: Array<Record<string, any>> }
 		'lms.lms.profile.get_user_certificates': { params: { username: string }; result: Array<Record<string, any>> }

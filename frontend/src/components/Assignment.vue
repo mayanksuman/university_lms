@@ -182,6 +182,13 @@
 								minHeight="7rem"
 							/>
 						</div>
+						<AssignmentPdfReview
+							v-if="attachment && submissionDoc && assignmentDoc.type == 'PDF'"
+							:key="attachment"
+							:file="attachment"
+							:submission="submissionDoc"
+							:can-grade="canGradeSubmission"
+						/>
 
 						<div
 							v-if="
@@ -315,6 +322,7 @@ import type { FrappeError } from '@/data'
 import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
+import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
 import { firstLoadError } from '@/utils/loadError'
@@ -350,6 +358,7 @@ interface SubmissionDoc {
 	answer?: string | null
 	assignment_attachment?: string | null
 	comments?: string | null
+	evaluator_annotations?: string | null
 	can_grade_own?: boolean
 }
 

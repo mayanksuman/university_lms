@@ -145,6 +145,7 @@ class LMSCourse(Document):
 		timezone: DF.Data | None
 		title: DF.Data
 		upcoming: DF.Check
+		use_inline_pdf_viewer: DF.Check
 		video_link: DF.Data | None
 	# end: auto-generated types
 

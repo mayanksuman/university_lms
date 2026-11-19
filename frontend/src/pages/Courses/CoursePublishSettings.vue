@@ -173,7 +173,11 @@ const hasGrader = computed(
 	() => membersWith(doc.value.people, 'Grader').length > 0
 )
 
-type Flag = 'upcoming' | 'featured' | 'enforce_lesson_completion'
+type Flag =
+	| 'upcoming'
+	| 'featured'
+	| 'use_inline_pdf_viewer' // fork: built-in PDF viewer
+	| 'enforce_lesson_completion'
 
 function setFlag(field: Flag | 'disable_self_learning', value: boolean): void {
 	;(doc.value as LMSCourse)[field] = value ? 1 : 0
@@ -200,6 +204,14 @@ const accessRows = computed(() => [
 		'enforce_lesson_completion',
 		__('Lessons in sequence'),
 		__('Each lesson opens only after the previous one is complete.')
+	),
+	// fork: built-in PDF viewer (lms/lms/pdf_viewer.py)
+	flagRow(
+		'use_inline_pdf_viewer',
+		__('Built-in PDF viewer'),
+		__(
+			'Show lesson PDFs with page navigation, zoom and full screen in every browser.'
+		)
 	),
 	flagRow(
 		'upcoming',
