@@ -7,7 +7,7 @@ import { Quiz } from '@/utils/quiz'
 import { AI_BLOCK_KINDS, aiLessonTool } from '@/utils/aiLessonBlock'
 import { Program } from '@/utils/program'
 import { Assignment } from '@/utils/assignment'
-import { Upload } from '@/utils/upload'
+import { PdfUpload } from '@/utils/pdfUpload'
 import { Markdown } from '@/utils/markdownParser'
 import { useSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/user'
@@ -169,8 +169,9 @@ export function getEditorTools(
 			},
 		},
 		upload: {
-			class: Upload,
-			config: uploadContext,
+			class: PdfUpload,
+			// A function, so blocks read the live context (see utils/pdfUpload.ts).
+			config: { getContext: () => uploadContext },
 		},
 		table: {
 			class: Table,

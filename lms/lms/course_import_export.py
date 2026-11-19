@@ -698,6 +698,7 @@ def get_course_fields():
 		"featured",
 		"disable_self_learning",
 		"enforce_lesson_completion",
+		"use_inline_pdf_viewer",
 		"published_on",
 		"category",
 		"evaluator",

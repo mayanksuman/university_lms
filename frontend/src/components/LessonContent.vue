@@ -12,7 +12,7 @@
 	</div>
 	<!-- Keyed on the block text, not just the index: position N of the outgoing
 	     lesson and position N of the incoming one share an index, so Vue reuses
-	     the instance and hands a <PdfBlock> a new `file`, which it only reads
+	     the instance and hands a <PdfViewer> a new `file`, which it only reads
 	     once, at setup. Including the text forces a fresh instance. -->
 	<div
 		v-for="(block, index) in content?.split('\n\n')"
@@ -50,7 +50,7 @@
 			</video>
 		</div>
 		<div v-else-if="block.includes('{{ PDF')">
-			<PdfBlock v-if="inlinePdf" :file="getId(block)" />
+			<PdfViewer v-if="inlinePdf" :file="getId(block)" annotation-persistence="optional-off" />
 			<div v-else class="not-prose my-5 overflow-hidden rounded-7">
 				<iframe
 					:src="safeUrl(getId(block))"
@@ -99,15 +99,15 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
 import Quiz from '@/components/QuizBlock.vue'
-import PdfBlock from '@/components/PdfBlock.vue'
+import PdfViewer from '@/components/PdfViewer.vue'
 // @ts-expect-error markdown-it ships no type declarations
 import MarkdownIt from 'markdown-it'
 import { extractYoutubeID, getMacroArg } from '@/utils/lessonMacros'
-import { usesWebkitPdfViewer } from '@/utils/pdfViewer'
+import { useInlinePdfViewer } from '@/utils/coursePdfViewer'
 import { safeUrl } from '@/utils/safeUrl'
 import { guardVideoElementSkips } from '@/utils/videoSkipGuard'
 
-const inlinePdf = usesWebkitPdfViewer()
+const inlinePdf = useInlinePdfViewer()
 
 const markdown = new MarkdownIt({
 	html: true,
