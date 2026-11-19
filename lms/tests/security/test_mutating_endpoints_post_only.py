@@ -113,6 +113,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.email_account.get_email_accounts",
 	"lms.lms.embeds.get_embed_settings",
 	"lms.lms.onboarding.get_setup_state",
+	"lms.lms.pdf_viewer.get_course_pdf_viewer",
 	"lms.lms.people.get_people_details",
 	"lms.lms.people.search_people",
 	"lms.lms.trial_feedback.can_email_support",

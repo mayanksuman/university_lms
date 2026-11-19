@@ -30,6 +30,7 @@
   "column_break_settings",
   "disable_self_learning",
   "enforce_lesson_completion",
+  "use_inline_pdf_viewer",
   "section_break_18",
   "short_introduction",
   "column_break_viqw",
@@ -136,6 +137,13 @@
    "fieldname": "enforce_lesson_completion",
    "fieldtype": "Check",
    "label": "Enforce Lesson Completion"
+  },
+  {
+   "default": "0",
+   "description": "Show PDFs in lessons with the LMS PDF viewer (page navigation, zoom, full screen) in every browser. When off, browsers other than Safari use their own PDF viewer.",
+   "fieldname": "use_inline_pdf_viewer",
+   "fieldtype": "Check",
+   "label": "Use Built-in PDF Viewer"
   },
   {
    "fieldname": "image",

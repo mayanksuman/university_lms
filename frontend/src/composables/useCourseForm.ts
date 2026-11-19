@@ -29,6 +29,7 @@ const CHECKBOXES: (keyof LMSCourse)[] = [
 	'enable_certification',
 	'paid_certificate',
 	'evaluation',
+	'use_inline_pdf_viewer', // fork: built-in PDF viewer
 ]
 
 export interface CourseForm extends CourseFormContext, RecordForm {

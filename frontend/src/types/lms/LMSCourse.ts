@@ -29,6 +29,8 @@ export interface LMSCourse {
 	disable_self_learning?: 0 | 1
 	/**	Enforce Lesson Completion : Check	*/
 	enforce_lesson_completion?: 0 | 1
+	/**	Use Built-in PDF Viewer : Check	*/
+	use_inline_pdf_viewer?: 0 | 1
 	/**	Preview Image : Attach Image	*/
 	image?: string
 	/**	Tags : Data	*/

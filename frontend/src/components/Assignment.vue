@@ -182,6 +182,13 @@
 								minHeight="7rem"
 							/>
 						</div>
+						<AssignmentPdfReview
+							v-if="showUploader() && attachment && assignment.data.type == 'PDF'"
+							:key="attachment"
+							:file="attachment"
+							:resource="submissionResource"
+							:can-grade="canGradeSubmission"
+						/>
 
 						<div
 							v-if="
@@ -316,6 +323,7 @@ import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
 import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
+import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
 import { firstLoadError } from '@/utils/loadError'

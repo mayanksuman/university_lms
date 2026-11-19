@@ -23,6 +23,7 @@
   "question",
   "column_break_tbnv",
   "comments",
+  "evaluator_annotations",
   "section_break_rqal",
   "course",
   "column_break_esgd",
@@ -87,6 +88,13 @@
    "fieldname": "comments",
    "fieldtype": "Text Editor",
    "label": "Comments"
+  },
+  {
+   "description": "The evaluator's PDF annotations on a PDF-type submission: the PDF viewer's annotation storage, as JSON. Only privileged roles may set it (lms/lms/evaluator_annotations.py).",
+   "fieldname": "evaluator_annotations",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Evaluator Annotations"
   },
   {
    "fieldname": "evaluator",
