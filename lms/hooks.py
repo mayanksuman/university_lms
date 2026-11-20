@@ -229,7 +229,10 @@ doc_events = {
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
-		"validate": "lms.lms.user.validate_username_duplicates",
+		"validate": [
+			"lms.lms.user.validate_username_duplicates",
+			"lms.lms.roll_number.validate",
+		],
 		"before_insert": "lms.lms.user.add_lms_student_role",
 		"on_update": "lms.lms.user.update_copied_names",
 	},

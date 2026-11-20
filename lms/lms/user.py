@@ -1,3 +1,4 @@
+import re
 import time
 
 import frappe
@@ -9,6 +10,7 @@ from frappe.utils import cint, escape_html, random_string
 from frappe.website.doctype.website_settings.website_settings import get_signup_roles
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
+from lms.lms import roll_number as roll_number_
 from lms.lms.utils import get_country_code, get_lms_route
 
 
@@ -28,13 +30,22 @@ def add_lms_student_role(doc, method):
 	doc.append_roles("LMS Student")
 
 
+# What a student may type as their roll number at sign-up; staff may store any.
+ROLL_NUMBER_FORMAT = re.compile(r"[A-Za-z0-9][A-Za-z0-9/._-]{0,29}")
+
+
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=get_signup_limit, seconds=60)
-def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
+def sign_up(
+	email: str, full_name: str, verify_terms: bool, user_category: str, roll_number: str | None = None
+):
 	"""Answers the same for every address: an account's existence, and whether it
 	is disabled, are not for a guest to learn. No mail goes to an existing
-	address either: the sign-up limit is far looser than the reset limit."""
+	address either: the sign-up limit is far looser than the reset limit.
+
+	An optional roll number is refused when another account has it (without regard to
+	case); that says a roll number is in use, never whose, nor whether an email is."""
 	if is_signup_disabled():
 		frappe.throw(_("Sign Up is disabled"), title=_("Not Allowed"))
 
@@ -55,6 +66,14 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 	if frappe.db.get("User", {"email": email}):
 		return reply
 
+	roll_number = roll_number_.clean(roll_number)
+	if roll_number and not ROLL_NUMBER_FORMAT.fullmatch(roll_number):
+		return 0, _("A roll number has up to 30 letters, digits and the signs - / . _")
+	if roll_number and roll_number_.holder(roll_number):
+		return 0, _(
+			"Roll number {0} is already registered. If it is yours, ask your instructor."
+		).format(roll_number)
+
 	signup_roles = get_signup_roles()
 
 	# Concurrent signups deadlock on User insert (Frappe doesn't retry 1213); retry, and append roles pre-insert to keep it to one transaction.
@@ -71,6 +90,7 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 					"enabled": 1,
 					"new_password": random_string(10),
 					"user_type": "Website User",
+					"roll_number": roll_number,
 				}
 			)
 			user.flags.ignore_permissions = True

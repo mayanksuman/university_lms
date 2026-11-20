@@ -101,6 +101,7 @@ lms.patches.v2_0.migrate_batch_student_data #10-02-2025
 lms.patches.v2_0.delete_old_enrollment_doctypes
 lms.patches.v2_0.delete_unused_custom_fields
 lms.patches.v2_0.update_certificate_request_status
+execute:from lms.install import create_lms_custom_fields; create_lms_custom_fields() #roll_number
 lms.patches.v2_0.update_job_city_and_country
 lms.patches.v2_0.update_course_evaluator_data
 lms.patches.v2_0.move_zoom_settings #20-05-2025
