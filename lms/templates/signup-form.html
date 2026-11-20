@@ -27,6 +27,13 @@
                 placeholder="{{ _('jane@example.com') }}" required autocomplete="email">
             <p class="field-error text-base text-ink-red-8 mb-0"></p>
         </div>
+        <div class="form-group flex flex-col items-start gap-1.5 mb-0">
+            <label class="text-base text-ink-gray-6 w-full mb-0" for="signup_roll_number">{{ _("Roll Number") }}</label>
+            <input type="text" id="signup_roll_number" class="form-control" placeholder="{{ _('24CS001') }}"
+                maxlength="30" autocomplete="off" aria-describedby="signup_roll_number_hint">
+            <p id="signup_roll_number_hint" class="text-p-sm text-ink-gray-5 mb-0">{{ _("Optional. Once set, only your instructor can change it.") }}</p>
+            <p class="field-error text-base text-ink-red-8 mb-0"></p>
+        </div>
 
         {% if user_category %}
         <div class="form-group flex flex-col items-start gap-1.5 mb-0">
@@ -137,6 +144,7 @@
         const email = ($("#signup_email").val() || "").trim();
         const full_name = frappe.utils.xss_sanitise(($("#signup_fullname").val() || "").trim());
         const user_category = $("#user_category").length ? $("#user_category").val() : "";
+        const roll_number = ($("#signup_roll_number").val() || "").trim();
 
         if (!full_name) {
             login.show_field_error("signup_fullname", {{ _("Full name is required.") | tojson }});
@@ -164,7 +172,8 @@
                 "email": email,
                 "full_name": full_name,
                 "verify_terms": $("#signup-terms").prop("checked") ? 1 : 0,
-                "user_category": user_category
+                "user_category": user_category,
+                "roll_number": roll_number
             },
             statusCode: signup_handlers()
         })

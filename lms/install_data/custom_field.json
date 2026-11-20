@@ -252,6 +252,13 @@
 			"insert_after": "college",
 			"label": "Branch",
 			"translatable": 1
+		},
+		{
+			"fieldname": "roll_number",
+			"fieldtype": "Data",
+			"insert_after": "branch",
+			"label": "Roll Number",
+			"unique": 1
 		}
 	],
 	"Communication": [

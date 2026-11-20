@@ -45,6 +45,7 @@ USER_FIELDS = {
 	"city",
 	"college",
 	"branch",
+	"roll_number",
 }
 
 SEEDED = {
