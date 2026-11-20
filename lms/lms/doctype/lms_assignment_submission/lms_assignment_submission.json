@@ -156,7 +156,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Type",
-   "options": "Document\nPDF\nURL\nImage\nText\nAudio\nVideo"
+   "options": "Document\nPDF\nURL\nImage\nText\nAudio\nVideo\nArchive"
   },
   {
    "fetch_from": "assignment.question",

@@ -1,11 +1,18 @@
+import hashlib
 import io
 import os
 import zipfile
+from unittest.mock import patch
 
 import frappe
+from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from PIL import Image
 from pypdf import PdfWriter
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
+from lms.lms import assignment_attachment as attachment
+from lms.lms.assignment_attachment import upload_compressed_file
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -56,12 +63,15 @@ SAMPLES = {
 	"opus": lambda: b"OggS\x00\x02" + b"\0" * 22 + b"\x01\x13OpusHead" + PADDING,
 	"vorbis": lambda: b"OggS\x00\x02" + b"\0" * 22 + b"\x01\x1e\x01vorbis" + PADDING,
 	"wav": lambda: b"RIFF\x24\x00\x00\x00WAVEfmt " + PADDING,
+	"zstd": lambda: b"\x28\xb5\x2f\xfd" + PADDING,
+	"gzip": lambda: b"\x1f\x8b\x08\x00" + PADDING,
+	"rar": lambda: b"Rar!\x1a\x07\x01\x00" + PADDING,
 }
 
 
 class TestAttachmentType(BaseTestUtils):
 	"""The server checks a submitted file's content, not only its name, against
-	the formats its PDF, Image, Document or Audio assignment takes."""
+	the formats its PDF, Image, Document, Audio or Archive assignment takes."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -112,6 +122,10 @@ class TestAttachmentType(BaseTestUtils):
 			("Document", "answer.doc", "doc"),
 			("Audio", "answer.m4a", "m4a"),
 			("Audio", "answer.ogg", "opus"),
+			("Archive", "answer.zip", "zip"),
+			("Archive", "answer.ZIP", "docx"),
+			("Archive", "answer.zst", "zstd"),
+			("Archive", "answer.tar.gz", "gzip"),
 		):
 			with self.subTest(file_name=file_name):
 				doc = self._submit(kind, self._upload(file_name, sample))
@@ -129,6 +143,9 @@ class TestAttachmentType(BaseTestUtils):
 			("Document", "answer.doc", "pdf"),
 			("Audio", "answer.m4a", "wav"),
 			("Audio", "answer.ogg", "vorbis"),
+			("Archive", "answer.zip", "zstd"),
+			("Archive", "answer.zst", "zip"),
+			("Archive", "answer.tar.gz", "zstd"),
 		):
 			with self.subTest(file_name=file_name, sample=sample):
 				url = self._upload(file_name, sample)
@@ -146,6 +163,8 @@ class TestAttachmentType(BaseTestUtils):
 			("Audio", "answer.mp3", "mp3"),
 			("Audio", "answer.aac", "aac"),
 			("PDF", "answer.docx", "docx"),
+			("Archive", "answer.gz", "gzip"),
+			("Archive", "answer.rar", "rar"),
 		):
 			with self.subTest(file_name=file_name):
 				url = self._upload(file_name, sample)
@@ -172,6 +191,135 @@ class TestAttachmentType(BaseTestUtils):
 		doc.reload()
 		doc.comments = "Seen"
 		doc.save()
+
+
+class TestUploadCompressedFile(BaseTestUtils):
+	"""upload_file refuses archives from learners, so an Archive assignment's file
+	uploads through upload_compressed_file."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.student = cls._create_user("archive.student@example.com", "Archive", "Student", ["LMS Student"])
+		cls.outsider = cls._create_user(
+			"archive.outsider@example.com", "Archive", "Outsider", ["LMS Student"]
+		)
+		cls.assignment = cls._create_assignment(title="Compressed Upload Assignment")
+		frappe.db.set_value("LMS Assignment", cls.assignment.name, "type", "Archive")
+		instructor = cls._create_user(
+			"archive.instructor@example.com", "Archive", "Instructor", ["Course Creator"]
+		)
+		course = cls._create_course(title="Compressed Upload Course", instructor=instructor.name)
+		cls._place_in_lesson(course.name, "LMS Assignment", cls.assignment.name)
+		cls._create_enrollment(cls.student.name, course.name)
+
+	def setUp(self):
+		super().setUp()
+		previous = getattr(frappe.local, "request", None)
+		self.addCleanup(lambda: setattr(frappe.local, "request", previous))
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		super().tearDown()
+
+	def _upload_as(self, user, file_name, sample, assignment=None):
+		data = {"file": (io.BytesIO(SAMPLES[sample]()), file_name)} if file_name else {}
+		frappe.local.request = Request(EnvironBuilder(method="POST", data=data).get_environ())
+		frappe.set_user(user)
+		file = upload_compressed_file(assignment or self.assignment.name)
+		path = frappe.get_doc("File", file["name"]).get_full_path()
+		self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+		return file
+
+	def test_a_learner_uploads_and_submits_each_format(self):
+		for file_name, sample in (("answer.zip", "zip"), ("answer.zst", "zstd"), ("answer.tar.gz", "gzip")):
+			with self.subTest(file_name=file_name):
+				file = self._upload_as(self.student.name, file_name, sample)
+				self.assertEqual((file["is_private"], file["owner"]), (1, self.student.name))
+				doc = frappe.get_doc(
+					{
+						"doctype": "LMS Assignment Submission",
+						"assignment": self.assignment.name,
+						"member": self.student.name,
+						"assignment_attachment": file["file_url"],
+					}
+				).insert()
+				frappe.set_user("Administrator")
+				doc.delete()
+
+	def test_a_renamed_or_other_file_is_refused(self):
+		for file_name, sample in (
+			("answer.zst", "zip"),
+			("answer.zip", "pdf"),
+			("answer.gz", "gzip"),
+			("answer.rar", "rar"),
+			(None, "zip"),
+		):
+			with self.subTest(file_name=file_name), self.assertRaises(frappe.ValidationError):
+				self._upload_as(self.student.name, file_name, sample)
+
+	def test_only_an_archive_assignment_takes_one(self):
+		frappe.db.set_value("LMS Assignment", self.assignment.name, "type", "PDF")
+		self.addCleanup(frappe.db.set_value, "LMS Assignment", self.assignment.name, "type", "Archive")
+		with self.assertRaises(frappe.ValidationError):
+			self._upload_as(self.student.name, "answer.zip", "zip")
+
+	def test_a_learner_without_access_cannot_upload(self):
+		with self.assertRaises(frappe.PermissionError):
+			self._upload_as(self.outsider.name, "answer.zip", "zip")
+
+	def _post(self, content: bytes, file_name="big.zip"):
+		frappe.local.request = Request(
+			EnvironBuilder(method="POST", data={"file": (io.BytesIO(content), file_name)}).get_environ()
+		)
+		frappe.set_user(self.student.name)
+
+	def _leftovers(self):
+		folder = frappe.get_site_path("private", "files")
+		return [f for f in os.listdir(folder) if f.startswith(".upload-")]
+
+	def test_an_upload_is_stored_whole_without_being_read_whole(self):
+		content = SAMPLES["zip"]() + os.urandom(3 * attachment.UPLOAD_CHUNK)  # several pieces
+		self._post(content)
+		reads = []
+		stream = frappe.request.files["file"].stream
+		original = stream.read
+		stream.read = lambda size=-1: reads.append(size) or original(size)
+		file = upload_compressed_file(self.assignment.name)
+		path = frappe.get_doc("File", file["name"]).get_full_path()
+		self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+		self.assertTrue(reads and all(0 < size <= attachment.UPLOAD_CHUNK for size in reads), reads)
+		with open(path, "rb") as f:
+			self.assertEqual(f.read(), content)
+		self.assertEqual(file["file_size"], len(content))
+		self.assertEqual(file["content_hash"], hashlib.md5(content).hexdigest())
+
+	def test_an_upload_over_the_limit_stops_and_leaves_nothing(self):
+		content = SAMPLES["zip"]() + b"x" * 5000
+		before = frappe.db.count("File", {"owner": self.student.name})
+		self._post(content)
+		with patch.object(attachment, "get_max_file_size", return_value=2048):
+			with self.assertRaises(MaxFileSizeReachedError):
+				upload_compressed_file(self.assignment.name)
+		self.assertEqual(frappe.db.count("File", {"owner": self.student.name}), before)
+		self.assertEqual(self._leftovers(), [])
+
+	def test_a_wrong_type_leaves_nothing(self):
+		self._post(b"not an archive at all", "fake.zip")
+		with self.assertRaises(frappe.ValidationError):
+			upload_compressed_file(self.assignment.name)
+		self.assertEqual(self._leftovers(), [])
+
+	def test_a_second_upload_of_the_same_name_keeps_its_extension(self):
+		urls = []
+		for _ in range(2):
+			self._post(SAMPLES["gzip"](), "work.tar.gz")
+			file = upload_compressed_file(self.assignment.name)
+			path = frappe.get_doc("File", file["name"]).get_full_path()
+			self.addCleanup(lambda p=path: os.path.exists(p) and os.remove(p))
+			urls.append(file["file_url"])
+		self.assertNotEqual(urls[0], urls[1])
+		self.assertTrue(all(url.endswith(".tar.gz") for url in urls), urls)
 
 
 class TestReplacedAttachment(BaseTestUtils):

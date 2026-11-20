@@ -27,14 +27,6 @@ vi.mock('frappe-ui', () => ({
 	Button: defineComponent({ render: () => h('button') }),
 	ErrorMessage: defineComponent({ render: () => h('span') }),
 	FormControl: defineComponent({ render: () => h('input') }),
-	FileUploader: defineComponent({
-		props: ['fileTypes'],
-		setup: (p) => () =>
-			h('div', {
-				'data-testid': 'picker',
-				'data-types': p.fileTypes?.join(' '),
-			}),
-	}),
 	Skeleton: defineComponent({ render: () => h('div') }),
 	Tooltip: defineComponent({ render: () => h('div') }),
 	call: vi.fn(),
@@ -54,6 +46,20 @@ vi.mock('@/composables/useGradingLock', () => ({
 	useGradingLock: () => ({ locked: false, graderName: null, opensOn: null }),
 }))
 vi.mock('@/components/Assessment/AssignmentUploadPrompt.vue', passThrough)
+// Upstream's Assignment.vue uploads through ChunkedFileUploader, not frappe-ui's FileUploader.
+vi.mock('@/components/Controls/ChunkedFileUploader.vue', () => ({
+	default: defineComponent({
+		name: 'ChunkedFileUploader',
+		props: ['fileTypes', 'upload'],
+		setup: (p) => () =>
+			h('div', {
+				'data-testid': 'picker',
+				'data-types': p.fileTypes?.join(' '),
+			}),
+	}),
+}))
+const uploadArchive = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/archiveUpload', () => ({ uploadArchive }))
 vi.mock('@/components/RichTextEditor.vue', passThrough)
 
 import Assignment from '@/components/Assignment.vue'
@@ -66,7 +72,7 @@ const translate = (message: string) =>
 			}
 		: message
 
-const pickerTypes = async (type: string) => {
+const mountFor = async (type: string) => {
 	state.assignment = { title: 'Work', type, question: '<p>Q</p>' }
 	const wrapper = mount(Assignment, {
 		props: { assignmentID: 'ASG-1', submissionName: 'new' },
@@ -77,10 +83,13 @@ const pickerTypes = async (type: string) => {
 	})
 	await flushPromises()
 	return wrapper
-		.get('[data-testid="picker"]')
-		.attributes('data-types')!
-		.split(' ')
 }
+
+const picker = async (type: string) =>
+	(await mountFor(type)).get('[data-testid="picker"]')
+
+const pickerTypes = async (type: string) =>
+	(await picker(type)).attributes('data-types')!.split(' ')
 
 describe('assignment upload picker', () => {
 	it('offers PNG and JPG for an Image assignment, not WebP or SVG', async () => {
@@ -90,5 +99,17 @@ describe('assignment upload picker', () => {
 
 	it('offers M4A and Ogg for an Audio assignment', async () => {
 		expect(await pickerTypes('Audio')).toEqual(['.m4a', '.ogg'])
+	})
+
+	// upload_file refuses archives from learners (no desk access).
+	it('uploads an Archive assignment through LMS, every other type through upload_file', async () => {
+		const uploader = async (type: string) =>
+			(await mountFor(type)).findComponent({ name: 'ChunkedFileUploader' })
+		const upload = (await uploader('Archive')).props('upload')
+		const file = new File(['x'], 'work.zip')
+		const onProgress = vi.fn()
+		await upload(file, onProgress)
+		expect(uploadArchive).toHaveBeenCalledWith('ASG-1', file, onProgress)
+		expect((await uploader('PDF')).props('upload')).toBeUndefined()
 	})
 })

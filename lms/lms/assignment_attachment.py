@@ -11,14 +11,24 @@ saved through the API skips it, and a renamed file passes an extension check.
 "magic number") against the formats each assignment type takes. Upstream's
 extension check for Audio stays in the controller and runs first. Its own module
 so the upstream controller gains only one-line hooks.
+
+Frappe's upload_file refuses a .zip, .zst or .tar.gz from anyone without desk
+access, which is every learner, so an Archive assignment's file uploads through
+`upload_compressed_file` instead.
 """
 
+import hashlib
 import io
+import os
+import tempfile
 import zipfile
 
 import frappe
 from frappe import _
+from frappe.core.api.file import get_max_file_size
+from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 
+from lms.lms.permissions import can_access_assessment
 from lms.lms.utils import PRIVILEGED_ROLES
 
 
@@ -68,6 +78,19 @@ def _is_opus(content: bytes) -> bool:
 	return content.startswith(b"OggS") and b"OpusHead" in content[:64]
 
 
+def _is_zip(content: bytes) -> bool:
+	# A local file header, or the end-of-central-directory record of an empty archive.
+	return content.startswith((b"PK\x03\x04", b"PK\x05\x06"))
+
+
+def _is_zstd(content: bytes) -> bool:
+	return content.startswith(b"\x28\xb5\x2f\xfd")
+
+
+def _is_gzip(content: bytes) -> bool:
+	return content.startswith(b"\x1f\x8b")
+
+
 # Each assignment type's formats: the extensions it takes, and the check each
 # extension's content must pass. Audio extensions also pass upstream's list.
 FORMATS = {
@@ -79,6 +102,7 @@ FORMATS = {
 	},
 	"Document": {".docx": _is_docx, ".odt": _is_odt, ".doc": _is_doc},
 	"Audio": {".m4a": _is_m4a, ".ogg": _is_opus},
+	"Archive": {".zip": _is_zip, ".zst": _is_zstd, ".tar.gz": _is_gzip},
 }
 
 MESSAGES = {
@@ -86,6 +110,7 @@ MESSAGES = {
 	"Image": lambda: _("Upload a PNG or JPG image."),
 	"Document": lambda: _("Only document file of type .doc, .docx or .odt are allowed."),
 	"Audio": lambda: _("Upload AAC (.m4a) or Opus (.ogg) audio."),
+	"Archive": lambda: _("Upload a .zip, .zst or .tar.gz archive."),
 }
 
 
@@ -119,6 +144,106 @@ def validate_attachment_type(doc) -> None:
 	content = _stored_content(doc.assignment_attachment.split("?", 1)[0]) if check else None
 	if not check or (content is not None and not check(content)):
 		frappe.throw(MESSAGES[kind](), title=_("Wrong File Type"))
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_compressed_file(assignment: str) -> dict:
+	"""Save the caller's .zip, .zst or .tar.gz for an Archive assignment they may
+	answer, as a private File of theirs; the submission then links its file_url."""
+	if frappe.db.get_value("LMS Assignment", assignment, "type") != "Archive":
+		frappe.throw(_("This assignment does not take a compressed file."))
+	if not PRIVILEGED_ROLES & set(frappe.get_roles()) and not can_access_assessment(
+		"LMS Assignment", assignment
+	):
+		frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
+
+	upload = frappe.request.files.get("file")
+	name = (upload.filename or "") if upload else ""
+	ext = next((ext for ext in FORMATS["Archive"] if name.lower().endswith(ext)), None)
+	if not ext:
+		frappe.throw(MESSAGES["Archive"](), title=_("Wrong File Type"))
+	received = receive_upload(upload, FORMATS["Archive"][ext], MESSAGES["Archive"])
+	try:
+		file = store_upload(received, name, ext)
+	finally:
+		received.discard()
+	return file.as_dict()
+
+
+UPLOAD_CHUNK = 1024 * 1024
+SIGNATURE_BYTES = 1024
+
+
+class ReceivedUpload:
+	"""An upload copied to a temporary file beside the private files: its path,
+	size and hashes. `discard` removes the file unless store_upload took it."""
+
+	def __init__(self, path: str, size: int, sha256: str, md5: str):
+		self.path, self.size, self.sha256, self.md5 = path, size, sha256, md5
+
+	def discard(self) -> None:
+		if os.path.exists(self.path):
+			os.remove(self.path)
+
+
+def receive_upload(upload, check, message) -> ReceivedUpload:
+	"""Copy `upload` to disk piece by piece, never whole in memory. Its first bytes
+	must pass `check` (a format signature), else `message()` is thrown; past the
+	site's file size limit it stops at once. Nothing is left behind on a refusal."""
+	limit = get_max_file_size()
+	sha, md5, size = hashlib.sha256(), hashlib.md5(usedforsecurity=False), 0
+	fd, path = tempfile.mkstemp(prefix=".upload-", dir=frappe.get_site_path("private", "files"))
+	try:
+		with os.fdopen(fd, "wb") as out:
+			chunk = upload.stream.read(SIGNATURE_BYTES)
+			if not check(chunk):
+				frappe.throw(message(), title=_("Wrong File Type"))
+			while chunk:
+				size += len(chunk)
+				if size > limit:
+					frappe.throw(
+						_("File size exceeded the maximum allowed size of {0} MB").format(limit / 1048576),
+						MaxFileSizeReachedError,
+					)
+				sha.update(chunk)
+				md5.update(chunk)
+				out.write(chunk)
+				chunk = upload.stream.read(UPLOAD_CHUNK)
+	except BaseException:
+		os.remove(path)
+		raise
+	return ReceivedUpload(path, size, sha.hexdigest(), md5.hexdigest())
+
+
+def store_upload(received: ReceivedUpload, name: str, ext: str):
+	"""Make a received upload a private File of the caller's, under their own File
+	permissions, without reading it into memory again. The bytes go to
+	private/files (Frappe's v1 file storage, which the sites use) under a free
+	name that keeps the archive extension whole (".tar.gz"), and the File row
+	points at them."""
+	stem, folder = name[: -len(ext)], frappe.get_site_path("private", "files")
+	disk_name = name
+	while os.path.exists(os.path.join(folder, disk_name)):
+		disk_name = f"{stem}-{frappe.generate_hash(length=6)}{ext}"
+	disk_path = os.path.join(folder, disk_name)
+	os.replace(received.path, disk_path)
+	frappe.db.after_rollback.add(lambda: os.path.exists(disk_path) and os.remove(disk_path))
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": name,
+			"is_private": 1,
+			"file_url": f"/private/files/{disk_name}",
+			"file_size": received.size,
+			"content_hash": received.md5,
+		}
+	)
+	file.flags.copy_from_existing_file = True  # the bytes are on disk already: don't read them back
+	try:
+		return file.insert()
+	except BaseException:
+		os.remove(disk_path)
+		raise
 
 
 def keep_graded_attachment(doc) -> None:

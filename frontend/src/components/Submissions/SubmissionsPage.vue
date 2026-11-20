@@ -16,11 +16,13 @@
 		:empty-description="config.emptyDescription"
 		@load-more="submissions.next()"
 	>
-		<template v-if="config.scopeCrumb" #actions>
+		<template #actions>
 			<AssessmentAuthors
+				v-if="config.scopeCrumb"
 				:doctype="config.scopeCrumb.doctype"
 				:name="scopeValue || null"
 			/>
+			<slot name="actions" />
 		</template>
 		<template #filters>
 			<template v-for="field in config.filters" :key="field.key">
