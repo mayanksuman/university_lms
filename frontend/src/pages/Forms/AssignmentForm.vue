@@ -372,6 +372,7 @@ const assignmentOptions = computed(() => {
 		{ label: __('Image'), value: 'Image' },
 		{ label: __('Document'), value: 'Document' },
 		{ label: __('Audio'), value: 'Audio' },
+		{ label: __('Archive (.zip, .zst, .tar.gz)'), value: 'Archive' },
 		{ label: __('Text'), value: 'Text' },
 		{ label: __('URL'), value: 'URL' },
 	]

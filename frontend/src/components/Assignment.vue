@@ -120,6 +120,12 @@
 								<ChunkedFileUploader
 									:fileTypes="getType()"
 									:private="true"
+									:upload="
+										assignment.data?.type === 'Archive'
+											? (file: File, onProgress: (uploaded: number, total: number) => void) =>
+													uploadArchive(assignmentID, file, onProgress)
+											: undefined
+									"
 									:validateFile="
 										(file) =>
 											validateFile(
@@ -381,6 +387,7 @@ import router from '@/router'
 import { assignmentVideoExtensions, validateFile } from '@/utils'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { safeUrl } from '@/utils/safeUrl'
+import { uploadArchive } from '@/utils/archiveUpload'
 import { audioUploadExtensions } from '@/utils/audio'
 import AudioBlock from '@/components/AudioBlock.vue'
 import { useAssessmentSchedule } from '@/composables/useAssessmentSchedule'
@@ -393,7 +400,7 @@ type SubmissionStatus = 'Not Graded' | 'Pass' | 'Fail'
 interface AssignmentDetails extends ScheduledAssessment {
 	title: string
 	question: string
-	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video'
+	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video' | 'Archive'
 	max_marks?: number | null
 	passing_percentage?: number | null
 }
@@ -621,6 +628,16 @@ const getType = (): string[] | undefined => {
 		return audioUploadExtensions.map((extension) => `.${extension}`)
 	} else if (type == 'Video') {
 		return assignmentVideoExtensions.map((extension) => `.${extension}`)
+	} else if (type == 'Archive') {
+		// The picker matches the last extension only; validateFile wants .tar.gz.
+		return [
+			'.zip',
+			'.zst',
+			'.gz',
+			'application/zip',
+			'application/zstd',
+			'application/gzip',
+		]
 	}
 }
 
@@ -701,7 +718,7 @@ const statusTheme = computed(() => {
 })
 
 const showUploader = (): boolean => {
-	return ['PDF', 'Image', 'Document', 'Audio', 'Video'].includes(
+	return ['PDF', 'Image', 'Document', 'Audio', 'Video', 'Archive'].includes(
 		assignment.data?.type ?? ''
 	)
 }

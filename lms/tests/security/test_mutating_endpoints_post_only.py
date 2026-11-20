@@ -118,6 +118,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.pdf_viewer.get_course_pdf_viewer",
 	"lms.lms.people.get_people_details",
 	"lms.lms.people.search_people",
+	# Streams an archive of the submissions the user may read; stores nothing.
+	"lms.lms.submission_archive.download_submissions",
 	"lms.lms.trial_feedback.can_email_support",
 	"lms.lms.utils.get_assessments",
 	"lms.lms.utils.get_assignment",

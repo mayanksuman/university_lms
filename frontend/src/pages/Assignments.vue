@@ -284,7 +284,7 @@ const assignmentColumns = computed(() => {
 })
 
 const assignmentTypes = computed(() => {
-	let types = [' ', 'Document', 'Image', 'PDF', 'Audio', 'URL', 'Text']
+	let types = [' ', 'Document', 'Image', 'PDF', 'Audio', 'Archive', 'URL', 'Text']
 	return types.map((type) => {
 		return {
 			label: __(type),

@@ -1,5 +1,14 @@
 <template>
 	<SubmissionsPage :config="config" :can-delete="canDelete">
+		<template #actions>
+			<Dropdown v-if="assignment" :options="downloadOptions">
+				<Button :label="__('Download')">
+					<template #prefix>
+						<span class="lucide-download size-4" aria-hidden="true" />
+					</template>
+				</Button>
+			</Dropdown>
+		</template>
 		<template #cell="{ column, value }">
 			<Badge
 				v-if="column.key === 'status'"
@@ -13,16 +22,32 @@
 </template>
 
 <script setup lang="ts">
-import { Badge } from 'frappe-ui'
+import { Badge, Button, Dropdown } from 'frappe-ui'
 import type { BadgeProps } from 'frappe-ui'
 import { computed, inject, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import SubmissionsPage from '@/components/Submissions/SubmissionsPage.vue'
 import type { ListRow, SessionUser, SubmissionsConfig } from '@/types'
 import { serverTime } from '@/utils/dayjs'
 
 const user = inject<SessionUser>('$user')!
 const router = useRouter()
+const route = useRoute()
+
+// SubmissionsPage keeps its filters in the URL; a download needs one assignment.
+const assignment = computed(() =>
+	typeof route.query.assignment === 'string' ? route.query.assignment : ''
+)
+
+const download = (fmt: 'zip' | 'zst') => {
+	const params = new URLSearchParams({ assignment: assignment.value, fmt })
+	window.location.href = `/api/method/lms.lms.submission_archive.download_submissions?${params}`
+}
+
+const downloadOptions = [
+	{ label: __('Download as ZIP'), onClick: () => download('zip') },
+	{ label: __('Download as ZST'), onClick: () => download('zst') },
+]
 
 onMounted(() => {
 	if (
