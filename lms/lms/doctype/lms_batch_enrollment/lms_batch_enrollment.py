@@ -23,7 +23,7 @@ from lms.lms.user_emails import get_email_address
 from lms.lms.utils import has_moderator_role
 
 # Roles that keep today's blanket access: every row, every ptype.
-UNSCOPED_ROLES = ("Moderator", "Batch Evaluator")
+UNSCOPED_ROLES = ("Moderator",)  # fork: not the TA role; its batches' rows come by can_author_batch
 
 
 class LMSBatchEnrollment(Document):
@@ -77,7 +77,7 @@ class LMSBatchEnrollment(Document):
 			return
 
 		roles = frappe.get_roles()
-		if "Moderator" in roles or "Batch Evaluator" in roles:
+		if "Moderator" in roles:  # fork: not the TA role alone
 			return
 		# Scoped, unlike the two roles above: a Course Creator may only enrol
 		# members into a batch they are actually tagged an instructor/evaluator on.
@@ -208,7 +208,7 @@ def send_confirmation_email(doc: Document | str):
 		doc = frappe.get_doc("LMS Batch Enrollment", name)
 
 	roles = frappe.get_roles()
-	is_admin = "Moderator" in roles or "Batch Evaluator" in roles or can_author_batch(doc.batch)
+	is_admin = "Moderator" in roles or can_author_batch(doc.batch)  # fork: not the TA role alone
 	is_member = doc.member == frappe.session.user
 
 	if not is_member and not is_admin:

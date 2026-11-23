@@ -228,7 +228,7 @@ def can_enroll_others(doctype: str, docname: str) -> bool:
 		return can_author_course(docname)
 	if doctype == "LMS Batch":
 		roles = frappe.get_roles()
-		return "Moderator" in roles or "Batch Evaluator" in roles or can_author_batch(docname)
+		return "Moderator" in roles or can_author_batch(docname)  # fork: not the TA role alone
 	return False
 
 

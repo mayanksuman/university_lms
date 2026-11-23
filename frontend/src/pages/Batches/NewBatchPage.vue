@@ -23,11 +23,8 @@ const canCreate = computed<boolean>(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode) {
 		return false
 	}
-	return Boolean(
-		user.data?.is_moderator ||
-			user.data?.is_instructor ||
-			user.data?.is_evaluator
-	)
+	// fork: Course Creators create batches; Batch Evaluators (TAs) don't.
+	return Boolean(user.data?.is_moderator || user.data?.is_instructor)
 })
 
 const form = useBatchDraft(

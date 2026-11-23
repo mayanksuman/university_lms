@@ -45,12 +45,7 @@ export const GUEST_TABS: readonly NavLink[] = [
 		to: 'Jobs',
 		activeFor: ['Jobs', 'JobDetail'],
 	},
-	{
-		label: 'Statistics',
-		icon: 'TrendingUp',
-		to: 'Statistics',
-		activeFor: ['Statistics'],
-	},
+	// No Statistics: instructors and moderators only (utils/index.js).
 	// No route: it leaves the SPA, so MobileLayout sends this one to Frappe's
 	// server-rendered /login rather than through vue-router.
 	{ label: 'Log in', icon: 'LogIn' },

@@ -598,7 +598,7 @@ def has_permission(doc, ptype="read", user=None):
 
 	# "Batch Evaluator" keeps its existing blanket read; any other tagged
 	# instructor/evaluator (e.g. Course Creator) is scoped to their own batch.
-	if "Batch Evaluator" in roles or can_author_batch(doc.batch_name, user=user):
+	if can_author_batch(doc.batch_name, user=user):  # fork: not the TA role alone
 		return True
 
 	return frappe.db.exists(
@@ -620,7 +620,7 @@ def get_permission_query_conditions(user=None):
 		return ""
 
 	roles = frappe.get_roles(user)
-	if "Moderator" in roles or "Batch Evaluator" in roles:
+	if "Moderator" in roles:  # fork: not the TA role alone
 		return ""
 
 	live_class = frappe.qb.DocType("LMS Live Class")

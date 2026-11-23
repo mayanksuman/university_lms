@@ -13,7 +13,7 @@ Add courses with `courses` `[{"course": "<course>", "evaluator": "<user>"}]`. Th
 
 Learning refuses a batch whose end is before its start, a course or instructor listed twice, or a seat count below the students already in it.
 
-A Course Creator cannot make a batch. A Moderator or a Batch Evaluator can.
+A Moderator or a Course Creator can make a batch; a Batch Evaluator cannot. A Course Creator who makes one is added to its `instructors` if they left themselves out, and only its instructors (or a Moderator) can change it afterwards.
 
 ## Students
 

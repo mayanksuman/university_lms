@@ -175,6 +175,7 @@ class TestTheLevel1RowsAreWhatMakeItInert(DocPermFixture):
 			f"qfs-author-{self.suffix}@example.com", "Amy", "Author", ["Course Creator"]
 		)
 		frappe.db.set_value("LMS Question", self.question.name, "owner", author.name)
+		frappe.db.set_value("LMS Content Author", {"parent": self.question.name}, "author", author.name)
 		doc = self._read_as(author.name)
 		self.assertEqual(doc.get("explanation_1"), f"the rationale {self.suffix}")
 		self.assertEqual(doc.get("is_correct_1"), 1)
@@ -185,6 +186,7 @@ class TestTheLevel1RowsAreWhatMakeItInert(DocPermFixture):
 		self._grant_probe_role_level_0_read()
 		probe = self._create_user(f"qfs-probe-{self.suffix}@example.com", "Pro", "Be", [PROBE_ROLE])
 		frappe.db.set_value("LMS Question", self.question.name, "owner", probe.name)
+		frappe.db.set_value("LMS Content Author", {"parent": self.question.name}, "author", probe.name)
 		doc = self._read_as(probe.name)
 		self.assertEqual(doc.get("question"), f"Permlevel probe {self.suffix}?")
 		self.assertIsNone(doc.get("explanation_1"))

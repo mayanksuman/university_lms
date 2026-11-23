@@ -228,7 +228,6 @@
 		"Batch Evaluator#0": [
 			"read",
 			"write",
-			"create",
 			"delete",
 			"share",
 			"report",
@@ -237,6 +236,7 @@
 		"Course Creator#0": [
 			"read",
 			"write",
+			"create",
 			"share",
 			"report",
 			"export"

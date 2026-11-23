@@ -520,6 +520,12 @@ const getSidebarItems = (forMobile = false) => {
 					icon: 'TrendingUp',
 					to: 'Statistics',
 					activeFor: ['Statistics'],
+					// Instructors and moderators only: not students, TAs or guests.
+					condition: () =>
+						Boolean(
+							userResource?.data?.is_instructor ||
+								userResource?.data?.is_moderator
+						),
 				},
 				{
 					label: 'Contact Us',

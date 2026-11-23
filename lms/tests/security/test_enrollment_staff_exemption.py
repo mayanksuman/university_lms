@@ -114,13 +114,11 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 		doc = self._enroll_in_batch(self.batch_staff.email, self.restricted_batch)
 		self.assertEqual(doc.member, self.batch_staff.email)
 
-	def test_batch_evaluator_enrolls_others_through_a_batch(self):
-		"""Enrolling someone else stays with validate_owner, and the batch's course rows
-		must not refuse its paid course. Added in this PR."""
+	def test_batch_evaluator_cannot_enroll_others(self):
+		"""fork: the TA role enrolls no one; a batch's instructors and Moderators do."""
 		for batch in (self.restricted_batch, self.paid_course_batch):
-			with self.subTest(batch=batch):
-				doc = self._enroll_in_batch(self.student.email, batch, owner=self.evaluator.email)
-				self.assertEqual(doc.member, self.student.email)
+			with self.subTest(batch=batch), self.assertRaises(frappe.PermissionError):
+				self._enroll_in_batch(self.student.email, batch, owner=self.evaluator.email)
 
 	def test_client_cannot_enroll_another_member(self):
 		frappe.set_user(self.student.email)
