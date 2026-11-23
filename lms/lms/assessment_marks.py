@@ -17,6 +17,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from lms.lms.gradebook import ensure_not_frozen
 from lms.lms.quiz_marks import format_marks, round_marks
 from lms.lms.utils import PRIVILEGED_ROLES
 
@@ -97,6 +98,7 @@ def apply_assignment_marks(doc) -> None:
 	works as before: a grader sets Pass / Fail by hand, and only graders may set
 	obtained_marks. Not Applicable can't be set any more.
 	"""
+	ensure_not_frozen("LMS Assignment", doc.assignment, doc.member)
 	assignment = (
 		frappe.db.get_value(
 			"LMS Assignment", doc.assignment, ["max_marks", "passing_percentage"], as_dict=True
@@ -131,6 +133,7 @@ def apply_exercise_marks(doc) -> None:
 	"""LMS Programming Exercise Submission validate. Who may save the row at all is
 	validate_grading_source's job: the server's own run, or a reviewer. With
 	max_marks > 0 the status follows the marks, as on every server run."""
+	ensure_not_frozen("LMS Programming Exercise", doc.exercise, doc.member)
 	exercise = (
 		frappe.db.get_value(
 			"LMS Programming Exercise", doc.exercise, ["max_marks", "passing_percentage"], as_dict=True

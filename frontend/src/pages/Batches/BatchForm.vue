@@ -167,6 +167,12 @@
 			/>
 		</SettingsGroup>
 
+		<!-- fork: gradebook grades and external assessments (instructors only) -->
+		<BatchGradesSection
+			v-if="batch.data?.can_change_instructors"
+			:batch="batch.data.name"
+		/>
+
 		<SettingsGroup :title="__('Search and sharing')" icon="lucide-search">
 			<SettingField
 				v-model="form!.meta.description"
@@ -223,6 +229,7 @@ import CountryPrices from '@/components/InlineEdit/CountryPrices.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { usePaymentsApp } from '@/composables/usePaymentsApp'
 import BatchManageGroup from '@/pages/Batches/components/BatchManageGroup.vue'
+import BatchGradesSection from '@/pages/Batches/components/BatchGradesSection.vue'
 import { openBatchForm } from '@/composables/useBatchForms'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { openSettings } from '@/utils'

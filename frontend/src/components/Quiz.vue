@@ -909,8 +909,16 @@
 				</div>
 			</div>
 
-			<div
+			<ResultHeldNotice
 				v-if="
+					quiz.data.show_submission_history &&
+					attempts.data?.length &&
+					resultHeld
+				"
+				class="mt-10"
+			/>
+			<div
+				v-else-if="
 					quiz.data.show_submission_history &&
 					attempts?.data &&
 					attempts.data.length > 0
@@ -1152,6 +1160,8 @@ import type { FrappeResourceError } from 'frappe-ui'
 import { CalendarClock, CircleCheck, Lock, Timer } from 'lucide-vue-next'
 import { quizAnswerStorageKey } from '@/utils/quizStorage'
 import { useQuizAttemptOrder } from '@/composables/useQuizAttemptOrder'
+import { useResultHold } from '@/composables/useResultHold'
+import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
 import {
 	computed,
 	inject,
@@ -1843,6 +1853,17 @@ const attempts = createResource<QuizAttempt[]>({
 		}
 	},
 })
+
+// The attempts' scores wait for the learner's batch to be graded (useResultHold).
+const { held: resultHeld, reload: reloadResultHold } = useResultHold({
+	type: 'LMS Quiz',
+	name: () => quiz.data?.name,
+	member: () => user.data?.name,
+	viewer: () => user.data,
+	when: () => Boolean(quiz.data?.show_submission_history && attempts.data?.length),
+})
+// A new attempt can hold the results again.
+watch(() => attempts.data, () => reloadResultHold())
 
 watch(
 	() => quiz.data,

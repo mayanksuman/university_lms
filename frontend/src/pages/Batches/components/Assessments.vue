@@ -26,10 +26,17 @@
 				class="sm:border sm:rounded-6"
 				:options="listOptions"
 			>
-				<template #cell="{ column, value }">
+				<template #cell="{ column, row, value }">
 					<span v-if="column.key == 'assessment_type'">
 						{{ getAssessmentTypeLabel(value) }}
 					</span>
+					<!-- fork: marks held until the batch is graded (lms/lms/result_release.py) -->
+					<Badge
+						v-else-if="column.key == 'status' && isHeld(row)"
+						theme="gray"
+					>
+						{{ __('Awaiting results') }}
+					</Badge>
 					<Badge
 						v-else-if="column.key == 'status' && isNaN(value)"
 						:theme="getStatusTheme(value)"
@@ -117,6 +124,21 @@ const assessments = createResource({
 	// inserting. Keyed by batch, because BatchDetail is per-batch.
 	cache: ['batchAssessments', props.batch],
 })
+
+// fork: a learner's held assessments, whose status or score waits for the batch.
+// Until the answer comes (or if it fails), every attempted item counts as held.
+const askHolds = !!user.data?.is_student
+const resultHolds = createResource({
+	url: 'lms.lms.result_release.get_my_result_holds',
+	params: { batch: props.batch },
+	auto: askHolds,
+})
+const isHeld = (row) =>
+	askHolds &&
+	row.status !== 'Not Attempted' &&
+	(resultHolds.data
+		? resultHolds.data.includes(`${row.assessment_type}::${row.assessment_name}`)
+		: true)
 
 const route = useRoute()
 const router = useRouter()

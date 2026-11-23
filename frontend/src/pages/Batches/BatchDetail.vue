@@ -119,6 +119,7 @@ import AdminBatchDashboard from '@/pages/Batches/components/AdminBatchDashboard.
 import StudentBatchDashboard from '@/pages/Batches/components/BatchDashboard.vue'
 import BatchOverview from '@/pages/Batches/BatchOverview.vue'
 import LiveClass from '@/pages/Batches/components/LiveClass.vue'
+import BatchGradebook from '@/pages/Batches/components/BatchGradebook.vue'
 import Announcements from '@/pages/Batches/components/Announcements.vue'
 import BatchForm from '@/pages/Batches/BatchForm.vue'
 import BatchHeaderActions from '@/pages/Batches/components/BatchHeaderActions.vue'
@@ -217,6 +218,10 @@ const canManage = computed(() => {
 })
 
 const isAdmin = computed(() => canManage.value && !studentMode.value)
+// fork: the batch's instructors (its Editors and owner), not its Graders.
+const canEditBatch = computed(
+	() => isAdmin.value && Boolean(batch.data?.can_change_instructors)
+)
 const { isExampleBatch } = useExamples(() => isAdmin.value)
 
 const isStudent = computed(() => {
@@ -290,6 +295,14 @@ const tabs = computed(() => {
 			component: markRaw(AdminBatchDashboard),
 			icon: 'lucide-trending-up',
 			when: isAdmin.value,
+		},
+		{
+			key: 'gradebook',
+			label: __('Gradebook'),
+			component: markRaw(BatchGradebook),
+			icon: 'lucide-sheet',
+			// Its instructors' alone: no Batch Evaluator sees the gradebook.
+			when: canEditBatch.value,
 		},
 		{
 			key: 'dashboard',

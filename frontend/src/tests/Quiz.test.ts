@@ -162,6 +162,11 @@ vi.mock('@/components/QuizAttempts.vue', () => ({
 	},
 }))
 
+// fork: these quizzes are in no batch, so no marks are held.
+vi.mock('@/composables/useResultHold', async () => {
+	const { ref } = await import('vue')
+	return { useResultHold: () => ({ held: ref(false), reload: vi.fn() }) }
+})
 vi.mock('@/components/ProgressBar.vue', () => ({
 	default: { template: '<div />' },
 }))

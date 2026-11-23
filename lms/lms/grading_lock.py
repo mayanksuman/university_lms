@@ -15,7 +15,8 @@ rubric pick change is refused until the learner's batch window has closed.
 The same call records `evaluator_name`, `evaluated_on` (the latest evaluation
 change) and the submission's `max_marks` (the assignment's while Not Graded,
 frozen at each grading), and `notify_grading` tells the learner when a grade is
-given or withdrawn (spec-assignment-rubric.md §5.4-§5.7).
+given or withdrawn (spec-assignment-rubric.md §5.4-§5.7), a grade only once the
+batch is graded (lms/lms/result_release.py).
 
 `enforce_grading_lock` is one call in the submission controller's validate,
 after the rules that settle the evaluation fields, so it compares final values.
@@ -23,7 +24,6 @@ after the rules that settle the evaluation fields, so it compares final values.
 
 import frappe
 from frappe import _
-from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.utils import flt, get_datetime, now_datetime
 
 from lms.lms.batch_assessment import ASSIGNMENT, evaluators_for, full_names, window_for
@@ -122,7 +122,8 @@ def _record_evaluation(doc, stored, user: str, before: tuple, after: tuple) -> N
 
 def notify_grading(doc) -> None:
 	"""Tell the learner their assignment was graded (or re-graded), or the grade withdrawn.
-	Comment edits notify nothing."""
+	Comment edits notify nothing. Worked out here, in validate, and sent from on_update
+	(send_grading_notice), once the save stands and the batch's hold can be read."""
 	stored = None if doc.is_new() else doc.get_doc_before_save()
 	if not stored:
 		return
@@ -132,7 +133,7 @@ def notify_grading(doc) -> None:
 		subject = _("Your grade on {0} has been withdrawn")
 	else:
 		return
-	make_notification_logs(
+	doc.flags.grading_notice = (
 		frappe._dict(
 			{
 				"subject": subject.format(frappe.bold(doc.assignment_title)),
@@ -144,8 +145,19 @@ def notify_grading(doc) -> None:
 				"link": get_lms_route(f"assignment-submission/{doc.assignment}/{doc.name}"),
 			}
 		),
-		[doc.member],
+		doc.status not in GRADED,
 	)
+
+
+def send_grading_notice(doc) -> None:
+	"""on_update: notify_grading's notice, held while the batch has ungraded work
+	(lms/lms/result_release.py)."""
+	if not doc.flags.grading_notice:
+		return
+	from lms.lms.result_release import hold_or_send
+
+	notification, withdrawn = doc.flags.pop("grading_notice")
+	hold_or_send(doc, notification, withdrawn)
 
 
 @frappe.whitelist(methods=["POST"])

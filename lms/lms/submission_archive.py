@@ -5,17 +5,20 @@ only its extraction limits (max_zip_extract_size / max_zip_extract_members) are 
 """
 
 import io
+import os
 import re
+import shutil
 import tarfile
+import time
 import zipfile
-from compression import zstd
 from pathlib import PurePosixPath
 
 import frappe
+from compression import zstd
 from frappe import _
 from frappe.core.api.file import get_max_extract_members, get_max_extract_size
 
-from lms.lms.assignment_attachment import FORMATS, _stored_content
+from lms.lms.assignment_attachment import FORMATS
 from lms.lms.utils import PRIVILEGED_ROLES
 
 
@@ -56,9 +59,7 @@ def uncompress(content: bytes, file_name: str) -> list[tuple[str, bytes]]:
 		data = stream.read(max_size - total + 1)
 		total += len(data)
 		if total > max_size:
-			frappe.throw(
-				_("{0} extracts to more than {1} MB.").format(file_name, max_size // 1048576)
-			)
+			frappe.throw(_("{0} extracts to more than {1} MB.").format(file_name, max_size // 1048576))
 		files.append((path, data))
 
 	if zipfile.is_zipfile(io.BytesIO(content)):
@@ -103,6 +104,103 @@ def compress(files: list[tuple[str, bytes]], fmt: str) -> bytes:
 	return buffer.getvalue()
 
 
+# Nothing an archive holds extracts as executable, whatever the source file's mode.
+FILE_MODE = 0o644
+
+
+class ArchiveWriter:
+	"""A zip or .tar.zst written straight to `path`, one entry at a time, so neither the
+	archive nor a large source file is ever held in memory. Every entry is mode 0644."""
+
+	def __init__(self, path: str, fmt: str):
+		if fmt not in ("zip", "zst"):
+			raise ValueError(fmt)
+		self.path, self.fmt = path, fmt
+
+	def __enter__(self):
+		if self.fmt == "zip":
+			self.archive = zipfile.ZipFile(self.path, "w", zipfile.ZIP_DEFLATED, allowZip64=True)
+		else:
+			self.archive = tarfile.open(self.path, "w|zst")
+		return self
+
+	def __exit__(self, *exc):
+		self.archive.close()
+
+	def add_bytes(self, arcname: str, data: bytes) -> None:
+		if self.fmt == "zip":
+			info = zipfile.ZipInfo(arcname, time.localtime()[:6])
+			info.external_attr, info.compress_type = (0o100000 | FILE_MODE) << 16, zipfile.ZIP_DEFLATED
+			self.archive.writestr(info, data)
+		else:
+			info = tarfile.TarInfo(arcname)
+			info.size, info.mtime, info.mode = len(data), time.time(), FILE_MODE
+			self.archive.addfile(info, io.BytesIO(data))
+
+	def add_file(self, arcname: str, source: str) -> None:
+		with open(source, "rb") as src:
+			if self.fmt == "zip":
+				info = zipfile.ZipInfo.from_file(source, arcname)
+				info.external_attr, info.compress_type = (0o100000 | FILE_MODE) << 16, zipfile.ZIP_DEFLATED
+				with self.archive.open(info, "w", force_zip64=True) as dst:
+					shutil.copyfileobj(src, dst, 1 << 20)
+			else:
+				info = self.archive.gettarinfo(source, arcname)
+				info.mode, info.uid, info.gid, info.uname, info.gname = FILE_MODE, 0, 0, "", ""
+				self.archive.addfile(info, src)
+
+
+def _stored_source(file_url: str) -> str | bytes | None:
+	"""The disk path of the File stored at exactly `file_url`, its bytes when it isn't on
+	local disk, or None if no File is stored there."""
+	rows = frappe.get_all("File", filters={"file_url": file_url}, fields=["name", "file_url"])
+	# tabFile.file_url is case-insensitive; only the exact URL is the file.
+	name = next((row.name for row in rows if row.file_url == file_url), None)
+	if not name:
+		return None
+	file = frappe.get_doc("File", name)
+	try:
+		path = file.get_full_path()
+		if path and os.path.isfile(path):
+			return path
+	except Exception:
+		frappe.clear_last_message()
+	content = file.get_content()
+	return content.encode() if isinstance(content, str) else content
+
+
+def assignment_entries(doc, submissions: list, users: dict, errors: list):
+	"""(path in the archive, disk path or bytes) for each submitted file of assignment `doc`.
+
+	A file is named <roll number or username>_<assignment>; an Archive submission becomes
+	a folder of that name holding its extracted files. Files that are missing or can't be
+	extracted go to `errors` (a broken archive is included as uploaded)."""
+	for sub in submissions:
+		user = users.get(sub.member)
+		base = _file_part(f"{(user and (user.roll_number or user.username)) or sub.member}_{doc.name}")
+		url = sub.assignment_attachment.split("?", 1)[0]
+		source = _stored_source(url)
+		if source is None:
+			errors.append(f"{base}: file not found ({url})")
+			continue
+		original = url.rsplit("/", 1)[-1]
+		if doc.type != "Archive":
+			yield base + PurePosixPath(original).suffix, source
+			continue
+		if isinstance(source, str):
+			with open(source, "rb") as f:
+				source = f.read()
+		try:
+			extracted = uncompress(source, original)
+		except Exception as e:
+			frappe.clear_last_message()  # the reason goes to _errors.txt, not a popup
+			errors.append(f"{base}: could not extract {original}: {e}")
+			yield f"{base}/{original}", source
+			continue
+		for path, data in extracted:
+			yield f"{base}/{path}", data
+
+
 def _file_part(text: str) -> str:
 	# A roll number like 2023/CS/01 must not become folders.
 	return re.sub(r'[\\/:*?"<>|\x00-\x1f]', "-", text).strip() or "_"
@@ -138,29 +236,20 @@ def download_submissions(assignment: str, fmt: str = "zip"):
 		)
 	}
 
-	# shortcut: built in memory; fine for class-sized uploads, stream to a temp file if it gets large.
-	files, errors = [], []
-	for sub in submissions:
-		user = users.get(sub.member)
-		base = _file_part(f"{(user and (user.roll_number or user.username)) or sub.member}_{doc.name}")
-		url = sub.assignment_attachment.split("?", 1)[0]
-		content = _stored_content(url)
-		if content is None:
-			errors.append(f"{base}: file not found ({url})")
-			continue
-		original = url.rsplit("/", 1)[-1]
-		if doc.type != "Archive":
-			files.append((base + PurePosixPath(original).suffix, content))
-			continue
-		try:
-			files += [(f"{base}/{path}", data) for path, data in uncompress(content, original)]
-		except Exception as e:
-			frappe.clear_last_message()  # the reason goes to _errors.txt, not a popup
-			errors.append(f"{base}: could not extract {original}: {e}")
-			files.append((f"{base}/{original}", content))
+	# shortcut: built in memory; fine for class-sized uploads, move onto ArchiveWriter if it gets large.
+	errors = []
+	files = [
+		(path, _read(source) if isinstance(source, str) else source)
+		for path, source in assignment_entries(doc, submissions, users, errors)
+	]
 	if errors:
 		files.append(("_errors.txt", "\n".join(errors).encode() + b"\n"))
 
 	frappe.response["filename"] = f"{doc.name}_submissions." + ("zip" if fmt == "zip" else "tar.zst")
 	frappe.response["filecontent"] = compress(files, fmt)
 	frappe.response["type"] = "download"
+
+
+def _read(path: str) -> bytes:
+	with open(path, "rb") as f:
+		return f.read()

@@ -63,7 +63,7 @@
 							{{ __('Not Saved') }}
 						</Badge>
 						<Badge
-							v-else-if="submissionDoc?.status"
+							v-else-if="submissionDoc?.status && !resultHeld"
 							:theme="statusTheme"
 							size="sm"
 						>
@@ -195,6 +195,7 @@
 							:file="attachment"
 							:resource="submissionResource"
 							:can-grade="canGradeSubmission && !gradingLock.locked"
+							:hide-annotations="resultHeld"
 						/>
 
 						<div
@@ -220,19 +221,23 @@
 								}}
 							</p>
 						</div>
+						<ResultHeldNotice
+							v-if="resultHeld && ['Pass', 'Fail'].includes(submissionDoc?.status ?? '')"
+						/>
 						<SubmissionMarks
-							v-if="user.data?.name == submissionDoc?.owner"
+							v-if="user.data?.name == submissionDoc?.owner && !resultHeld"
 							:submission="submissionDoc"
 						/>
 						<GradedRubric
-							v-if="user.data?.name == submissionDoc?.owner"
+							v-if="user.data?.name == submissionDoc?.owner && !resultHeld"
 							:submission="submissionDoc"
 						/>
 
 						<div
 							v-if="
 								user.data?.name == submissionDoc?.owner &&
-								submissionDoc?.comments
+								submissionDoc?.comments &&
+								!resultHeld
 							"
 							class="space-y-2 rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3"
 						>
@@ -375,6 +380,8 @@ import RubricGrading from '@/components/RubricGrading.vue'
 import RubricPreview from '@/components/RubricPreview.vue'
 import { confirmStatusClear } from '@/utils/rubric'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
+import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
+import { useResultHold } from '@/composables/useResultHold'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
 import { firstLoadError } from '@/utils/loadError'
@@ -408,6 +415,7 @@ interface AssignmentDetails extends ScheduledAssessment {
 interface SubmissionDoc {
 	name: string
 	owner: string
+	member?: string
 	member_name?: string
 	status: SubmissionStatus
 	answer?: string | null
@@ -494,6 +502,15 @@ const submissionResource = shallowRef(
 	props.submissionName === 'new' ? null : submissionFor(props.submissionName)
 )
 const submissionDoc = computed(() => submissionResource.value?.doc ?? null)
+// A learner's marks wait for their batch to be graded (composables/useResultHold).
+const { held: resultHeld } = useResultHold({
+	type: 'LMS Assignment',
+	name: () => props.assignmentID,
+	// member, not owner: staff can create a submission on a learner's behalf.
+	member: () => submissionDoc.value?.member ?? submissionDoc.value?.owner,
+	viewer: () => user.data,
+	when: () => ['Pass', 'Fail'].includes(submissionDoc.value?.status ?? ''),
+})
 
 const loadError = computed(
 	() => firstLoadError(assignment) ?? firstLoadError(submissionResource.value)

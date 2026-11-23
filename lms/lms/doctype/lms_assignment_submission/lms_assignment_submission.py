@@ -15,7 +15,7 @@ from lms.lms.assignment_attachment import (
 )
 from lms.lms.batch_assessment import batches_using, validate_batch_window
 from lms.lms.evaluator_annotations import guard_evaluator_annotations
-from lms.lms.grading_lock import enforce_grading_lock, notify_grading
+from lms.lms.grading_lock import enforce_grading_lock, notify_grading, send_grading_notice
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import ADMIN_SITE_ROLES, can_grade
 from lms.lms.permissions import can_access_assessment
@@ -144,6 +144,7 @@ class LMSAssignmentSubmission(Document):
 		self.validate_private_attachments()
 		remove_replaced_attachment(self)
 		self.complete_lessons_on_pass()
+		send_grading_notice(self)
 
 	def complete_lessons_on_pass(self):
 		if self.status != "Pass" or not self.has_value_changed("status"):

@@ -1,0 +1,167 @@
+{
+ "actions": [],
+ "creation": "2026-11-23 12:00:00.000000",
+ "description": "One per batch: the gradebook's groups and weights, the grade list and scale, and the freeze. batch is Data, not Link, so it never blocks deleting a batch. Read and written only through lms.lms.gradebook, which checks the batch's staff.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "batch",
+  "groups_section",
+  "groups",
+  "group_items",
+  "grades_section",
+  "grades",
+  "scale_method",
+  "scale_inputs",
+  "finalized",
+  "finalized_by",
+  "finalized_on",
+  "freeze_section",
+  "frozen",
+  "frozen_by",
+  "frozen_on",
+  "archive",
+  "archive_status",
+  "archive_error",
+  "archive_downloaded_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "batch",
+   "fieldtype": "Data",
+   "label": "Batch",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "groups_section",
+   "fieldtype": "Section Break",
+   "label": "Groups"
+  },
+  {
+   "fieldname": "groups",
+   "fieldtype": "Table",
+   "label": "Groups",
+   "options": "LMS Grade Group"
+  },
+  {
+   "fieldname": "group_items",
+   "fieldtype": "Table",
+   "label": "Group Assessments",
+   "options": "LMS Grade Group Item"
+  },
+  {
+   "fieldname": "grades_section",
+   "fieldtype": "Section Break",
+   "label": "Grades"
+  },
+  {
+   "fieldname": "grades",
+   "fieldtype": "Table",
+   "label": "Grades",
+   "options": "LMS Batch Grade"
+  },
+  {
+   "fieldname": "scale_method",
+   "fieldtype": "Data",
+   "label": "Scale Method"
+  },
+  {
+   "fieldname": "scale_inputs",
+   "fieldtype": "Small Text",
+   "label": "Scale Inputs"
+  },
+  {
+   "fieldname": "finalized",
+   "fieldtype": "Check",
+   "label": "Finalized",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finalized_by",
+   "fieldtype": "Data",
+   "label": "Finalized By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finalized_on",
+   "fieldtype": "Datetime",
+   "label": "Finalized On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "freeze_section",
+   "fieldtype": "Section Break",
+   "label": "Freeze"
+  },
+  {
+   "fieldname": "frozen",
+   "fieldtype": "Check",
+   "label": "Frozen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "frozen_by",
+   "fieldtype": "Data",
+   "label": "Frozen By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "frozen_on",
+   "fieldtype": "Datetime",
+   "label": "Frozen On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive",
+   "fieldtype": "Data",
+   "label": "Archive",
+   "read_only": 1,
+   "description": "Path of the archive under the site's private files"
+  },
+  {
+   "fieldname": "archive_status",
+   "fieldtype": "Select",
+   "label": "Archive Status",
+   "options": "\nQueued\nBuilding\nReady\nFailed\nDeleted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive_error",
+   "fieldtype": "Small Text",
+   "label": "Archive Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive_downloaded_on",
+   "fieldtype": "Datetime",
+   "label": "Archive Last Downloaded",
+   "read_only": 1
+  }
+ ],
+ "autoname": "field:batch",
+ "links": [],
+ "modified": "2026-11-23 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Batch Grading",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
