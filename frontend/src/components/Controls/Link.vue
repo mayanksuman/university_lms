@@ -266,6 +266,17 @@ function onQuery(txt: unknown): void {
 	search(query.value)
 }
 
+// A type picker can switch the doctype (Add Assessment, coupon items, transactions):
+// the options loaded for the old one must go, and an open dropdown loads the new one.
+watch(
+	() => [props.doctype, props.query],
+	() => {
+		searchedFor = null
+		options.reset()
+		if (isOpen.value) reload('')
+	}
+)
+
 // Settings drawer (UserDropdown) is where users add Categories, Course
 // Evaluators, etc. Refresh options once it closes so newly-created
 // linked records show up without a full reload.
