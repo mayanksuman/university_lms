@@ -239,7 +239,6 @@ def send_mail(doc):
 			"title",
 			"start_date",
 			"start_time",
-			"medium",
 			"confirmation_email_template",
 		],
 		as_dict=1,
@@ -256,7 +255,6 @@ def send_mail(doc):
 		"student_name": doc.member_name,
 		"start_time": batch.start_time,
 		"start_date": batch.start_date,
-		"medium": batch.medium,
 		"name": batch.name,
 	}
 
