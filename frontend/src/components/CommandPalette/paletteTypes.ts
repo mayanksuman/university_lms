@@ -35,10 +35,10 @@ export type PaletteRouteContext = RecordRouteContext
  * Routes that render as a modal over their list page. Both pages open them
  * through `openFormRoute`, which stamps the history entry so the form's own
  * close pops back to the list; a bare push leaves no marker and degrades that
- * close into a replace. QuizForm is absent on purpose — it is a top-level route
- * that the quiz list reaches with a plain row link.
+ * close into a replace. QuizForm and AssignmentForm are absent on purpose — they
+ * are top-level pages that their lists reach with a plain link.
  */
-export const MODAL_FORM_ROUTES = new Set(['ProgramForm', 'AssignmentForm'])
+export const MODAL_FORM_ROUTES = new Set(['ProgramForm'])
 
 /** Where a search hit opens; an unmapped doctype yields nothing and its row is dropped. */
 export function routeForSearchHit(

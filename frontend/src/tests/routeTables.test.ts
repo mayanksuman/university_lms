@@ -93,15 +93,15 @@ describe('the assignment route table', () => {
 		expect(router.currentRoute.value.params.assignmentID).toBe('ASG-0001')
 	})
 
-	it('keeps both forms nested under the list so the list stays mounted', async () => {
+	// Pages of their own, like the quiz and programming exercise forms, not
+	// dialogs over the list.
+	it('opens both forms as pages of their own, not over the list', async () => {
 		const create = await routerAt('/assignments/new')
 		expect(create.currentRoute.value.matched.map((r) => r.name)).toEqual([
-			'Assignments',
 			'NewAssignment',
 		])
 		const edit = await routerAt('/assignments/edit/ASG-0001')
 		expect(edit.currentRoute.value.matched.map((r) => r.name)).toEqual([
-			'Assignments',
 			'AssignmentForm',
 		])
 	})

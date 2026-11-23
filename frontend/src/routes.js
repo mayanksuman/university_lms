@@ -324,25 +324,24 @@ export const routes = [
 		path: '/assignments',
 		name: 'Assignments',
 		component: () => import('@/pages/Assignments.vue'),
-		children: [
-			{
-				// An assignment has no docname until it is written, so the
-				// create form takes no param; AssignmentForm's own default
-				// stands in for one.
-				path: 'new',
-				name: 'NewAssignment',
-				component: () => import('@/pages/Forms/AssignmentForm.vue'),
-			},
-			{
-				// `edit/` is load-bearing: docnames are title slugs, so a bare
-				// /assignments/:assignmentID for "Submissions" would lose to the
-				// static /assignments/submissions route.
-				path: 'edit/:assignmentID',
-				name: 'AssignmentForm',
-				component: () => import('@/pages/Forms/AssignmentForm.vue'),
-				props: true,
-			},
-		],
+	},
+	{
+		// Pages, like the quiz and programming exercise forms, rather than children
+		// drawn over the list. An assignment has no docname until it is written,
+		// so the create page takes no param; AssignmentForm's own default stands
+		// in for one.
+		path: '/assignments/new',
+		name: 'NewAssignment',
+		component: () => import('@/pages/Forms/AssignmentForm.vue'),
+	},
+	{
+		// `edit/` is load-bearing: docnames are title slugs, so a bare
+		// /assignments/:assignmentID for "Submissions" would lose to the
+		// static /assignments/submissions route.
+		path: '/assignments/edit/:assignmentID',
+		name: 'AssignmentForm',
+		component: () => import('@/pages/Forms/AssignmentForm.vue'),
+		props: true,
 	},
 	{
 		path: '/assignments/submissions',
