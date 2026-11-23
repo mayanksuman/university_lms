@@ -65,11 +65,12 @@
   },
   {
    "fetch_from": "lesson.course",
+   "fetch_if_empty": 1,
+   "description": "Picked by the author, or filled in by the first lesson that places the quiz. Only this course's lessons can include it (clear it to use the quiz in another course), and its instructors can open it and review its submissions.",
    "fieldname": "course",
    "fieldtype": "Link",
    "label": "Course",
-   "options": "LMS Course",
-   "read_only": 1
+   "options": "LMS Course"
   },
   {
    "fieldname": "column_break_5",

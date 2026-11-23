@@ -20,7 +20,7 @@
 		<template #default>
 			<div class="">
 				<div>
-					<Link
+					<AssessmentPicker
 						v-if="type == 'quiz'"
 						v-model="quiz"
 						doctype="LMS Quiz"
@@ -67,6 +67,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getLmsRoute } from '@/utils/basePath'
 import Link from '@/components/Controls/Link.vue'
+import AssessmentPicker from '@/components/AssessmentPicker.vue'
 import { openExternal } from '@/utils/openExternal'
 
 const show = ref(false)

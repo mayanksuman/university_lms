@@ -33,6 +33,7 @@ with warnings.catch_warnings():
 	warnings.filterwarnings("ignore", message="Using slow pure-python SequenceMatcher")
 	from fuzzywuzzy import fuzz
 
+from lms.lms.assessment_course import validate_quiz_course
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
 	save_progress,
@@ -94,6 +95,7 @@ class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
 		self.validate_duplicate_questions()
 		self.validate_limit()
 		round_quiz_marks(self)
+		validate_quiz_course(self)
 		self.calculate_total_marks()
 		self.validate_open_ended_questions()
 		validate_schedule_fields(self)

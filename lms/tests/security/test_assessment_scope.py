@@ -140,7 +140,12 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 		)
 		self._create_enrollment(self.member.name, other_course.name)
 		self._place_in_lesson(other_course.name, "LMS Quiz", self.quiz.name)
+		# A quiz with a course goes only into that course's lessons (lms/lms/assessment_course.py):
+		# its author clears the course to reuse it in another one; the stamp then goes back to the
+		# first course, the case this test is about.
+		frappe.db.set_value("LMS Quiz", self.quiz.name, "course", None)
 		self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
+		frappe.db.set_value("LMS Quiz", self.quiz.name, "course", other_course.name)
 		self.assertEqual(
 			frappe.db.get_value("LMS Quiz", self.quiz.name, "course"),
 			other_course.name,
@@ -200,6 +205,9 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 		)
 		self._create_enrollment(other_member.name, other_course.name)
 		first = self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
+		# A quiz with a course goes only into that course's lessons (lms/lms/assessment_course.py):
+		# its author clears the course to reuse it in another one.
+		frappe.db.set_value("LMS Quiz", self.quiz.name, "course", None)
 		second = self._place_in_lesson(other_course.name, "LMS Quiz", self.quiz.name)
 
 		self.assertNotEqual(first.name, second.name, "both placements collapsed onto one lesson")

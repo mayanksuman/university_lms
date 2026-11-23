@@ -877,6 +877,7 @@ def create_lesson_docs(zip_file, course_name, chapter_docs):
 				lesson_doc.content = (
 					replace_values_in_content(zip_file, lesson_doc.content) if lesson_doc.content else None
 				)
+				lesson_doc.flags.from_course_import = True  # fork: lms/lms/assessment_course.py
 				lesson_doc.insert(ignore_permissions=True)
 				lesson_docs.append(lesson_doc)
 	return lesson_docs

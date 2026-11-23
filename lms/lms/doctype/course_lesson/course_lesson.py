@@ -17,6 +17,7 @@ from frappe.utils import add_to_date, cint, now_datetime
 from frappe.utils.response import send_private_file
 from frappe.utils.telemetry import capture
 
+from lms.lms.assessment_course import refuse_quizzes_of_other_courses
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
@@ -85,6 +86,7 @@ class CourseLesson(Document):
 		on_update append would persist nothing."""
 		rows = lesson_assessment_rows(self.body, self.content, self.instructor_content)
 		self.validate_added_placements(rows)
+		refuse_quizzes_of_other_courses(self, rows)
 		self.set("assessments", [])
 		for row in rows:
 			self.append("assessments", row)

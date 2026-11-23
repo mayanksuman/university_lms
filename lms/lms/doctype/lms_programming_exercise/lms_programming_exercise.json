@@ -8,6 +8,7 @@
  "field_order": [
   "title",
   "authors",
+  "course",
   "column_break_jlzi",
   "language",
   "max_marks",
@@ -64,6 +65,13 @@
    "fieldtype": "Int",
    "label": "Passing Percentage",
    "non_negative": 1
+  },
+  {
+   "description": "Its instructors can open this exercise and review its submissions; the lesson editor can list only the current course's exercises.",
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "LMS Course"
   },
   {
    "fieldname": "column_break_jlzi",

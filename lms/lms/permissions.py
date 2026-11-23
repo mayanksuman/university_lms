@@ -935,9 +935,9 @@ def can_write_the_stored_parent(parenttype: str, parent: str) -> bool:
 # Doctypes an assessment placement can name; anything else is refused outright.
 ASSESSMENT_DOCTYPES = ("LMS Quiz", "LMS Assignment", "LMS Programming Exercise")
 
-# Doctypes carrying a pre-placement-table course stamp. LMS Programming Exercise
-# has no course field at all.
-LEGACY_STAMP_DOCTYPES = ("LMS Quiz", "LMS Assignment")
+# Doctypes carrying a pre-placement-table course stamp. LMS Programming Exercise's
+# is author-picked, like LMS Assignment's (lms/lms/assessment_course.py).
+LEGACY_STAMP_DOCTYPES = ("LMS Quiz", "LMS Assignment", "LMS Programming Exercise")
 
 # The empty-set spelling of "no assessment is administrable", for a subquery with
 # no table to select from.

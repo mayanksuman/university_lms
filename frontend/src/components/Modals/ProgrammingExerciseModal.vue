@@ -15,7 +15,7 @@
 	>
 		<template #default>
 			<div class="text-base">
-				<Link
+				<AssessmentPicker
 					v-model="exercise"
 					doctype="LMS Programming Exercise"
 					:label="__('Select a Programming Exercise')"
@@ -27,7 +27,7 @@
 <script setup lang="ts">
 import { Dialog } from 'frappe-ui'
 import { onMounted, nextTick, ref } from 'vue'
-import Link from '@/components/Controls/Link.vue'
+import AssessmentPicker from '@/components/AssessmentPicker.vue'
 
 const show = ref(false)
 const exercise = ref(null)
