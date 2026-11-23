@@ -303,6 +303,9 @@ override_whitelisted_methods = {
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
 	# and sites with email login links; drop it once the framework's own check does.
 	"frappe.core.doctype.user.user.set_first_password": "lms.lms.onboarding.set_first_password",
+	# A class sets its passwords together from one campus address: count a set-password
+	# link's tries per link, not per address (batch_csv_enrollment.py).
+	"frappe.core.doctype.user.user.update_password": "lms.lms.batch_csv_enrollment.update_password",
 }
 #
 # each overriding function accepts a `data` argument;
