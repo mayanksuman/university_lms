@@ -18,6 +18,12 @@ vi.stubGlobal('__', translate)
 enableAutoUnmount(afterEach)
 
 const focusFirstMock = vi.hoisted(() => vi.fn())
+// useNewMembers' lookups; refused unless a test answers them.
+const callMock = vi.hoisted(() =>
+	vi.fn((..._args: any[]): Promise<unknown> =>
+		Promise.reject(new Error('no call')),
+	),
+)
 const { createResourceMock, toastErrorMock, toastMock } = vi.hoisted(() => {
 	window.matchMedia ??= (() => ({
 		matches: false,
@@ -32,6 +38,7 @@ const { createResourceMock, toastErrorMock, toastMock } = vi.hoisted(() => {
 })
 
 vi.mock('frappe-ui', () => ({
+	call: callMock,
 	createResource: createResourceMock,
 	LoadingIndicator: { template: '<svg />' },
 	toast: { ...toastMock, error: toastErrorMock },
@@ -979,6 +986,53 @@ describe('EnrollStudentsForm', () => {
 		expect(params).not.toHaveProperty('member_payment_details')
 		expect(params).not.toHaveProperty('linked_payments')
 		expect(params.members).toBe(JSON.stringify(['a@x.com']))
+	})
+
+	it("enrolls a free batch's CSV emails by their accounts' names", async () => {
+		// A User's name is a hash, not its email: the server gives it back.
+		callMock.mockImplementation(async (method: string, args: any) =>
+			method.endsWith('get_members')
+				? { 'old@x.com': { name: 'u-old', full_name: 'Old', roll_number: '1' } }
+				: 'u-' + args.email.split('@')[0],
+		)
+		try {
+			const wrapper = mountForm({
+				target: {
+					doctype: 'LMS Batch',
+					name: 'B1',
+					paidKind: null,
+					priceLabel: null,
+				},
+			})
+			await select(wrapper, ['old@x.com', 'new@x.com'])
+			await vi.waitFor(() =>
+				expect(callMock).toHaveBeenCalledWith(
+					'lms.lms.batch_csv_enrollment.get_members',
+					{
+						emails: JSON.stringify(['old@x.com', 'new@x.com']),
+						doctype: 'LMS Batch',
+						name: 'B1',
+					},
+				),
+			)
+			await flushPromises()
+			respond(BATCH, {
+				added: ['u-old'],
+				errors: [{ member: 'u-new', error: 'Full', member_name: 'New' }],
+			})
+			await click(wrapper, 'enroll-submit')
+			expect(paramsOf(BATCH)).toMatchObject({
+				batch: 'B1',
+				members: JSON.stringify(['u-old', 'u-new']),
+			})
+			// The one that failed stays in the list, as the email it was added by.
+			expect(part(wrapper, 'EnrollSelectStep').props('members')).toEqual([
+				'new@x.com',
+			])
+		} finally {
+			callMock.mockReset()
+			callMock.mockImplementation(() => Promise.reject(new Error('no call')))
+		}
 	})
 
 	it('posts to add_students_to_batch for a batch target', async () => {

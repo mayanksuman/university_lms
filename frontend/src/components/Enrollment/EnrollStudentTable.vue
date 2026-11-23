@@ -16,6 +16,9 @@
 					<ListHeaderCell data-testid="student-header">
 						{{ __('Student') }}
 					</ListHeaderCell>
+					<ListHeaderCell v-if="!paid && !compact">{{
+						__('Roll Number')
+					}}</ListHeaderCell>
 					<ListHeaderCell v-if="!paid">{{ __('Email') }}</ListHeaderCell>
 					<template v-else-if="!compact">
 						<ListHeaderCell>{{ __('Payment') }}</ListHeaderCell>
@@ -63,6 +66,13 @@
 										{{ compact ? row.payment : row.email || row.member }}
 									</span>
 								</div>
+							</ListCell>
+							<ListCell
+								v-if="!paid && !compact"
+								data-col="roll"
+								class="text-base text-ink-gray-7"
+							>
+								<span class="truncate">{{ row.roll }}</span>
 							</ListCell>
 							<ListCell v-if="!paid" class="text-base text-ink-gray-6">
 								<span class="truncate">{{ row.email || row.member }}</span>
@@ -135,7 +145,9 @@ const emit = defineEmits<{
 const ticked = defineModel<string[]>('ticked', { default: () => [] })
 
 const tracks = computed<string[]>(() => {
-	if (!props.paid) return ['minmax(0,1fr)', 'minmax(0,1fr)']
+	// The Roll Number track (fork) follows Student in the unpaid, roomy layout.
+	if (!props.paid && props.compact) return ['minmax(0,1fr)', 'minmax(0,1fr)']
+	if (!props.paid) return ['minmax(0,1fr)', '8rem', 'minmax(0,1fr)']
 	if (props.compact) return ['minmax(0,1fr)', '6rem']
 	return ['minmax(0,3fr)', 'minmax(0,2fr)', 'minmax(0,2fr)']
 })

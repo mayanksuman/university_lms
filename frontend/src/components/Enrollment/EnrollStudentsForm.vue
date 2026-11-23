@@ -101,6 +101,7 @@
 				data-testid="enroll-footer"
 				class="flex w-full items-center justify-between gap-2"
 			>
+				<slot name="footer-note" :add="newMembers.add" />
 				<span
 					data-testid="enroll-status"
 					class="min-w-0 truncate text-sm text-ink-gray-6"
@@ -161,6 +162,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import EnrollPaymentPanel from '@/components/Enrollment/EnrollPaymentPanel.vue'
 import EnrollSelectStep from '@/components/Enrollment/EnrollSelectStep.vue'
 import EnrollStudentTable from '@/components/Enrollment/EnrollStudentTable.vue'
+import { useNewMembers } from '@/composables/useNewMembers'
 import {
 	addressSummary,
 	buildSubmitParams,
@@ -216,6 +218,8 @@ const emit = defineEmits<{
 }>()
 
 const members = ref<string[]>([])
+// New emails from a batch's CSV, and every member's roll number (fork).
+const newMembers = useNewMembers(members, () => props.target)
 const paid = ref<boolean>(false)
 const checking = ref<boolean>(false)
 const defaults = ref<PaymentDefaults>({
@@ -296,7 +300,8 @@ const batchSubmit = createResource({
 }) as unknown as Resource<RawResult>
 
 const submitting = computed<boolean>(
-	() => courseSubmit.loading || batchSubmit.loading
+	() =>
+		courseSubmit.loading || batchSubmit.loading || newMembers.creating.value
 )
 
 const busy = computed<boolean>(
@@ -337,6 +342,7 @@ const seatsMessage = computed<string>(() => {
 
 const canEnroll = computed<boolean>(() => {
 	if (checking.value) return false
+	if (paid.value && newMembers.newOnes.value.length) return false
 	if (!paid.value) return members.value.length > 0
 	return (
 		!busy.value &&
@@ -367,15 +373,24 @@ const tableRows = (students: StudentOption[]): StudentRow[] => {
 			return {
 				member,
 				email: student.email,
-				name: row?.full_name || student.label,
+				name: row?.full_name || newMembers.nameOf(member) || student.label,
+				roll: rollLabel(member),
 				image: row?.user_image ?? student.image,
 				payment: listPaymentLabel(choice, payment) || NONE,
 				billing: linking ? NONE : addressSummary(payment.address) || NONE,
 				needsAddress: !linking && !hasAddress(payment.address),
 				incomplete: isIncomplete(member),
-				badge: kindBadge(member),
+				badge:
+					kindBadge(member) ??
+					(newMembers.isNew(member) ? __('New member') : null),
 			}
 		})
+}
+
+// A roll number the CSV changes reads "old → new", so the change is seen before Enroll.
+const rollLabel = (member: string) => {
+	const change = newMembers.rollChange(member)
+	return change ? `${change.from} → ${change.to}` : newMembers.rollOf(member)
 }
 
 const linkedAmount = (member: string, payment: string | null) => {
@@ -564,6 +579,8 @@ const pendingReason = (): string => {
 const disabledReason = computed<string>(() => {
 	if (detailsFirst.value || submitting.value || canEnroll.value) return ''
 	if (checking.value || busy.value) return __('Checking the selected students')
+	if (paid.value && newMembers.newOnes.value.length)
+		return __('New members are enrolled without payment: switch payment off.')
 	if (!submitMembers.value.length) return __('Add students to enroll')
 	if (seatsExceeded.value) return seatsMessage.value
 	return missingReason()
@@ -687,18 +704,35 @@ const afterEnroll = (data: RawResult) => {
 		emit('close')
 		return
 	}
-	members.value = members.value.filter((member) => failed.has(keyOf(member)))
+	// Errors name the account enrolled (newMembers.idOf); the list may hold its email.
+	members.value = members.value.filter(
+		(member) =>
+			failed.has(keyOf(member)) ||
+			failed.has(keyOf(newMembers.idOf(member)))
+	)
 }
 
-const enroll = () => {
+const enroll = async () => {
 	const target = props.target
 	if (!target || submitting.value || !canEnroll.value) return
+	// New emails become members first; one that can't is left out and said why.
+	const failed = await newMembers.create()
+	if (failed.length)
+		toast.error(
+			failed.map((f) => `${f.member}: ${f.message}`).join('\n') ||
+				__('Could not add the new members')
+		)
+	const skipped = new Set(failed.map((f) => f.member))
 	const resource = target.doctype === 'LMS Course' ? courseSubmit : batchSubmit
 	submitResource(
 		resource,
 		buildSubmitParams(
 			target,
-			submitMembers.value,
+			// Free only: a paid batch takes no new members, and its payment
+			// choices are keyed by the list's own entries.
+			submitMembers.value
+				.filter((member) => !skipped.has(member))
+				.map((member) => (paid.value ? member : newMembers.idOf(member))),
 			paid.value,
 			defaults.value,
 			choices.value,

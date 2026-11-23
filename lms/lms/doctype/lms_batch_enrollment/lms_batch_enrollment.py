@@ -231,6 +231,7 @@ def queue_confirmation_email(doc: Document):
 
 
 def send_mail(doc):
+	return  # fork: no confirmation email; the account and batch-start emails carry its details
 	batch = frappe.db.get_value(
 		"LMS Batch",
 		doc.batch,

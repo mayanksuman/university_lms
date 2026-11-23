@@ -7,7 +7,11 @@
 		@retry="batch.reload().catch(() => {})"
 		@close="close"
 		@enrolled="onEnrolled"
-	/>
+	>
+		<template #footer-note="{ add }">
+			<BatchCsvEnroll :add="add" />
+		</template>
+	</EnrollStudentsForm>
 </template>
 
 <script setup lang="ts">
@@ -15,6 +19,7 @@ import { computed, inject } from 'vue'
 import { getCachedResource } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
+import BatchCsvEnroll from '@/components/Enrollment/BatchCsvEnroll.vue'
 import { paidKindForBatch } from '@/components/Enrollment/enrollment'
 import {
 	batchRouteLocation,

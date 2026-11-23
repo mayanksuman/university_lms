@@ -92,6 +92,8 @@ export interface StudentRow {
 	needsAddress: boolean
 	incomplete: boolean
 	badge: string | null
+	/** The member's roll number, or a new member's from the CSV (fork). */
+	roll?: string
 }
 
 export type PaymentChoice =
