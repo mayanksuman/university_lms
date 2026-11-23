@@ -169,7 +169,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		self.assertTrue(self._can(self.outsider.name, "LMS Batch", self.batch, "read"))
 		frappe.db.set_value("LMS Batch", self.batch, "published", 0)
 		self.assertFalse(self._can(self.outsider.name, "LMS Batch", self.batch, "read"))
-		self.assertTrue(self._can(self.outsider.name, "LMS Live Class", self.live_class, "read"))
+		self.assertFalse(self._can(self.outsider.name, "LMS Live Class", self.live_class, "read"))
 
 	def test_students_and_guests_cannot_author_a_batch(self):
 		for user in (self.student.name, "Guest"):
@@ -372,13 +372,13 @@ class TestBatchAuthoringScope(BaseTestUtils):
 			frappe.get_list("LMS Batch", filters={"name": self.outsider_batch}, user=self.system_manager.name)
 		)
 
-	def test_a_course_creator_cannot_create_a_batch(self):
+	def test_a_course_creator_can_create_a_batch(self):
 		doc = frappe.new_doc("LMS Batch")
-		self.assertFalse(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.course_author.name))
+		self.assertTrue(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.course_author.name))
 
-	def test_an_evaluator_can_create_a_batch(self):
+	def test_an_evaluator_cannot_create_a_batch(self):
 		doc = frappe.new_doc("LMS Batch")
-		self.assertTrue(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.outsider.name))
+		self.assertFalse(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.evaluator.name))
 
 	def test_an_untagged_evaluator_cannot_create_a_zoom_class_before_the_meeting_is_booked(self):
 		frappe.set_user(self.outsider.name)

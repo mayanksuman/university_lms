@@ -136,6 +136,7 @@ permission_query_conditions = {
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.get_permission_query_conditions",
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.get_permission_query_conditions",
 	"LMS Batch Enrollment": "lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.get_permission_query_conditions",
+	"LMS Question": "lms.lms.question_scope.query_conditions",  # fork: authors and their quizzes
 	"LMS Quiz": "lms.lms.permissions.quiz_query_conditions",
 	"LMS Assignment": "lms.lms.permissions.assignment_query_conditions",
 	"LMS Programming Exercise": "lms.lms.permissions.programming_exercise_query_conditions",
@@ -165,7 +166,7 @@ has_permission = {
 	"LMS Quiz": "lms.lms.permissions.assessment_has_permission",
 	"LMS Assignment": "lms.lms.permissions.assessment_has_permission",
 	"LMS Programming Exercise": "lms.lms.permissions.assessment_has_permission",
-	"LMS Question": "lms.lms.permissions.has_authored_content_permission",
+	"LMS Question": "lms.lms.question_scope.has_permission",  # fork: reading narrowed too
 	"LMS Quiz Submission": "lms.lms.permissions.assessment_submission_has_permission",
 	"LMS Assignment Submission": "lms.lms.permissions.assessment_submission_has_permission",
 	"LMS Programming Exercise Submission": "lms.lms.permissions.assessment_submission_has_permission",

@@ -42,6 +42,13 @@ class TestBatchAssessment(BaseTestUtils):
 		cls.unlisted = cls._create_assignment(title="Batch Assignment Unlisted").name
 		cls.batch_a = batch_with(cls.assignment, [cls.student_a], "Batch Assignment A", cls.instructor)
 		cls.batch_b = batch_with(cls.assignment, [cls.student_b], "Batch Assignment B", cls.instructor)
+		# The TA is batch A's Grader: the Batch Evaluator role alone reaches no batch.
+		from lms.lms.people import GRADER
+
+		batch = frappe.get_doc("LMS Batch", cls.batch_a)
+		batch.append("people", {"member": cls.ta, "role": GRADER})
+		batch.flags.ignore_validate = True
+		batch.save()
 		# A quiz marked automatically, an Open Ended quiz and a programming exercise, in batch A.
 		cls.quiz = cls._create_quiz(cls._create_quiz_questions(), "Batch Assessment Quiz").name
 		question = frappe.new_doc("LMS Question")

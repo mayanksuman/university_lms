@@ -30,8 +30,8 @@ Ask the human for a frappectl profile with write access, and pass it as `-s <p>`
 The user needs a Learning role:
 
 - **Moderator** manages everything: all courses, batches, members and roles.
-- **Course Creator** makes courses and edits only the courses where they are an instructor. They cannot make batches.
-- **Batch Evaluator** makes batches, adds students, and records evaluations and certificates for the courses they evaluate.
+- **Course Creator** makes courses and batches, and edits only the courses and batches where they are an instructor. A batch they make lists them as its instructor.
+- **Batch Evaluator** (a TA) cannot make a batch or change its settings. They add students, grade the submissions of the batches and courses they evaluate, change only when an open assessment closes in those batches, and record evaluations and certificates for the courses they are the assigned evaluator of. They do not see the gradebook.
 - **LMS Student** is the role every new user gets. A student reads published content, enrolls themselves, and takes quizzes, assignments and exercises. Methods that act only for the signed-in user, such as `enroll_in_batch` and `mark_lesson_progress`, work only when the frappectl profile is the student's own.
 
 System Manager alone is not enough. The course and batch methods check for the Moderator role or an instructor row, not for System Manager. Administrator counts as a Moderator only when it has the Moderator role, so work as a named user.
@@ -51,7 +51,7 @@ frappectl -s <p> doc get "Course Lesson" "<lesson name>"                        
 frappectl -s <p> method call $L.get_batch_details -F batch=<batch>                # courses, instructors, student count, seats left
 ```
 
-Lists such as `lms.lms.api.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`.
+Lists such as `lms.lms.api.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`. `lms.lms.api.get_created_batches` counts only batches the user instructs, and only those yet to start: pass `-F include_evaluated=1` to count the ones they evaluate a course of too (what a Batch Evaluator needs), and `-F include_running=1` to keep started batches until they end.
 
 Names come from titles. A course or batch name is a slug of its title. A chapter or lesson name is `<4 digits> <title>`. A program name is its title. Find a name with a list call. Do not build it yourself.
 

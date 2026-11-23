@@ -21,8 +21,8 @@ Learning has four roles. A Moderator or Batch Evaluator can read a user's roles 
 | Role | What it allows |
 |---|---|
 | Moderator | Everything in Learning: all courses, batches, members and roles. |
-| Course Creator | Make courses and programs. Edit only the courses where they are an instructor. Edit a batch only where they are tagged. Cannot make a batch. |
-| Batch Evaluator | Make and edit batches, add students, record evaluations and issue certificates. Making someone a Batch Evaluator also makes their evaluator record. Removing the role deletes the record and its slots. |
+| Course Creator | Make courses, programs and batches. Edit only the courses and batches where they are an instructor. A batch they make lists them as its instructor. |
+| Batch Evaluator | Add students, grade the submissions of the batches and courses they evaluate, change only when an open assessment closes in those batches, record evaluations and issue certificates. Cannot make a batch, change its settings or see its gradebook. Making someone a Batch Evaluator also makes their evaluator record. Removing the role deletes the record and its slots. |
 | LMS Student | Every new user has it. Read published content and enroll themselves. |
 
 An instructor on a course can edit that course whatever their role is.
