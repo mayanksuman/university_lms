@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, now_datetime
 
+from lms.lms.gradebook import ensure_not_frozen
 from lms.lms.permissions import can_review_submission
 from lms.lms.quiz_marks import round_marks
 from lms.lms.utils import PRIVILEGED_ROLES
@@ -24,6 +25,7 @@ FIELDS = ("evaluator", "evaluator_name", "evaluated_on")
 
 
 def stamp_quiz_evaluation(doc) -> None:
+	ensure_not_frozen("LMS Quiz", doc.quiz, doc.member)
 	stored = None if doc.is_new() else doc.get_doc_before_save()
 	for field in FIELDS:
 		doc.set(field, stored.get(field) if stored else None)

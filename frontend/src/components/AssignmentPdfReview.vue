@@ -36,6 +36,8 @@ const props = defineProps<{
 	// keeps its copy of the doc current (a later grade save sends the whole doc).
 	resource: SubmissionResource | null
 	canGrade: boolean
+	// A learner's marks are held (composables/useResultHold): no annotations yet.
+	hideAnnotations?: boolean
 }>()
 
 // An evaluator's annotations always save as they draw (no switch to turn it
@@ -44,7 +46,7 @@ const persistence = computed(() => (props.canGrade ? 'forced' : 'disabled'))
 
 const initialAnnotations = computed<AnnotationPayload | null>(() => {
 	const raw = props.resource?.doc?.evaluator_annotations
-	if (!raw) return null
+	if (!raw || props.hideAnnotations) return null
 	try {
 		const parsed = JSON.parse(raw)
 		if (parsed && typeof parsed === 'object') return parsed

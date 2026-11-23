@@ -134,6 +134,7 @@
 									<span v-safe-html:rich="row.question" />
 								</div>
 								<span
+									v-if="!resultHeld"
 									class="mt-2 size-1.5 shrink-0 rounded-full"
 									:class="markStatusClass(row)"
 								/>
@@ -156,7 +157,7 @@
 						     already marked when it was submitted. -->
 						<!-- Stacked, the marks are another labelled line under the answer
 						     rather than a figure adrift at the far edge of the screen. -->
-						<div class="flex shrink-0 items-center gap-1.5">
+						<div v-if="!resultHeld" class="flex shrink-0 items-center gap-1.5">
 							<span
 								class="text-xs font-medium uppercase tracking-wide text-ink-gray-4 lg:hidden"
 							>
@@ -211,7 +212,8 @@
 				</div>
 
 				<div class="border-t px-5 py-5">
-					<div class="flex gap-6">
+					<ResultHeldNotice v-if="resultHeld" />
+					<div v-else class="flex gap-6">
 						<div>
 							<div class="mb-0.5 text-xs text-ink-gray-6">
 								{{ __('Score') }}
@@ -238,7 +240,7 @@
 							</div>
 						</div>
 					</div>
-					<QuizMarkedBy :submission="submissionDetails.doc" />
+					<QuizMarkedBy v-if="!resultHeld" :submission="submissionDetails.doc" />
 				</div>
 			</aside>
 
@@ -393,6 +395,8 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 import HeaderButton from '@/components/HeaderButton.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import QuizMarkedBy from '@/components/QuizMarkedBy.vue'
+import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
+import { useResultHold } from '@/composables/useResultHold'
 import { saveQuizMarks } from '@/utils/quizMarking'
 import {
 	useKeyboardShortcuts,
@@ -438,6 +442,14 @@ const submissionDetails = createDocumentResource({
 })
 
 const loadError = computed(() => firstLoadError(submissionDetails))
+
+// A learner's own marks wait for their batch to be graded (useResultHold).
+const { held: resultHeld } = useResultHold({
+	type: 'LMS Quiz',
+	name: () => submissionDetails.doc?.quiz,
+	member: () => submissionDetails.doc?.member,
+	viewer: () => user.data,
+})
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => submissionDetails.get.loading && !submissionDetails.doc,

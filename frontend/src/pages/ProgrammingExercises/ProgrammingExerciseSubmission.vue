@@ -53,14 +53,15 @@
 				:canSubmit="!preview && !submitClosed"
 				:runNotice="ownsSubmission"
 				:saved="saved"
-				:submissionStatus="submissionDoc?.status"
+				:submissionStatus="resultHeld ? undefined : submissionDoc?.status"
 				@run="submitCode"
 				@run-only="tryCode"
 				@reset="resetCode"
 			>
 				<template #status>
-					<SubmissionMarks :submission="submissionDoc" />
-					<GradedTestsCount :submission="submissionDoc" />
+					<ResultHeldNotice v-if="resultHeld && submissionDoc?.status" />
+					<SubmissionMarks v-else :submission="submissionDoc" />
+					<GradedTestsCount v-if="!resultHeld" :submission="submissionDoc" />
 					<AssessmentWindowNotice
 						doctype="LMS Programming Exercise"
 						:name="exerciseID"
@@ -94,6 +95,8 @@ import { useDebounceFn } from '@vueuse/core'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
+import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
+import { useResultHold } from '@/composables/useResultHold'
 import AssessmentWindowNotice from '@/components/AssessmentWindowNotice.vue'
 import GradedTestsCount from '@/components/ProgrammingExercises/GradedTestsCount.vue'
 import { useGradedCases } from '@/composables/useGradedCases'
@@ -318,6 +321,14 @@ const submission = shallowRef(
 	props.submissionID === 'new' ? null : submissionFor(props.submissionID),
 )
 const submissionDoc = computed(() => submission.value?.doc ?? null)
+// A learner's marks wait for their batch to be graded (useResultHold).
+const { held: resultHeld } = useResultHold({
+	type: 'LMS Programming Exercise',
+	name: () => props.exerciseID,
+	member: () => submissionDoc.value?.member,
+	viewer: () => user.data,
+	when: () => Boolean(submissionDoc.value?.status),
+})
 
 // Viewing someone else's submission neither reads nor writes this viewer's draft.
 const ownsSubmission = computed<boolean>(

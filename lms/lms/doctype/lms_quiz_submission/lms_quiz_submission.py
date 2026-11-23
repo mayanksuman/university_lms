@@ -11,6 +11,7 @@ from frappe.utils import cint
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.quiz_evaluation import stamp_quiz_evaluation
 from lms.lms.quiz_marks import format_marks, round_marks
+from lms.lms.result_release import hold_or_send
 
 
 class LMSQuizSubmission(Document):
@@ -148,7 +149,8 @@ class LMSQuizSubmission(Document):
 				}
 			)
 
-			make_notification_logs(notification, [self.member])
+			# fork: held until the batch's attempts are all marked (lms/lms/result_release.py).
+			hold_or_send(self, notification)
 
 
 class MaximumAttemptsExceededError(frappe.DuplicateEntryError):

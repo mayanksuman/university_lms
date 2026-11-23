@@ -44,7 +44,7 @@ from frappe.utils.password import get_decrypted_password, remove_encrypted_passw
 from frappe.utils.response import Response
 from pypika import functions as fn
 
-from lms.lms.assessment_marks import compute_exercise_marks, exercise_status
+from lms.lms.assessment_marks import compute_exercise_marks, ensure_not_frozen, exercise_status
 from lms.lms.bulk_enrollment import (
 	can_enroll_others,
 	can_record_payments,
@@ -3424,6 +3424,7 @@ def update_exercise_submission(submission: str, code: str):
 	) or (None, None)
 	if member != frappe.session.user:
 		frappe.throw(_("You do not have permission to update this submission."), frappe.PermissionError)
+	ensure_not_frozen("LMS Programming Exercise", exercise, member)
 
 	# Run against the submission's own exercise, never one named in the request.
 	rows, stored_code, hidden_outputs = run_submitted_code(exercise, code)

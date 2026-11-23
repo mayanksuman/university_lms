@@ -262,6 +262,7 @@ doc_events = {
 # ---------------
 scheduler_events = {
 	"all": [
+		"lms.lms.gradebook.delete_downloaded_archives",
 		"lms.lms.doctype.lms_live_class.lms_live_class.retry_pending_invites",
 	],
 	"hourly": [
@@ -276,6 +277,7 @@ scheduler_events = {
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",
 		"lms.lms.quiz_attempt_cleanup.clear_orphaned_attempt_orders",
+		"lms.lms.result_release.release_waiting",
 		"lms.lms.doctype.lms_batch.lms_batch.send_batch_start_reminder",
 		"lms.lms.doctype.lms_live_class.lms_live_class.send_live_class_reminder",
 		"lms.lms.doctype.lms_course.lms_course.send_notification_for_published_courses",

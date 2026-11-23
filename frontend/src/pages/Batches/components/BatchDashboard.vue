@@ -55,6 +55,7 @@
 						:batch="batch.data.name"
 						:expected="batch.data.assessments?.length"
 					/>
+					<StudentFinalGrade class="mt-8" :batch="batch.data.name" />
 				</div>
 			</div>
 			<div class="border-t divide-y lg:border-s lg:border-t-0 lg:h-[88vh]">
@@ -79,6 +80,7 @@ import { createListResource } from 'frappe-ui'
 import Assessments from '@/pages/Batches/components/Assessments.vue'
 import BatchCourses from '@/pages/Batches/components/BatchCourses.vue'
 import BatchFeedback from '@/pages/Batches/components/BatchFeedback.vue'
+import StudentFinalGrade from '@/pages/Batches/components/StudentFinalGrade.vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'
 
