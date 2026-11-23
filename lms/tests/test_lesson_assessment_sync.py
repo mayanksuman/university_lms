@@ -175,6 +175,9 @@ class TestSyncLessonAssessments(BaseTestUtils):
 		other_chapter = self._create_chapter(f"Sync chapter two {self.hash}", other_course.name)
 		content = _editorjs(_quiz_block(self.quiz_a.name))
 		first = self._lesson("Sync lesson first", content=content)
+		# A quiz with a course goes only into that course's lessons (lms/lms/assessment_course.py):
+		# its author clears the course to reuse it in another one.
+		frappe.db.set_value("LMS Quiz", self.quiz_a.name, "course", None)
 		second = self._create_lesson(
 			f"Sync lesson second {self.hash}", other_chapter.name, other_course.name, content
 		)
@@ -227,7 +230,11 @@ class TestSyncLessonAssessments(BaseTestUtils):
 		original = self._lesson("Original quiz placement", content=content)
 		course = self._create_course(f"Other placement course {self.hash}", self.author.email)
 		chapter = self._create_chapter("Other placement chapter", course.name)
+		# A quiz with a course goes only into that course's lessons (lms/lms/assessment_course.py):
+		# its author clears the course before each placement in another one.
+		frappe.db.set_value("LMS Quiz", self.quiz_a.name, "course", None)
 		remaining = self._create_lesson("Other quiz placement", chapter.name, course.name, content)
+		frappe.db.set_value("LMS Quiz", self.quiz_a.name, "course", None)
 		oldest = self._lesson("Oldest quiz placement", content=content)
 		frappe.db.set_value("Course Lesson", oldest.name, "creation", "2020-01-01")
 		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz_a.name, "lesson"), original.name)

@@ -146,6 +146,10 @@
 				:options="languageOptions"
 				:required="true"
 			/>
+			<AssessmentCourseField
+				v-model="exercise.course"
+				doctype="LMS Programming Exercise"
+			/>
 			<MaxMarksInput v-model="exercise.max_marks" variant="outline" />
 			<PassingPercentageInput
 				v-if="exercise.max_marks > 0"
@@ -156,7 +160,7 @@
 	</fieldset>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, ref, shallowRef, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { InputDescription, InputLabel } from 'frappe-ui/experimental'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
@@ -259,6 +263,11 @@ const canManageExercise = computed(() => {
 	)
 })
 
+// Lazy: the author-picked Course (lms/lms/assessment_course.py) loads with its Link.
+const AssessmentCourseField = defineAsyncComponent(() =>
+	import('@/components/AssessmentCourseField.vue').then((m) => m.default)
+)
+
 // Only the fields this form edits. Deliberately NOT the whole fetched doc: the
 // payload is spread straight into set_value's fieldname map, so carrying
 // `owner`/`creation`/`modified` along would write meta fields back every save.
@@ -269,6 +278,7 @@ type ExerciseForm = {
 	starter_code: string
 	max_marks: number
 	passing_percentage: number
+	course: string | null
 }
 
 const emptyExercise = (): ExerciseForm => ({
@@ -278,6 +288,7 @@ const emptyExercise = (): ExerciseForm => ({
 	starter_code: '',
 	max_marks: 0,
 	passing_percentage: 30,
+	course: null,
 })
 
 const exercise = ref<ExerciseForm>(emptyExercise())
@@ -304,6 +315,7 @@ const formPayload = () => ({
 	starter_code: exercise.value.starter_code,
 	max_marks: exercise.value.max_marks,
 	passing_percentage: exercise.value.passing_percentage,
+	course: exercise.value.course,
 	test_cases: completeRows().map((row, index) => ({
 		input: row.input,
 		expected_output: row.expected_output,
@@ -380,6 +392,7 @@ watch(
 			max_marks: (doc as { max_marks?: number }).max_marks ?? 0,
 			passing_percentage:
 				(doc as { passing_percentage?: number }).passing_percentage ?? 30,
+			course: (doc as { course?: string | null }).course ?? null,
 		}
 		testCaseRows.value = (doc.test_cases || []).map((row: TestCase) => ({
 			input: row.input,

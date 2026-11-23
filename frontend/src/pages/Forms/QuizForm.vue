@@ -245,6 +245,7 @@
 						@blur="createIfNamed"
 						@keydown.enter.prevent="createIfNamed"
 					/>
+					<AssessmentCourseField v-model="doc.course" doctype="LMS Quiz" />
 					<FormControl
 						type="number"
 						v-model="doc.max_attempts"
@@ -430,6 +431,7 @@ import {
 	inject,
 	watch,
 	getCurrentInstance,
+	defineAsyncComponent,
 } from 'vue'
 import {
 	useKeyboardShortcuts,
@@ -996,6 +998,11 @@ watch(
 			}
 		}
 	}
+)
+
+// Lazy: the author-picked Course (lms/lms/assessment_course.py) loads with its Link.
+const AssessmentCourseField = defineAsyncComponent(() =>
+	import('@/components/AssessmentCourseField.vue').then((m) => m.default)
 )
 
 // Resolves to whether the quiz reached the server, which is what lets autosave re-arm.

@@ -54,6 +54,9 @@ class TestAssessmentPlacementGrantsUseOnly(BaseTestUtils):
 		for doctype, name in cls.assessments.items():
 			cls._set_authors(doctype, name, [cls.author.name])
 			cls._place_in_lesson(cls.course_a.name, doctype, name)
+		# A quiz with a course goes only into that course's lessons (lms/lms/assessment_course.py):
+		# its author clears the course to reuse it in another one.
+		frappe.db.set_value("LMS Quiz", cls.assessments["LMS Quiz"], "course", None)
 		cls.stamp_before = frappe.db.get_value(
 			"LMS Quiz", cls.assessments["LMS Quiz"], ["course", "lesson"], as_dict=True
 		)
@@ -260,6 +263,9 @@ class TestPlacingNeedsExistingUse(BaseTestUtils):
 		for doctype, name in cls.assessments.items():
 			cls._set_authors(doctype, name, [cls.author.name])
 			cls._place_in_lesson(course_a.name, doctype, name)
+		# A quiz with a course goes only into that course's lessons (lms/lms/assessment_course.py):
+		# its author clears the course to reuse it in another one.
+		frappe.db.set_value("LMS Quiz", cls.assessments["LMS Quiz"], "course", None)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
