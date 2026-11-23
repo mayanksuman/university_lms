@@ -98,7 +98,6 @@
 		</template>
 	</ListPage>
 
-	<router-view @created="onAssignmentCreated" />
 </template>
 <script setup>
 import {
@@ -117,7 +116,6 @@ import Select from '@/components/Controls/Select.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionStore } from '../stores/session'
-import { openFormRoute } from '@/composables/useFormRoute'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
 
 const user = inject('$user')
@@ -153,28 +151,15 @@ onMounted(() => {
 	typeFilter.value = router.currentRoute.value.query.type
 })
 
-// openFormRoute rather than a bare router.push: it stamps the history entry so
-// the form's own Back/Escape pops it instead of replacing the list.
+// The form is a page of its own, like the quiz and programming exercise ones.
 const openAssignmentForm = (assignmentID) => {
 	// The create form is its own paramless route, so `new` cannot be carried
 	// as an assignmentID the way it used to be.
-	openFormRoute(
-		router,
+	router.push(
 		assignmentID === 'new'
 			? { name: 'NewAssignment' }
 			: { name: 'AssignmentForm', params: { assignmentID } }
 	)
-}
-
-// The form does not share this page's list resource — see the comment in
-// AssignmentForm.vue — so a created assignment reaches the list only through
-// this handler.
-const onAssignmentCreated = () => {
-	reloadAssignments()
-	// The header count is its own resource and nothing else refetches it, so
-	// without this a created assignment left "N Assignments" stale until the
-	// next filter change.
-	totalAssignments.reload()
 }
 
 watch([titleFilter, typeFilter], () => {

@@ -659,20 +659,16 @@ describe('searching and routing', () => {
 	})
 
 	/**
-	 * ProgramForm and AssignmentForm are child routes that render as a modal over
-	 * their list page, and both pages open them through openFormRoute so that Back
-	 * closes the modal. A bare push leaves no marker, which degrades the form's
-	 * close from a pop into a replace.
+	 * ProgramForm is a child route that renders as a modal over its list page,
+	 * which opens it through openFormRoute so that Back closes the modal. A bare
+	 * push leaves no marker, which degrades the form's close from a pop into a
+	 * replace. AssignmentForm is a page now, like QuizForm.
 	 */
 	describe('command palette form routes', () => {
 		it.each([
 			{
 				who: 'a program',
 				item: { doctype: 'LMS Program', name: 'Bootcamp', title: 'Bootcamp' },
-			},
-			{
-				who: 'an assignment',
-				item: { doctype: 'LMS Assignment', name: 'ASG-1', title: 'Essay' },
 			},
 		])('marks the history entry when opening $who', async ({ item }) => {
 			await search('thing', [{ title: 'Results', items: [item] }])
@@ -685,16 +681,14 @@ describe('searching and routing', () => {
 			)
 		})
 
-		// QuizForm is a top-level route, and the quiz list reaches it with a plain
-		// row link — there is no modal to keep on the stack.
-		it('leaves a quiz hit as an ordinary push', async () => {
-			await search('week', [
-				{
-					title: 'Results',
-					items: [{ doctype: 'LMS Quiz', name: 'quiz-1', title: 'Week 1' }],
-				},
-			])
-			await select('Week 1')
+		// QuizForm and AssignmentForm are top-level pages, which their lists reach
+		// with a plain link — there is no modal to keep on the stack.
+		it.each([
+			{ doctype: 'LMS Quiz', name: 'quiz-1', title: 'Week 1' },
+			{ doctype: 'LMS Assignment', name: 'ASG-1', title: 'Essay' },
+		])('leaves a $doctype hit as an ordinary push', async (item) => {
+			await search('week', [{ title: 'Results', items: [item] }])
+			await select(item.title)
 
 			expect(push).toHaveBeenCalledWith(
 				expect.not.objectContaining({ state: expect.anything() })

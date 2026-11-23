@@ -55,7 +55,8 @@ describe('route form wiring', () => {
 	)
 
 	// A push on save would leave the form as the entry Back returns to.
-	it.each(['AssignmentForm', 'ChapterForm', 'ProgramForm'])(
+	// AssignmentForm is a page now, like QuizForm, so it has no FormShell to close.
+	it.each(['ChapterForm', 'ProgramForm'])(
 		'%s saves through saveAndReplace, never a push',
 		(name) => {
 			const [, src] = forms.find(([path]) => formName(path) === name)!

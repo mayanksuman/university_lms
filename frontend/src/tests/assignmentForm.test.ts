@@ -106,6 +106,13 @@ vi.mock('@/components/Controls/Link.vue', () => ({
 		template: `<label>{{ label }}<input data-testid="assignment-course" :value="modelValue" /></label>`,
 	},
 }))
+// The form is a page now, under the app's PageHeader like the quiz and exercise ones.
+vi.mock('@/components/Layouts/pages/PageHeader.vue', () => ({
+	default: {
+		props: ['breadcrumbs'],
+		template: `<header><slot name="actions" /></header>`,
+	},
+}))
 vi.mock('@/components/Controls/BooleanSwitch.vue', () => ({
 	default: { props: ['modelValue', 'label'], template: `<div />` },
 }))
@@ -122,30 +129,19 @@ vi.mock('@/composables/useCanWrite', async () => {
 import { toast } from 'frappe-ui'
 import AssignmentForm from '@/pages/Forms/AssignmentForm.vue'
 
-// The list page hosts the form as a child route, so the stub has to render a
-// nested RouterView or the child never mounts. RouterView is imported rather
-// than written as the string 'router-view', which h() would leave unresolved.
-const created = vi.fn()
-const List = defineComponent({
-	render: () => h('div', ['LIST', h(RouterView, { onCreated: created })]),
-})
+// The form is a page of its own, beside the list rather than inside it.
+const List = defineComponent({ render: () => h('div', 'LIST') })
 
 const makeRouter = (): Router =>
 	createRouter({
 		history: createMemoryHistory(),
 		routes: [
+			{ path: '/assignments', name: 'Assignments', component: List },
 			{
-				path: '/assignments',
-				name: 'Assignments',
-				component: List,
-				children: [
-					{
-						path: ':assignmentID',
-						name: 'AssignmentForm',
-						component: AssignmentForm,
-						props: true,
-					},
-				],
+				path: '/assignments/edit/:assignmentID',
+				name: 'AssignmentForm',
+				component: AssignmentForm,
+				props: true,
 			},
 			{
 				path: '/assignments/submissions',
@@ -187,8 +183,10 @@ const RECORD = {
 	schedule_end: null,
 }
 
+// Title, Submission Type and Course: the settings pane's first fields (the
+// grading fields follow them).
 const inputs = (wrapper: any) =>
-	wrapper.find('[data-testid="assignment-fields"]').findAll('input')
+	wrapper.find('[data-testid="assignment-fields"]').findAll('input').slice(0, 3)
 
 // Title, Submission Type and Question: every field LMS Assignment requires.
 const fillRequired = async (wrapper: any): Promise<void> => {
@@ -203,7 +201,6 @@ describe('AssignmentForm as a route', () => {
 		authorship.canWrite = true
 		insertSubmit.mockReset()
 		setValueSubmit.mockReset()
-		created.mockReset()
 		createDocumentResourceMock.mockClear()
 		docOptions.current = null
 		insertOptions.current = null
@@ -230,8 +227,8 @@ describe('AssignmentForm as a route', () => {
 			false
 		)
 		expect(wrapper.find('[data-testid="assignment-save"]').exists()).toBe(false)
-		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted')
+		expect(wrapper.text()).toContain(
+			'You are not permitted to manage assignments.'
 		)
 	})
 
@@ -268,7 +265,6 @@ describe('AssignmentForm as a route', () => {
 
 		const values = inputs(wrapper).map((i: any) => i.element.value)
 		expect(values).toEqual(['Write an essay', 'Text', 'COURSE-1'])
-		expect(wrapper.html()).toContain('Edit Assignment')
 	})
 
 	it('populates the fields when the fetch lands after mount', async () => {
@@ -439,7 +435,7 @@ describe('AssignmentForm as a route', () => {
 		expect(setValueSubmit).not.toHaveBeenCalled()
 	})
 
-	it('closes without saving for a user who cannot manage assignments', async () => {
+	it('saves nothing for a user who cannot manage assignments', async () => {
 		const router = makeRouter()
 		await router.push({
 			name: 'AssignmentForm',
@@ -447,15 +443,14 @@ describe('AssignmentForm as a route', () => {
 		})
 		const wrapper = await mountForm(router, student)
 
-		expect(wrapper.findComponent(AssignmentForm).exists()).toBe(false)
-		expect(router.currentRoute.value.name).not.toBe('AssignmentForm')
+		;(wrapper.findComponent(AssignmentForm).vm as any).saveAssignment?.()
+		await flushPromises()
 		expect(insertSubmit).not.toHaveBeenCalled()
 	})
 
-	it('signals the parent list to refetch after a create', async () => {
-		// The form deliberately does NOT share Assignments.vue's list cache key
-		// (design C4b — that page configures its list through constructor
-		// options), so this emit is the only way a new row reaches the list.
+	it("opens the new assignment's own page after a create", async () => {
+		// The list refetches on its own when opened again, so a create needs no
+		// signal to it; replace, so Back never reaches the empty create page.
 		const router = makeRouter()
 		await router.push({
 			name: 'AssignmentForm',
@@ -469,7 +464,8 @@ describe('AssignmentForm as a route', () => {
 		)
 		await wrapper.find('[data-testid="assignment-save"]').trigger('click')
 		await flushPromises()
-		expect(created).toHaveBeenCalledTimes(1)
+		expect(router.currentRoute.value.name).toBe('AssignmentForm')
+		expect(router.currentRoute.value.params.assignmentID).toBe('ASG-0002')
 	})
 
 	it('never toasts raw browser text when a create fails', async () => {
