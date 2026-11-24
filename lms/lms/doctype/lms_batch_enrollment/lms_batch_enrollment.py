@@ -18,7 +18,12 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	validate_identity_unchanged,
 )
 from lms.lms.locking import locked_count
-from lms.lms.permissions import authored_batch_condition, can_author_batch, is_site_administrator
+from lms.lms.permissions import (
+	authored_batch_condition,
+	can_author_batch,
+	can_instruct_batch,
+	is_site_administrator,
+)
 from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
 from lms.lms.utils import has_moderator_role
 
@@ -280,6 +285,9 @@ def has_permission(doc, ptype="read", user=None):
 	author. Moderator and Batch Evaluator keep today's blanket access; an
 	enrolled member reads their own row either way."""
 	user = user or frappe.session.user
+	if ptype == "delete" and not doc.is_new():
+		# Removing a student is the batch's instructors' and Moderators' alone, not a TA's.
+		return can_instruct_batch(frappe.db.get_value(doc.doctype, doc.name, "batch"), user=user)
 	roles = frappe.get_roles(user)
 	if is_site_administrator(user) or any(role in roles for role in UNSCOPED_ROLES):
 		return True

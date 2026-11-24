@@ -17,6 +17,7 @@
 		:activity-note="upcoming ? notStartedText : undefined"
 		:primary-action="primaryAction"
 		:removal="removal"
+		:hide-removal="!canRemove"
 		@removed="emit('removed')"
 		@retry="load"
 	>
@@ -349,6 +350,13 @@
 				</p>
 			</section>
 		</div>
+		<template #actions>
+			<StudentMessageButton
+				:batch="batchName"
+				:enrollment="enrollment"
+				:name="student?.member_name ?? ''"
+			/>
+		</template>
 	</StudentSheetLayout>
 </template>
 <script setup lang="ts">
@@ -380,6 +388,7 @@ import {
 import { certificateUrl } from '@/utils/certificate'
 import type { LessonMark, SheetAction } from '@/utils/dashboard/studentSheet'
 import { useStudentReminder } from '@/composables/dashboard/useDashboard'
+import StudentMessageButton from '@/components/StudentMessageButton.vue'
 import type { BatchState, BatchStudentDetail, StudentTrack } from '@/types'
 
 const props = defineProps<{
@@ -387,6 +396,8 @@ const props = defineProps<{
 	enrollment: string
 	state: BatchState
 	startDate: string
+	/** Only the batch's instructors (and Moderators) remove a student, not its TAs. */
+	canRemove?: boolean
 }>()
 
 const emit = defineEmits<{

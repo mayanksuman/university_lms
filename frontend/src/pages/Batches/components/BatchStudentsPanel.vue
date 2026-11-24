@@ -71,6 +71,8 @@ import type {
 
 const props = defineProps<{
 	batchName: string
+	/** Only the batch's instructors (and Moderators) remove students, not its TAs. */
+	canRemove?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -152,7 +154,8 @@ const columns = computed<ListColumn[]>(() => [
 ])
 
 const listOptions = computed<ListViewOptions>(() => ({
-	selectable: true,
+	// Selecting is only for removing them.
+	selectable: Boolean(props.canRemove),
 	showTooltip: false,
 	selectionText: (count: number) =>
 		count === 1
@@ -188,6 +191,7 @@ const rowActions = (student: BatchStudentRow): DropdownOption[] => [
 		label: __('Remove from batch'),
 		icon: 'lucide-user-minus',
 		theme: 'red',
+		condition: () => Boolean(props.canRemove),
 		onClick: () => confirmRemove([student]),
 	},
 ]
