@@ -64,3 +64,32 @@ class TestBatchCreator(BaseTestUtils):
 		batch.instructors = [row for row in batch.instructors if row.instructor == self.colleague]
 		batch.save()
 		self.assertEqual(self._instructors(batch), [self.colleague])
+
+	def _insert(self, title, **values):
+		"""As the New Batch form saves one (frappe.client.insert): no field defaults
+		filled first, unlike frappe.new_doc, which puts a Select's first option in."""
+		frappe.set_user(self.instructor)
+		return frappe.get_doc(
+			{
+				"doctype": "LMS Batch",
+				"title": title,
+				"start_date": nowdate(),
+				"end_date": add_days(nowdate(), 10),
+				"start_time": "09:00:00",
+				"end_time": "11:00:00",
+				"timezone": "Asia/Kolkata",
+				"description": "d",
+				"batch_details": "d",
+				"instructors": [{"instructor": self.instructor}],
+				**values,
+			}
+		).insert()
+
+	def test_a_batch_without_an_image_gets_a_random_color_as_a_course_does(self):
+		colors = frappe.get_meta("LMS Batch").get_field("card_gradient").options.split("\n")
+		picked = {self._insert(f"BCR No Image {i}").card_gradient for i in range(12)}
+		self.assertTrue(picked <= set(colors))
+		self.assertGreater(len(picked), 1)  # random, not always the first option
+		# A color chosen, or an image, is kept as it is.
+		self.assertEqual(self._insert("BCR Teal", card_gradient="Teal").card_gradient, "Teal")
+		self.assertFalse(self._insert("BCR With Image", meta_image="/files/b.png").card_gradient)

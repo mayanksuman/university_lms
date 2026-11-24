@@ -2497,6 +2497,7 @@ def get_batch_details(batch: str, student_view: str | None = None):
 			"name",
 			"title",
 			"description",
+			"card_gradient",  # fork: batch thumbnail colour
 			"batch_details",
 			"batch_details_raw",
 			"start_date",
@@ -4190,6 +4191,8 @@ BATCH_CARD_FIELDS = [
 	"name",
 	"title",
 	"description",
+	"meta_image",  # fork: batch thumbnail
+	"card_gradient",
 	"seat_count",
 	"paid_batch",
 	"amount",
