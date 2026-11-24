@@ -149,7 +149,7 @@
    "fieldname": "conferencing_provider",
    "fieldtype": "Select",
    "label": "Conferencing Provider",
-   "options": "Zoom\nGoogle Meet"
+   "options": "Zoom\nGoogle Meet\nOffline"
   },
   {
    "fieldname": "zoom_account",

@@ -165,6 +165,33 @@
 						openSettings('google-meet', close)
 				"
 			/>
+			<!-- fork: the at-risk rule's attendance threshold -->
+			<SettingField
+				v-model="doc.minimum_attendance"
+				type="number"
+				:label="__('Minimum attendance (%)')"
+				:summary="
+					__(
+						'Students who attend fewer than this share of the held live classes are marked at risk.'
+					)
+				"
+			/>
+			<!-- fork: the weekly report (lms/lms/batch_watch.py) -->
+			<SettingSwitch
+				v-model="doc.weekly_report"
+				:label="__('Weekly report')"
+				:summary="
+					__(
+						'Email instructors each week the students at risk and the submissions waiting to be graded.'
+					)
+				"
+			/>
+			<SettingSwitch
+				v-if="doc.weekly_report"
+				v-model="doc.nudge_students_at_risk"
+				:label="__('Nudge students at risk')"
+				:summary="__('Also send each student at risk a short, kind check-in email.')"
+			/>
 		</SettingsGroup>
 
 		<!-- fork: gradebook grades and external assessments (instructors only) -->

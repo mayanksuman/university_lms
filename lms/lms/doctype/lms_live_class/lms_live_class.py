@@ -40,6 +40,9 @@ class GoogleCalendarMissingError(frappe.ValidationError):
 class LMSLiveClass(Document):
 	def validate(self):
 		self.validate_conferencing_accounts()
+		from lms.lms.minute_paper import lock_attended_class  # fork: attendance fixes the class's time
+
+		lock_attended_class(self)
 
 	def validate_conferencing_accounts(self):
 		"""Checked here too, so a class saved directly cannot name someone else's account.
@@ -52,6 +55,8 @@ class LMSLiveClass(Document):
 				check_class_can_use_account(doctype, self.get(field), self.batch_name)
 
 	def after_insert(self):
+		if self.conferencing_provider == "Offline":
+			return  # held in person: no meeting, calendar event or invites (lms/lms/offline_class.py)
 		self.create_calendar_event()
 
 	def on_update(self):
@@ -488,6 +493,8 @@ def send_live_class_reminder():
 
 
 def send_reminders_for_class(live_class):
+	if frappe.db.get_value("LMS Live Class", live_class.name, "conferencing_provider") == "Offline":
+		return  # fork: an in-person class sends no reminder email (lms/lms/offline_class.py)
 	students = frappe.get_all(
 		"LMS Batch Enrollment",
 		filters=batch_learners(live_class.batch_name),

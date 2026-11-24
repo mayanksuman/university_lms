@@ -45,6 +45,9 @@
   "conferencing_provider",
   "zoom_account",
   "google_meet_account",
+  "minimum_attendance",
+  "weekly_report",
+  "nudge_students_at_risk",
   "section_break_jedp",
   "video_link",
   "column_break_kpct",
@@ -418,6 +421,29 @@
    "fieldtype": "Link",
    "label": "Google Meet Account",
    "options": "LMS Google Meet Settings"
+  },
+  {
+   "default": "50",
+   "description": "Students who attend fewer than this share of the batch's held live classes are marked at risk.",
+   "fieldname": "minimum_attendance",
+   "fieldtype": "Int",
+   "label": "Minimum Attendance (%)",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "description": "Every week, email the batch's instructors the students at risk and the submissions waiting to be graded.",
+   "fieldname": "weekly_report",
+   "fieldtype": "Check",
+   "label": "Weekly Report"
+  },
+  {
+   "default": "0",
+   "depends_on": "weekly_report",
+   "description": "Also send each student at risk a short, kind email about what was noticed.",
+   "fieldname": "nudge_students_at_risk",
+   "fieldtype": "Check",
+   "label": "Nudge Students At Risk"
   },
   {
    "fieldname": "video_link",

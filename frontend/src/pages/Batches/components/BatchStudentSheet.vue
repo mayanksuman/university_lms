@@ -198,51 +198,11 @@
 						aria-hidden="true"
 					/>
 				</button>
-				<div v-if="attendanceOpen" class="flex flex-col gap-2 pt-2">
-					<div class="flex flex-wrap gap-1">
-						<span
-							v-for="cls in classStrip"
-							:key="cls.key"
-							data-class
-							role="img"
-							class="box-border size-4 rounded-[4px] border"
-							:class="cls.cell"
-							:title="cls.tip"
-							:aria-label="cls.tip"
-						/>
-					</div>
-					<div
-						class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-gray-6"
-					>
-						<span
-							class="w-full tabular-nums sm:me-auto sm:w-auto"
-							data-class-range
-						>
-							{{ classRange }}
-						</span>
-						<span class="inline-flex items-center gap-1.5">
-							<span
-								class="size-2.5 rounded-[3px] bg-surface-green-4"
-								aria-hidden="true"
-							/>
-							{{ __('Attended') }}
-						</span>
-						<span class="inline-flex items-center gap-1.5">
-							<span
-								class="size-2.5 rounded-[3px] bg-surface-red-4"
-								aria-hidden="true"
-							/>
-							{{ __('Missed') }}
-						</span>
-						<span class="inline-flex items-center gap-1.5">
-							<span
-								class="box-border size-2.5 rounded-[3px] border border-dashed border-outline-gray-3"
-								aria-hidden="true"
-							/>
-							{{ __('Upcoming') }}
-						</span>
-					</div>
-				</div>
+				<ClassAttendanceStrip
+					v-if="attendanceOpen"
+					:classes="student.classes"
+					class="pt-2"
+				/>
 			</section>
 
 			<section
@@ -369,7 +329,6 @@ import {
 	courseFinished,
 	isLowAttendance,
 	sheetAssessmentGroups,
-	sheetClassStrip,
 	sheetCourses,
 	sheetSegments,
 	sheetTimeline,
@@ -389,6 +348,7 @@ import { certificateUrl } from '@/utils/certificate'
 import type { LessonMark, SheetAction } from '@/utils/dashboard/studentSheet'
 import { useStudentReminder } from '@/composables/dashboard/useDashboard'
 import StudentMessageButton from '@/components/StudentMessageButton.vue'
+import ClassAttendanceStrip from '@/pages/Batches/components/ClassAttendanceStrip.vue'
 import type { BatchState, BatchStudentDetail, StudentTrack } from '@/types'
 
 const props = defineProps<{
@@ -489,16 +449,6 @@ const lastActiveText = computed<string>(() => {
 const segments = computed(() =>
 	student.value ? sheetSegments(student.value, upcoming.value) : []
 )
-const classStrip = computed(() =>
-	student.value ? sheetClassStrip(student.value.classes) : []
-)
-const classRange = computed<string>(() => {
-	const dates = classStrip.value.map((cls) => cls.date)
-	if (!dates.length) return ''
-	const first = fullDate(dates[0]!)
-	const last = fullDate(dates[dates.length - 1]!)
-	return first === last ? first : `${first} – ${last}`
-})
 const assessmentGroups = computed(() =>
 	student.value ? sheetAssessmentGroups(student.value) : []
 )
@@ -606,8 +556,9 @@ const learningFocus = (data: BatchStudentDetail): Focus => {
 	const idle = data.last_active ? daysAgo(data.last_active) : 0
 	let label = __('Currently on')
 	if (data.track === 'at_risk')
-		label =
-			idle > 14
+		label = data.risk_signs?.length
+			? __('Currently on · at risk: {0}').format(data.risk_signs.join('; '))
+			: idle > 14
 				? __('Currently on · at risk, inactive {0} days').format(String(idle))
 				: __('Currently on · at risk')
 	else if (data.track === 'behind') label = __('Currently on · behind schedule')
@@ -677,7 +628,8 @@ const facts = computed<Fact[]>(() => {
 	if (!data) return []
 	const plain = 'text-ink-gray-8'
 	const lowAttendance =
-		!upcoming.value && isLowAttendance(data.attended, data.held)
+		!upcoming.value &&
+		isLowAttendance(data.attended, data.held, data.minimum_attendance)
 	const { total, passed } = assessmentCount.value
 	return [
 		{

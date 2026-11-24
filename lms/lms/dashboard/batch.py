@@ -216,6 +216,7 @@ def get_batch_students(
 	page_length: int = 20,
 	live_class: str | None = None,
 	attendance: str | None = None,
+	phone: str | None = None,
 ) -> dict:
 	"""One page of the batch's students, newest enrollment first.
 
@@ -238,12 +239,18 @@ def get_batch_students(
 		query = query.where(
 			Enrollment.member.isin(joined) if attendance == "attended" else Enrollment.member.notin(joined)
 		)
+	if phone:
+		from lms.lms.minute_paper import phone_filter  # fork: students whose phone waits
+
+		query = query.where(phone_filter(batch, phone, Enrollment.member))
 	total = query.select(fn.Count(Enrollment.name)).run()[0][0]
 	rows = _newest_first(query.select(*fields), Enrollment).limit(page_length).offset(start).run(as_dict=True)
 	progress = _course_progress_by_member(context, [row.member for row in rows])
+	from lms.lms.minute_paper import add_phone_status  # fork: phones for QR attendance
+
 	return {
 		"total": cint(total),
-		"rows": [_batch_student_row(row, context, progress) for row in rows],
+		"rows": add_phone_status(batch, [_batch_student_row(row, context, progress) for row in rows]),
 	}
 
 
@@ -502,6 +509,7 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	)
 	return {
 		**student,
+		"risk_signs": _risk_reasons(context, member),
 		"courses": courses,
 		"classes": classes,
 		"assessments": assessments,
@@ -517,6 +525,12 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 		if feedback
 		else None,
 	}
+
+
+def _risk_reasons(context: frappe._dict, member: str) -> list[str]:
+	from lms.lms.batch_watch import describe
+
+	return [describe(sign) for sign in _risk(context).get(member, [])]
 
 
 def _average_stars(*ratings) -> float | None:
@@ -860,13 +874,24 @@ def _student_activity(student, courses, classes, assessments, quiz_attempts, eva
 	return [*events[:ACTIVITY_LIMIT], {"kind": "joined", "title": None, "at": student["enrolled_on"]}]
 
 
-def _batch_dashboard_context(batch) -> frappe._dict:
-	"""The batch's dates, courses, assessments and live classes, once access is checked."""
-	_check_batch_dashboard_access(batch)
+def _batch_dashboard_context(batch, check_access: bool = True) -> frappe._dict:
+	"""The batch's dates, courses, assessments and live classes, once access is checked
+	(a caller that checked access its own way passes check_access=False)."""
+	if check_access:
+		_check_batch_dashboard_access(batch)
 	context = frappe.db.get_value(
 		"LMS Batch",
 		batch,
-		["name", "start_date", "end_date", "evaluation_end_date", "seat_count", "paid_batch", "timezone"],
+		[
+			"name",
+			"start_date",
+			"end_date",
+			"evaluation_end_date",
+			"seat_count",
+			"paid_batch",
+			"minimum_attendance",
+			"timezone",
+		],
 		as_dict=True,
 	)
 	BatchCourse = frappe.qb.DocType("Batch Course")
@@ -1047,10 +1072,24 @@ def _batch_member_facts(context: frappe._dict):
 		finished=(courses_completed >= courses) if courses else never,
 		# Average progress across the courses at least the share of the batch gone by.
 		on_schedule=(progress_total >= context.expected * courses) if courses else always,
-		low_attendance=(attended * 2 < len(context.held)) if context.held else never,
+		# Below the batch's minimum share of its held classes (Minimum Attendance, 50 by default).
+		low_attendance=(attended * 100 < cint(context.minimum_attendance) * len(context.held))
+		if context.held
+		else never,
 		inactive=inactive,
+		# fork: the one at-risk rule, shared with the weekly report (lms/lms/batch_watch.py).
+		at_risk=Enrollment.member.isin(list(_risk(context))) if _risk(context) else never,
 	)
 	return query, facts
+
+
+def _risk(context: frappe._dict) -> dict:
+	"""member -> at-risk signs, worked out once per request."""
+	if context.get("risk") is None:
+		from lms.lms.batch_watch import risk_signs
+
+		context.risk = risk_signs(context.name, context)
+	return context.risk
 
 
 def _batch_filter_condition(key: str, facts: frappe._dict):
@@ -1076,7 +1115,7 @@ def _batch_filter_condition(key: str, facts: frappe._dict):
 		return on_track
 	if key == "behind":
 		return on_track.negate()
-	return finished.negate() & (facts.low_attendance | facts.inactive)
+	return facts.at_risk
 
 
 def _evaluation_conditions(facts: frappe._dict) -> dict:
@@ -1363,6 +1402,7 @@ def _batch_student_row(row: frappe._dict, context: frappe._dict, progress: dict)
 		"total_courses": courses,
 		"attended": cint(row.attended),
 		"held": len(context.held),
+		"minimum_attendance": cint(context.minimum_attendance),
 		"assessments_passed": cint(row.assessments_passed),
 		"total_assessments": len(context.assessments),
 		"evaluation": _evaluation_status(row),

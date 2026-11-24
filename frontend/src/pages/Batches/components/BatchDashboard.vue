@@ -51,6 +51,17 @@
 						/>
 					</div>
 					<!-- <BatchCourses :batch="batch" /> -->
+					<div v-if="attendance.data?.classes.length">
+						<div class="flex items-center justify-between gap-2 mb-4">
+							<div class="text-ink-gray-9 font-semibold">
+								{{ __('Attendance') }}
+							</div>
+							<div class="text-p-sm text-ink-gray-6">
+								{{ attendanceMeta }}
+							</div>
+						</div>
+						<ClassAttendanceStrip :classes="attendance.data.classes" />
+					</div>
 					<Assessments
 						:batch="batch.data.name"
 						:expected="batch.data.assessments?.length"
@@ -76,11 +87,12 @@
 <script setup>
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
 import { computed, inject } from 'vue'
-import { createListResource } from 'frappe-ui'
+import { createListResource, createResource } from 'frappe-ui'
 import Assessments from '@/pages/Batches/components/Assessments.vue'
 import BatchCourses from '@/pages/Batches/components/BatchCourses.vue'
 import BatchFeedback from '@/pages/Batches/components/BatchFeedback.vue'
 import StudentFinalGrade from '@/pages/Batches/components/StudentFinalGrade.vue'
+import ClassAttendanceStrip from '@/pages/Batches/components/ClassAttendanceStrip.vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'
 
@@ -110,6 +122,19 @@ const progressList = createListResource({
 const isProgressPending = computed(
 	() => progressList.list.loading && !progressList.data
 )
+
+// The student's own attendance; the server answers only for the logged-in student.
+const attendance = createResource({
+	url: 'lms.lms.offline_class.get_my_attendance',
+	params: { batch: props.batch.data?.name },
+	auto: true,
+})
+const attendanceMeta = computed(() => {
+	const data = attendance.data
+	if (!data?.held)
+		return __('{0} classes scheduled').format(String(data?.classes.length ?? 0))
+	return __('{0} of {1} attended').format(String(data.attended), String(data.held))
+})
 
 const getProgress = (course) => {
 	const progress = progressList.data?.find((p) => p.course === course)

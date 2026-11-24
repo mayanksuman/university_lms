@@ -17,6 +17,8 @@
 			</button>
 		</header>
 
+		<MarkAttendanceBanner /><!-- fork: QR attendance -->
+
 		<ResumeCard
 			v-if="next"
 			:label="next.progress ? undefined : __('Ready when you are')"
@@ -130,6 +132,7 @@
 import { computed, inject, ref, watch } from 'vue'
 import { createResource, TabButtons } from 'frappe-ui'
 import KindBadge from '@/components/Home/KindBadge.vue'
+import MarkAttendanceBanner from '@/components/MarkAttendanceBanner.vue' // fork
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'
 import LiveClassCard from '@/pages/Home/LiveClassCard.vue'
 import LearnerWelcome from '@/pages/Home/LearnerWelcome.vue'

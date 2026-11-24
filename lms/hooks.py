@@ -274,6 +274,8 @@ scheduler_events = {
 		"lms.lms.day1_email.send_day1_email",
 		"lms.lms.ai.voice.keep_pass_fresh",
 	],
+	# Monday morning's report on each running batch (lms/lms/batch_watch.py).
+	"weekly": ["lms.lms.batch_watch.send_weekly_reports"],
 	"daily": [
 		"lms.lms.ai.about_learner.forget_expired",
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",

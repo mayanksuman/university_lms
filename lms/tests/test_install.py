@@ -122,7 +122,8 @@ class TestInstall(IntegrationTestCase):
 		"""Loaded as is, so no export keys (name, dt, modified...) and nothing blank."""
 		custom_fields = install.load_install_data("custom_field.json")
 
-		self.assertEqual(list(custom_fields), ["User", "Communication"])
+		# fork: the QR attendance fields on LMS Live Class (lms/install_data/custom_field.json)
+		self.assertEqual(list(custom_fields), ["User", "LMS Live Class", "Communication"])
 		self.assertEqual({field["fieldname"] for field in custom_fields["User"]}, USER_FIELDS)
 		self.assertEqual(
 			[field["fieldname"] for field in custom_fields["Communication"]], ["lms_batch_announcement"]

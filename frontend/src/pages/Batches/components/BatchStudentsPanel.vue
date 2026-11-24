@@ -28,6 +28,15 @@
 				:compact="compact"
 			/>
 		</template>
+		<template v-if="canRemove && !filterLabel" #toolbar>
+			<Button
+				class="ms-auto"
+				variant="subtle"
+				icon-left="lucide-smartphone"
+				:label="__('Phones waiting')"
+				@click="phoneWaiting = true"
+			/>
+		</template>
 		<template #selection-actions="{ selections, unselectAll }">
 			<Button
 				variant="ghost"
@@ -37,6 +46,11 @@
 			/>
 		</template>
 	</DashboardStudentList>
+	<StudentPhoneDialog
+		v-model:open="showPhone"
+		:student="phoneStudent"
+		@changed="reload"
+	/>
 	<Dialog
 		v-model:open="showRemoveDialog"
 		:title="removeTitle"
@@ -49,7 +63,9 @@
 import { Button, Dialog, toast } from 'frappe-ui'
 import { certificateUrl } from '@/utils/certificate'
 import type { DropdownOption } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import StudentPhoneDialog from '@/components/StudentPhoneDialog.vue'
 import DashboardStudentList from '@/components/Dashboard/DashboardStudentList.vue'
 import BatchStudentRowCell from '@/pages/Batches/components/BatchStudentRowCell.vue'
 import {
@@ -85,6 +101,18 @@ const classFilter = defineModel<ClassAttendanceFilter | null>('classFilter', {
 	default: null,
 })
 
+// fork: students whose phone waits for approval (instructors only); the Attendance
+// dialog opens the dashboard with it on (?phone=waiting). One filter at a time.
+const phoneWaiting = ref(useRoute()?.query?.phone === 'waiting')
+watch([stage, classFilter], ([s, c]) => {
+	if (s || c) phoneWaiting.value = false
+})
+watch(phoneWaiting, (on) => {
+	if (!on) return
+	stage.value = null
+	classFilter.value = null
+})
+
 const {
 	search,
 	pageLength,
@@ -115,8 +143,9 @@ const {
 		...paging,
 		live_class: classFilter.value?.liveClass ?? null,
 		attendance: classFilter.value?.attendance ?? null,
+		phone: phoneWaiting.value ? 'waiting' : null,
 	}),
-	filters: [classFilter],
+	filters: [classFilter, phoneWaiting],
 	onRemoved: (done) => {
 		reportRemoved(done)
 		emit('removed')
@@ -124,6 +153,7 @@ const {
 })
 
 const filterLabel = computed<string | null>(() => {
+	if (phoneWaiting.value) return __('Phones waiting')
 	if (classFilter.value)
 		return (
 			classFilter.value.attendance === 'missed'
@@ -136,7 +166,11 @@ const filterLabel = computed<string | null>(() => {
 const clearFilter = (): void => {
 	stage.value = null
 	classFilter.value = null
+	phoneWaiting.value = false
 }
+
+const showPhone = ref(false)
+const phoneStudent = ref<BatchStudentRow | null>(null)
 
 const asStudent = (row: ListRowData): BatchStudentRow => row as BatchStudentRow
 
@@ -144,6 +178,10 @@ const columns = computed<ListColumn[]>(() => [
 	{ label: __('Student'), key: 'member_name', width: 'minmax(0, 2fr)' },
 	{ label: __('Progress'), key: 'progress', width: 'minmax(0, 0.8fr)' },
 	{ label: __('Attendance'), key: 'attendance', width: 'minmax(0, 0.8fr)' },
+	// fork: the batch's instructors approve and revoke phones for QR attendance here.
+	...(props.canRemove
+		? [{ label: __('Phone'), key: 'phone', width: 'minmax(0, 0.8fr)' }]
+		: []),
 	{
 		label: __('Last active'),
 		key: 'last_active',
@@ -179,6 +217,15 @@ const rowActions = (student: BatchStudentRow): DropdownOption[] => [
 		icon: 'lucide-award',
 		condition: () => Boolean(student.certificate),
 		onClick: () => openExternal(certificateUrl(student.certificate!)),
+	},
+	{
+		label: __('Phone for attendance'),
+		icon: 'lucide-smartphone',
+		condition: () => Boolean(student.phone),
+		onClick: () => {
+			phoneStudent.value = student
+			showPhone.value = true
+		},
 	},
 	{
 		label: __('Send reminder'),
