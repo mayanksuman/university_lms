@@ -148,12 +148,14 @@
 				class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-outline-gray-1 px-6 py-3"
 			>
 				<Button
+					v-if="!hideRemoval"
 					size="sm"
 					variant="subtle"
 					theme="red"
 					:label="removal.label"
 					@click="showRemoveDialog = true"
 				/>
+				<slot name="actions" />
 				<Button
 					v-if="primaryAction"
 					size="sm"
@@ -173,12 +175,14 @@
 	>
 		<template v-if="!failed && !skeleton" #actions>
 			<HeaderButton
+				v-if="!hideRemoval"
 				icon="lucide-user-minus"
 				theme="red"
 				variant="subtle"
 				:label="removal.label"
 				@click="showRemoveDialog = true"
 			/>
+			<slot name="actions" />
 			<HeaderButton
 				v-if="primaryAction"
 				variant="solid"
@@ -257,6 +261,8 @@ const props = defineProps<{
 	timeline: SheetEvent[]
 	activityNote?: string
 	primaryAction: SheetAction | null
+	/** The viewer can't remove the student (a batch's TA). */
+	hideRemoval?: boolean
 	removal: {
 		label: string
 		title: string

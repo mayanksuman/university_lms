@@ -31,6 +31,7 @@
 						v-model:stage="stage"
 						v-model:class-filter="classFilter"
 						:batch-name="batchName"
+						:can-remove="Boolean(batch?.data?.can_change_instructors)"
 						@view-progress="openProgress"
 						@removed="reloadAfterRemoval"
 					/>
@@ -66,6 +67,7 @@
 		:enrollment="currentStudent"
 		:state="stats.data.timeline.state"
 		:start-date="stats.data.timeline.start_date"
+		:can-remove="Boolean(batch?.data?.can_change_instructors)"
 		@removed="reloadAfterSheetRemoval"
 	/>
 </template>
