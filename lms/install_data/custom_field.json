@@ -261,6 +261,42 @@
 			"unique": 1
 		}
 	],
+	"LMS Live Class": [
+		{
+			"fieldname": "class_status",
+			"fieldtype": "Select",
+			"insert_after": "attendees",
+			"label": "Attendance Status",
+			"options": "\nAttendance open\nEnded",
+			"read_only": 1,
+			"depends_on": "eval:doc.conferencing_provider=='Offline'"
+		},
+		{
+			"fieldname": "attendance_closes_at",
+			"fieldtype": "Datetime",
+			"insert_after": "class_status",
+			"label": "Attendance Closes At",
+			"read_only": 1,
+			"depends_on": "eval:doc.conferencing_provider=='Offline'"
+		},
+		{
+			"fieldname": "minute_paper",
+			"fieldtype": "Check",
+			"insert_after": "attendance_closes_at",
+			"label": "Ask for a Minute Paper",
+			"default": "1",
+			"read_only": 1,
+			"depends_on": "eval:doc.conferencing_provider=='Offline'"
+		},
+		{
+			"fieldname": "qr_secret",
+			"fieldtype": "Password",
+			"insert_after": "minute_paper",
+			"label": "QR Secret",
+			"read_only": 1,
+			"hidden": 1
+		}
+	],
 	"Communication": [
 		{
 			"fieldname": "lms_batch_announcement",

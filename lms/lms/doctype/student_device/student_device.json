@@ -1,0 +1,142 @@
+{
+ "actions": [],
+ "creation": "2026-12-04 12:00:00.000000",
+ "description": "A student's phone for QR attendance (lms/lms/minute_paper.py): its ECDSA P-256 and ML-DSA-65 public keys and the signed registration. Bound to one student for good. student is Data, not Link, so it never blocks deleting a user.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "student",
+  "status",
+  "key_id",
+  "ecdsa_public_key",
+  "mldsa_public_key",
+  "registration_message",
+  "ecdsa_signature",
+  "mldsa_signature",
+  "approved_by",
+  "approved_at",
+  "revoked_by",
+  "revoked_at",
+  "ip_address",
+  "user_agent"
+ ],
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Data",
+   "label": "Student",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Active\nPending\nRevoked",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "key_id",
+   "fieldtype": "Data",
+   "label": "Key ID",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ecdsa_public_key",
+   "fieldtype": "Small Text",
+   "label": "ECDSA Public Key",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "mldsa_public_key",
+   "fieldtype": "Long Text",
+   "label": "ML-DSA Public Key",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "registration_message",
+   "fieldtype": "Long Text",
+   "label": "Registration Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ecdsa_signature",
+   "fieldtype": "Small Text",
+   "label": "ECDSA Signature",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mldsa_signature",
+   "fieldtype": "Long Text",
+   "label": "ML-DSA Signature",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Data",
+   "label": "Approved By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_at",
+   "fieldtype": "Datetime",
+   "label": "Approved At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "revoked_by",
+   "fieldtype": "Data",
+   "label": "Revoked By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "revoked_at",
+   "fieldtype": "Datetime",
+   "label": "Revoked At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ip_address",
+   "fieldtype": "Data",
+   "label": "IP Address",
+   "read_only": 1
+  },
+  {
+   "fieldname": "user_agent",
+   "fieldtype": "Small Text",
+   "label": "User Agent",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-04 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "Student Device",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "hash"
+}

@@ -57,8 +57,26 @@
 					}
 				"
 			>
-				<div class="font-semibold text-ink-gray-9 mb-1">
-					{{ cls.title }}
+				<div class="flex items-start justify-between gap-2 mb-1">
+					<div class="font-semibold text-ink-gray-9">
+						{{ cls.title }}
+					</div>
+					<Button
+						v-if="canEditClasses()"
+						size="sm"
+						variant="ghost"
+						icon="lucide-pencil"
+						:aria-label="`${__('Edit')}: ${cls.title}`"
+						@click.stop="editClass(cls)"
+					/>
+					<Button
+						v-if="canEditClasses() && !hasClassEnded(cls) && !cls.attendees"
+						size="sm"
+						variant="ghost"
+						icon="lucide-trash-2"
+						:aria-label="`${__('Remove')}: ${cls.title}`"
+						@click.stop="removeClass(cls)"
+					/>
 				</div>
 				<div class="short-introduction">
 					{{ cls.description }}
@@ -76,6 +94,21 @@
 							{{ dayjs(getClassStart(cls)).format('hh:mm A') }} -
 							{{ dayjs(getClassEnd(cls)).format('hh:mm A') }}
 						</span>
+					</div>
+					<div
+						v-if="cls.conferencing_provider === 'Offline'"
+						class="flex items-center justify-between gap-2"
+					>
+						<div class="flex items-center gap-x-2">
+							<span class="lucide-map-pin w-4 h-4" />
+							<span>{{ __('Offline') }}</span>
+						</div>
+						<OfflineAttendanceButton
+							v-if="user.data?.is_moderator || batch.data?.can_change_instructors"
+							:live-class="cls.name"
+							:title="cls.title"
+							@saved="liveClasses.reload()"
+						/>
 					</div>
 					<div
 						v-if="canManageClasses() && cls.invite_status === 'Failed'"
@@ -130,6 +163,21 @@
 							<span>
 								{{ __('Ended') }}
 							</span>
+							<span
+								v-if="myAttendance.data"
+								role="img"
+								class="size-2 rounded-full"
+								:class="
+									attendedClasses.has(cls.name)
+										? 'bg-surface-green-4'
+										: 'bg-surface-red-4'
+								"
+								:aria-label="
+									attendedClasses.has(cls.name)
+										? __('Present')
+										: __('Absent')
+								"
+							/>
 						</div>
 					</Tooltip>
 				</div>
@@ -160,7 +208,18 @@
 				:label="__('Open Settings')"
 				@click="openSettings"
 			/>
+
 		</EmptyStateLayout>
+		<div
+			v-if="liveClasses.data?.length && liveClasses.hasNextPage"
+			class="flex justify-center mt-5"
+		>
+			<Button
+				:label="__('Load More')"
+				:loading="liveClasses.list.loading"
+				@click="liveClasses.next()"
+			/>
+		</div>
 	</div>
 
 	<LiveClassAttendance
@@ -176,6 +235,7 @@
 // action control, which is a redesign rather than an attribute.
 import {
 	Alert,
+	call,
 	createListResource,
 	createResource,
 	Button,
@@ -187,11 +247,15 @@ import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { formatTime } from '@/utils/'
 import { openBatchForm } from '@/composables/useBatchForms'
+import { openFormRoute } from '@/composables/useFormRoute'
+import { createDialog } from '@/utils/dialogs'
+import OfflineAttendanceButton from '@/components/OfflineAttendanceButton.vue'
 import LiveClassAttendance from '@/components/Modals/LiveClassAttendance.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { safeUrl } from '@/utils/safeUrl'
+import { serverNow } from '@/utils/serverTime'
 
 const user = inject('$user')
 const route = useRoute()
@@ -234,7 +298,7 @@ const liveClasses = createListResource({
 		'invite_status',
 	],
 	// Every class, in time order: nothing pages this list.
-	orderBy: 'date asc, time asc',
+	orderBy: 'date desc, time desc', // fork: latest first
 	pageLength: 500,
 	auto: true,
 })
@@ -244,6 +308,21 @@ const isPending = computed(() => liveClasses.list.loading && !liveClasses.data)
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isPending.value,
 	() => __('Classes loaded')
+)
+
+// The student's own attendance, for the present/absent dot on ended classes.
+const myAttendance = createResource({
+	url: 'lms.lms.offline_class.get_my_attendance',
+	params: { batch: props.batch.data?.name },
+	auto: Boolean(props.batch.data?.is_student),
+})
+const attendedClasses = computed(
+	() =>
+		new Set(
+			(myAttendance.data?.classes ?? [])
+				.filter((row) => row.status === 'attended')
+				.map((row) => row.name)
+		)
 )
 
 // A class is Failed once Google Calendar has refused its learners' invites on
@@ -283,6 +362,43 @@ const openLiveClassForm = () => {
 	openBatchForm(router, 'NewLiveClass', props.batch.data?.name, route.hash)
 }
 
+// Editing a class (pages/Forms/ClassForm.vue): the batch's instructors and Moderators.
+const canEditClasses = () => !readOnlyMode && canManageClasses()
+// Removing a class that hasn't ended and has no attendance; after_delete drops its calendar event.
+const removeClass = (cls) =>
+	createDialog({
+		title: __('Remove this class?'),
+		message: __('{0} will be removed for everyone in this batch.').format(
+			cls.title
+		),
+		actions: [
+			{
+				label: __('Remove'),
+				theme: 'red',
+				variant: 'solid',
+				// Not liveClasses.delete: its refetch keeps the current page's start, so past
+				// Load More the removed class would stay. reload() refetches every loaded page.
+				onClick: ({ close }) =>
+					call('frappe.client.delete', {
+						doctype: 'LMS Live Class',
+						name: cls.name,
+					})
+						.then(() => {
+							close()
+							toast.success(__('Class removed'))
+							liveClasses.reload()
+						})
+						.catch((err) => toast.error(err.messages?.[0] || err)),
+			},
+		],
+	})
+const editClass = (cls) =>
+	openFormRoute(router, {
+		name: 'EditLiveClass',
+		params: { batchName: props.batch.data?.name, liveClassName: cls.name },
+		hash: route.hash,
+	})
+
 const hasProviderAccount = () => {
 	const data = props.batch.data
 	if (data?.conferencing_provider === 'Zoom' && data?.zoom_account) return true
@@ -300,9 +416,10 @@ const hasProviderAccount = () => {
 const canManageClasses = () =>
 	Boolean(user.data?.is_moderator || props.batch.data?.can_schedule_classes)
 
+// The fork's one Add (pages/Forms/ClassForm.vue) adds an offline class too, which needs
+// no Zoom or Google Meet account; the form offers Online only once the batch has one.
 const canCreateClass = () => {
 	if (readOnlyMode) return false
-	if (!hasProviderAccount()) return false
 	return canManageClasses()
 }
 
@@ -354,8 +471,8 @@ const startUrl = (cls) =>
 	)}`
 
 const canAccessClass = (cls) => {
-	if (cls.date < dayjs().format('YYYY-MM-DD')) return false
-	if (cls.date > dayjs().format('YYYY-MM-DD')) return false
+	const today = dayjs(serverNow()).format('YYYY-MM-DD')
+	if (cls.date !== today) return false
 	if (hasClassEnded(cls)) return false
 	return true
 }
@@ -371,7 +488,7 @@ const getClassEnd = (cls) => {
 
 const hasClassEnded = (cls) => {
 	const classEnd = getClassEnd(cls)
-	const now = new Date()
+	const now = serverNow()
 	return now > classEnd
 }
 

@@ -60,10 +60,15 @@ class LMSBatch(Document):
 			self.currency = get_primary_currency()
 
 	def validate(self):
-		from lms.lms.batch_creator import add_creator_as_editor, set_card_gradient  # fork
+		from lms.lms.batch_creator import (  # fork
+			add_creator_as_editor,
+			set_card_gradient,
+			validate_minimum_attendance,
+		)
 
 		add_creator_as_editor(self)
 		set_card_gradient(self)
+		validate_minimum_attendance(self)
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
 		self.validate_seats_left()
@@ -728,7 +733,7 @@ def send_batch_start_reminder():
 
 
 def send_mail(batch, student):
-	if batch.show_live_class:
+	if batch.show_live_class or frappe.db.exists("LMS Live Class", {"batch_name": batch.name}):  # fork: a batch with classes
 		subject = _("Your batch {0} is starting tomorrow").format(batch.title)
 		template = "batch_start_reminder"
 	else:

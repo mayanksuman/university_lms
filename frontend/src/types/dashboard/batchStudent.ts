@@ -28,6 +28,15 @@ export type BatchStudentRow = {
 	total_courses: number
 	attended: number
 	held: number
+	/** The batch's Minimum Attendance (%): under it, attendance shows red and counts toward at risk. */
+	minimum_attendance: number
+	/** fork: the student's phone for QR attendance; sent to the batch's instructors only. */
+	phone?: {
+		status: 'Pending' | 'Active' | 'Revoked' | null
+		pending: string | null
+		pending_since: string | null
+		active: string | null
+	}
 	assessments_passed: number
 	total_assessments: number
 	evaluation: { status: EvaluationStatus; date: string | null }
@@ -55,6 +64,8 @@ export interface BatchStudentsParams {
 	page_length: number
 	live_class: string | null
 	attendance: 'attended' | 'missed' | null
+	/** fork: 'waiting' lists the students whose phone waits for approval. */
+	phone?: 'waiting' | null
 }
 
 export interface BatchClassAttendee {
@@ -145,6 +156,8 @@ export interface StudentActivity {
 }
 
 export type BatchStudentDetail = Omit<BatchStudentRow, 'courses'> & {
+	// fork: why the student is at risk (lms/lms/batch_watch.py), most severe first
+	risk_signs?: string[]
 	courses: StudentCourseOutline[]
 	classes: StudentClass[]
 	assessments: StudentAssessment[]

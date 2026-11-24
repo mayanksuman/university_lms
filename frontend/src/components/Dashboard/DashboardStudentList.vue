@@ -21,6 +21,8 @@
 					/>
 				</template>
 			</TextInput>
+			<!-- fork: a page's own filter buttons (the batch's "Phones waiting") -->
+			<slot name="toolbar" />
 			<div
 				v-if="filterChoices?.length"
 				class="ms-auto flex min-w-0 items-center gap-1 overflow-x-auto"
@@ -257,6 +259,8 @@ defineSlots<{
 		row: ListRowData
 		compact: boolean
 	}): unknown
+	/** fork: a page's own filter buttons, after the search box. */
+	toolbar?(): unknown
 	'selection-actions'(props: {
 		selections: ReadonlySet<unknown>
 		unselectAll: () => void

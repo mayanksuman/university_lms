@@ -25,6 +25,10 @@
 		>
 		{{ attendanceLabel }}
 	</span>
+	<span v-else-if="columnKey === 'phone'">
+		<Badge v-if="phoneBadge" :theme="phoneBadge.theme" :label="phoneBadge.label" />
+		<span v-else class="text-sm text-ink-gray-6">—</span>
+	</span>
 	<span v-else-if="columnKey === 'last_active'" class="text-sm text-ink-gray-6">
 		{{ lastActiveLabel }}
 	</span>
@@ -43,7 +47,7 @@
 	</span>
 </template>
 <script setup lang="ts">
-import { Avatar, Button, Dropdown } from 'frappe-ui'
+import { Avatar, Badge, Button, Dropdown } from 'frappe-ui'
 import type { DropdownOption } from 'frappe-ui'
 import { computed } from 'vue'
 import { isLowAttendance } from '@/utils/dashboard/batchStudent'
@@ -63,7 +67,11 @@ const progressLabel = computed<string>(() => {
 })
 
 const lowAttendance = computed<boolean>(() =>
-	isLowAttendance(props.student.attended, props.student.held)
+	isLowAttendance(
+		props.student.attended,
+		props.student.held,
+		props.student.minimum_attendance
+	)
 )
 
 const attendanceLabel = computed<string>(() => {
@@ -72,6 +80,15 @@ const attendanceLabel = computed<string>(() => {
 		Math.round((props.student.attended / props.student.held) * 100)
 	)
 	return props.compact ? __('{0}% attendance').format(percent) : `${percent}%`
+})
+
+// fork: the student's phone for QR attendance (StudentPhoneDialog.vue).
+const phoneBadge = computed(() => {
+	const status = props.student.phone?.status
+	if (status === 'Pending') return { theme: 'amber' as const, label: __('Waiting') }
+	if (status === 'Active') return { theme: 'green' as const, label: __('Approved') }
+	if (status === 'Revoked') return { theme: 'gray' as const, label: __('Revoked') }
+	return null
 })
 
 const lastActiveLabel = computed<string>(() =>

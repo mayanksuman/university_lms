@@ -103,7 +103,15 @@ export const routes = [
 			{
 				path: 'live-class/new',
 				name: 'NewLiveClass',
-				component: () => import('@/pages/Forms/LiveClassForm.vue'),
+				// The fork's form: online or offline (LiveClassForm.vue no longer opens).
+				component: () => import('@/pages/Forms/ClassForm.vue'),
+				props: true,
+			},
+			// Editing any class, in the same form.
+			{
+				path: 'live-class/:liveClassName/edit',
+				name: 'EditLiveClass',
+				component: () => import('@/pages/Forms/ClassForm.vue'),
 				props: true,
 			},
 			{
@@ -149,6 +157,11 @@ export const routes = [
 		path: '/statistics',
 		name: 'Statistics',
 		component: () => import('@/pages/Statistics.vue'),
+	},
+	{
+		path: '/attendance',
+		name: 'MarkAttendance',
+		component: () => import('@/pages/Attendance/MarkAttendance.vue'),
 	},
 	{
 		path: '/user/:username',

@@ -28,6 +28,7 @@
 				{{ __('Start') }}
 			</a>
 			<a
+				v-if="cls.join_url"
 				:href="safeUrl(cls.join_url)"
 				v-external
 				class="w-full cursor-pointer inline-flex items-center justify-center gap-2 transition-colors text-ink-gray-8 bg-surface-gray-2 hover:bg-surface-gray-3 active:bg-surface-gray-4 h-7 text-base px-2 rounded-4"
@@ -56,6 +57,7 @@ import { inlineEndSide } from '@/utils/textDirection'
 import { Tooltip } from 'frappe-ui'
 import { formatTime } from '@/utils'
 import { safeUrl } from '@/utils/safeUrl'
+import { serverNow } from '@/utils/serverTime'
 
 type LiveClassTiming = { date: string; time: string; duration: number }
 
@@ -72,7 +74,7 @@ const getClassEnd = (cls: LiveClassTiming) => {
 }
 
 const canAccessClass = (cls: LiveClassTiming) =>
-	cls.date === dayjs().format('YYYY-MM-DD') && !hasClassEnded(cls)
+	cls.date === dayjs(serverNow()).format('YYYY-MM-DD') && !hasClassEnded(cls)
 
-const hasClassEnded = (cls: LiveClassTiming) => new Date() > getClassEnd(cls)
+const hasClassEnded = (cls: LiveClassTiming) => serverNow() > getClassEnd(cls)
 </script>

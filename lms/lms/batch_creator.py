@@ -15,6 +15,8 @@ Called from LMSBatch.validate before PeopleTable.sync; does nothing once the bat
 import random
 
 import frappe
+from frappe import _
+from frappe.utils import cint
 
 from lms.lms.people import EDITOR
 from lms.lms.permissions import is_site_administrator
@@ -34,6 +36,12 @@ def add_creator_as_editor(batch) -> None:
 			batch.append("people", {"member": user, "role": EDITOR})
 	elif not any(row.instructor == user for row in batch.get("instructors") or []):
 		batch.append("instructors", {"instructor": user})
+
+
+def validate_minimum_attendance(batch) -> None:
+	"""A share of the held live classes (the batch dashboard's at-risk rule): 0 to 100."""
+	if cint(batch.minimum_attendance) > 100:
+		frappe.throw(_("Minimum Attendance is a percentage, from 0 to 100."))
 
 
 def set_card_gradient(batch) -> None:
