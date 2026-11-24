@@ -101,7 +101,8 @@
 				</Tooltip>
 			</div>
 
-			<div ref="row" class="flex min-w-0 items-center gap-1">
+			<!-- fork: a batch has no icon (noIcon) -->
+			<div v-if="!noIcon" ref="row" class="flex min-w-0 items-center gap-1">
 				<div
 					class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
 					role="group"
@@ -163,6 +164,7 @@ import {
 import { COURSE_SWATCHES, courseTint } from '@/utils/courseTints'
 
 /** The course card thumbnail: a colour and icon, or an uploaded image. */
+defineProps<{ noIcon?: boolean }>() // fork
 const image = defineModel<string | null | undefined>('image')
 const tint = defineModel<string | null | undefined>('tint')
 const icon = defineModel<string | null | undefined>('icon')

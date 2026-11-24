@@ -60,9 +60,10 @@ class LMSBatch(Document):
 			self.currency = get_primary_currency()
 
 	def validate(self):
-		from lms.lms.batch_creator import add_creator_as_editor  # fork
+		from lms.lms.batch_creator import add_creator_as_editor, set_card_gradient  # fork
 
 		add_creator_as_editor(self)
+		set_card_gradient(self)
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
 		self.validate_seats_left()

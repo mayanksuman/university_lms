@@ -49,6 +49,7 @@
   "video_link",
   "column_break_kpct",
   "meta_image",
+  "card_gradient",
   "section_break_jgji",
   "courses",
   "section_break_khcn",
@@ -281,6 +282,12 @@
    "fieldname": "meta_image",
    "fieldtype": "Attach Image",
    "label": "Meta Image"
+  },
+  {
+   "fieldname": "card_gradient",
+   "fieldtype": "Select",
+   "label": "Color",
+   "options": "\nRed\nBlue\nGreen\nAmber\nCyan\nOrange\nPink\nPurple\nTeal\nViolet\nYellow\nGray"
   },
   {
    "fieldname": "column_break_pxgb",
