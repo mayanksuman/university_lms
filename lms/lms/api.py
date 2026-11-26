@@ -2202,7 +2202,7 @@ def get_batch_members(batch: str) -> list[str]:
 
 
 @frappe.whitelist(methods=["POST"])
-def send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
+def send_batch_announcement(batch: str, subject: str, content: str, reply_to: str, send_email: int = 1):
 	"""BCC every student of the batch. Their addresses are looked up here, so the
 	author never holds them."""
 	for value in (batch, subject, content, reply_to):
@@ -2225,10 +2225,11 @@ def send_batch_announcement(batch: str, subject: str, content: str, reply_to: st
 		subject=subject,
 		content=content,
 		reply_to=reply_to,
+		send_email=cint(send_email),
 	)
 
 
-def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
+def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: str, send_email: int = 1):
 	from frappe.core.doctype.communication.email import _make
 
 	communication = _make(
@@ -2238,12 +2239,16 @@ def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: s
 		bcc=", ".join(get_email_addresses(get_batch_members(batch))),
 		subject=subject,
 		content=content,
-		send_email=1,
+		send_email=0,
 		add_signature=False,
 	)
 	frappe.db.set_value(
 		"Communication", communication["name"], "lms_batch_announcement", 1, update_modified=False
 	)
+	# Fork: notified and mailed to the whole batch, staff included, after the save.
+	from lms.lms.batch_announcement_delivery import deliver_batch_announcement
+
+	deliver_batch_announcement(batch, communication["name"], send_email)
 
 
 @frappe.whitelist(methods=["POST"])

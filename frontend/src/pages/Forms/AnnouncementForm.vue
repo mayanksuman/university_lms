@@ -17,6 +17,14 @@
 		<template #default>
 			<div data-testid="announcement-fields" class="min-h-[27.75rem]">
 				<FormLayout v-model:doc="doc" :layout="layout" />
+				<!-- fork: untick for an in-app announcement only (batch_announcement_delivery.py) -->
+				<FormControl
+					v-model="sendEmail"
+					data-testid="announcement-send-email"
+					type="checkbox"
+					class="mt-4"
+					:label="__('Send an Email Also')"
+				/>
 			</div>
 		</template>
 		<template #actions>
@@ -31,7 +39,7 @@
 	</FormShell>
 </template>
 <script setup>
-import { createResource, toast } from 'frappe-ui'
+import { createResource, FormControl, toast } from 'frappe-ui'
 import { FormLayout, CommitKey, NO_COMMIT } from '@framework/ui/FormLayout'
 import { computed, inject, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -107,6 +115,7 @@ const doc = ref({
 	replyTo: '',
 	announcement: '',
 })
+const sendEmail = ref(true)
 
 const layout = [
 	{
@@ -157,6 +166,7 @@ const announcementResource = createResource({
 			subject: doc.value.subject,
 			content: doc.value.announcement,
 			reply_to: doc.value.replyTo,
+			send_email: sendEmail.value ? 1 : 0,
 		}
 	},
 })

@@ -873,6 +873,10 @@ def create_notification_log(doc: Document, topic: dict):
 		}
 	)
 
+	if topic.reference_doctype == "LMS Batch":
+		from lms.lms.discussion_notice import notify_batch_reply  # fork: one unread per batch
+
+		return notify_batch_reply(notification, users)
 	make_notification_logs(notification, users)
 
 
@@ -4492,6 +4496,12 @@ def validate_batch_access(batch: str):
 		return
 
 	if has_evaluator_role():
+		return
+
+	from lms.lms.permissions import can_author_batch
+
+	# The batch's own instructors and tagged evaluators reply too, not only its students.
+	if can_author_batch(batch):
 		return
 
 	enrollment_exists = frappe.db.exists(
