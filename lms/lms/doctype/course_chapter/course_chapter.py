@@ -11,6 +11,11 @@ from lms.lms.utils import get_lesson_count
 
 
 class CourseChapter(Document):
+	def validate(self):
+		from lms.lms.course_packages import validate_chapter_component  # fork: course components
+
+		validate_chapter_component(self)
+
 	def on_update(self):
 		self.update_lesson_count()
 

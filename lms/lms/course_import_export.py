@@ -695,6 +695,7 @@ def get_course_fields():
 		"enforce_lesson_completion",
 		"use_inline_pdf_viewer",
 		"published_on",
+		"course_code",
 		"category",
 		"evaluator",
 		"timezone",
@@ -778,6 +779,7 @@ def create_chapter_docs(zip_file, course_name):
 				chapter_doc = frappe.new_doc("Course Chapter")
 				chapter_data.pop("lessons", None)
 				drop_scorm_fields(chapter_data)
+				chapter_data.pop("component", None)  # fork: a component of the source course
 				chapter_doc.update(chapter_data)
 				chapter_doc.course = course_name
 				chapter_doc.insert(ignore_permissions=True)

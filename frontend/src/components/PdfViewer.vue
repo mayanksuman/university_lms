@@ -330,6 +330,17 @@
 				</button>
 			</div>
 			<div class="pdf-toolbar-group">
+				<!-- A course component's package: browse the files the PDF links to. -->
+				<button
+					v-if="pkg"
+					type="button"
+					class="pdf-btn"
+					:aria-label="__('Package files')"
+					:title="__('Package files')"
+					@click="openPackage({ kind: 'folder', path: '', dest: null })"
+				>
+					<FolderOpen :size="16" :stroke-width="1.5" />
+				</button>
 				<button
 					type="button"
 					class="pdf-btn"
@@ -619,14 +630,27 @@
 								:aria-label="__('Go to linked slide')"
 								@click.prevent="followLink(link)"
 							></a>
+							<a
+								v-else-if="link.target"
+								class="pdf-link"
+								:class="{ 'pdf-link--movie': link.movie }"
+								:style="linkBox(link)"
+								href="#"
+								:title="__('Open {0}').format(link.target.path)"
+								:aria-label="__('Open {0}').format(link.target.path)"
+								@click.prevent="openPackage(link.target)"
+							>
+								<Play v-if="link.movie" :size="20" :stroke-width="1.5" />
+							</a>
 							<span
 								v-else
 								class="pdf-link pdf-link--missing"
 								:style="linkBox(link)"
 								:title="
-									__('This file was not uploaded with the PDF: {0}').format(
-										link.path
-									)
+									(pkg
+										? __('This file is not in the package: {0}')
+										: __('This file was not uploaded with the PDF: {0}')
+									).format(link.path)
 								"
 							></span>
 						</template>
@@ -634,12 +658,27 @@
 				</div>
 			</div>
 		</div>
+		<PackageFileDialog
+			v-if="pkg && packageDialog.target"
+			v-model:open="packageDialog.open"
+			:component="pkg.component"
+			:target="packageDialog.target"
+		/>
 	</div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, watch, onBeforeUnmount, inject } from 'vue'
-import { toast } from 'frappe-ui'
+import {
+	ref,
+	reactive,
+	computed,
+	nextTick,
+	watch,
+	onBeforeUnmount,
+	defineAsyncComponent,
+	inject,
+} from 'vue'
+import { call, toast } from 'frappe-ui'
 import { createPdfWorker } from '@/utils/pdfWorker'
 import {
 	ChevronLeft,
@@ -653,6 +692,8 @@ import {
 	Expand,
 	Shrink,
 	ExternalLink,
+	FolderOpen,
+	Play,
 	Loader2,
 	Pointer,
 	Pen,
@@ -669,6 +710,7 @@ import { safeUrl } from '@/utils/safeUrl'
 import { toPdfLink } from '@/utils/pdfLinks'
 import { addCommentNotes, NOTE_MARK } from '@/utils/pdfCommentNotes'
 import { createEditorManager } from '@/utils/pdfEditorManager'
+import { parsePackageUrl, parseFragment } from '@/utils/packageLinks'
 import { findOutlineItem, outlinePath } from '@/utils/pdfOutline'
 import { findInPage, highlightMatches, pageText } from '@/utils/pdfSearch'
 // pdf.js's editor layer needs its stylesheet to render the ink, highlight and
@@ -683,6 +725,8 @@ const props = defineProps({
 	// again by title, so it survives slides being added or removed; startPage is
 	// the fallback when the PDF no longer has it.
 	startBookmark: { type: Array, default: () => [] },
+	// Or a named destination to open at (a link into this PDF from another one).
+	startDest: { type: String, default: '' },
 	// Called with the PDF's bookmarks ({ title, page, depth, path }) once read,
 	// so the lesson editor can offer them as starting points.
 	onOutline: { type: Function, default: null },
@@ -859,6 +903,26 @@ const LASER_IDLE_MS = LASER_TRAIL_MS + 500
 // Links per page index, loaded when the page first comes near the viewport.
 const links = ref({})
 const linksRequested = new Set()
+
+// A PDF of a course component's package (utils/packageLinks): its links to the
+// package's files, and its Movie annotations, which pdf.js skips, come from the
+// link index the server built when it unpacked the package.
+const PackageFileDialog = defineAsyncComponent(
+	() => import('@/components/CoursePackage/PackageFileDialog.vue'),
+)
+const pkg = parsePackageUrl(props.file)
+const packageLinks = pkg
+	? call('lms.lms.course_packages.get_link_index', {
+			component: pkg.component,
+			path: pkg.path,
+		}).catch(() => [])
+	: Promise.resolve([])
+const packageDialog = reactive({ open: false, target: null })
+
+function openPackage(target) {
+	packageDialog.target = target
+	packageDialog.open = true
+}
 const laser = reactive({ page: -1, x: 0, y: 0, trail: [] }) // trail: [x, y, time]
 let laserRaf = null
 let laserIdleTimer = null
@@ -1011,6 +1075,8 @@ async function load() {
 			if (disposed) return
 			start = findOutlineItem(outline.value, props.startBookmark)?.page || start
 		}
+		if (props.startDest)
+			start = (await resolveDestPage(props.startDest)) || start
 		if (start > 1) {
 			// The pages above it at their own sizes, so the jump lands on it.
 			await sized
@@ -2302,6 +2368,23 @@ async function loadPageLinks(i) {
 		const viewport = page.getViewport({ scale: 1 })
 		const convert = (rect) => viewport.convertToViewportRectangle(rect)
 		const found = []
+		const indexed = (await packageLinks).filter((l) => l.page === i + 1)
+		if (disposed) return
+		indexed.forEach((l, k) => {
+			const box = toPdfLink(
+				{ subtype: 'Link', rect: l.rect, unsafeUrl: l.target },
+				convert,
+				viewport.width,
+				viewport.height,
+				`m${i}-${k}`,
+			)
+			const target = l.exists && {
+				kind: l.folder ? 'folder' : 'file',
+				path: l.target,
+				dest: parseFragment(l.dest),
+			}
+			if (box) found.push({ ...box, movie: l.kind === 'movie', target })
+		})
 		annotations.forEach((a, k) => {
 			const link = toPdfLink(
 				a,
@@ -2310,7 +2393,8 @@ async function loadPageLinks(i) {
 				viewport.height,
 				`p${i}-${k}`
 			)
-			if (link) found.push(link)
+			// A package PDF's file links come from its index, resolved.
+			if (link && !(pkg && link.kind === 'file')) found.push(link)
 		})
 		if (found.length) links.value[i] = found
 	} catch (e) {
@@ -3110,6 +3194,14 @@ p.pdf-comment-text {
 }
 .pdf-link--missing {
 	cursor: not-allowed;
+}
+.pdf-link--movie {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--ink-gray-9);
+	background: var(--surface-gray-3);
+	opacity: 0.75;
 }
 .pdf-links--off .pdf-link {
 	pointer-events: none;

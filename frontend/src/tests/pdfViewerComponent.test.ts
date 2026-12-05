@@ -12,8 +12,8 @@ import { translate } from './helpers/translate'
 
 config.global.mocks.__ = translate
 
-// PdfViewer's annotation labels go through __(), which the app installs globally.
-const TRANSLATE = { mocks: { __: (s: string) => s } }
+// PdfViewer's labels go through __(), which the app installs globally.
+const TRANSLATE = { mocks: { __: translate } }
 
 // `new pdfjsLib.PDFWorker({ port })` reaches the REAL pdf.js class here even
 // though `getDocument` is mocked, so pdf.js spins up its in-process fallback
@@ -317,6 +317,13 @@ const terminate = vi.fn()
 const createPdfWorker = vi.hoisted(() => vi.fn())
 vi.mock('@/utils/pdfWorker', () => ({ createPdfWorker }))
 
+// frappe-ui's call, which a course package's PDF uses for its link index.
+const frappeCall = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<unknown> => []))
+vi.mock('frappe-ui', async (importOriginal) => ({
+	...(await importOriginal<typeof import('frappe-ui')>()),
+	call: frappeCall,
+}))
+
 beforeEach(() => {
 	// jsdom's rAF fires on a ~16ms timer, so `nextFrame()` outlives
 	// flushPromises() and load() is still mid-flight when a test ends. Running
@@ -590,6 +597,48 @@ describe('PdfViewer', () => {
 		await jump.trigger('click')
 		await flushPromises()
 		expect(wrapper.text()).toContain('3 / 3')
+		wrapper.unmount()
+	})
+
+	it("draws a package PDF's file links from the server's link index", async () => {
+		const link = (target: string, extra = {}) => ({
+			page: 1,
+			rect: [0, 700, 100, 780],
+			kind: 'link',
+			target,
+			dest: null,
+			exists: true,
+			folder: false,
+			...extra,
+		})
+		frappeCall.mockResolvedValueOnce([
+			link('code/A.py'),
+			link('data/lab1', { folder: true }),
+			link('video/scan.mp4', { kind: 'movie' }),
+			link('code/missing.py', { exists: false }),
+			link('main.pdf', { page: 2 }),
+		])
+		// pdf.js's own file link is left to the index; a web link stays.
+		state.annotations = [
+			{ id: 'a1', subtype: 'Link', rect: [0, 0, 50, 50], unsafeUrl: 'code/a.py' },
+			{ id: 'a2', subtype: 'Link', rect: [300, 100, 420, 140], url: 'https://example.com' },
+		]
+		const wrapper = await mountPdf({ file: '/course-package/abc/main.pdf' })
+		expect(frappeCall).toHaveBeenCalledWith('lms.lms.course_packages.get_link_index', {
+			component: 'abc',
+			path: 'main.pdf',
+		})
+		await wrapper.find('.pdf-scroll').trigger('scroll')
+		await flushPromises()
+		const first = wrapper.findAll('.pdf-page')[0]
+		expect(first.findAll('.pdf-link').map((l) => l.attributes('title'))).toEqual([
+			'Open code/A.py',
+			'Open data/lab1',
+			'Open video/scan.mp4',
+			'This file is not in the package: code/missing.py',
+			'https://example.com',
+		])
+		expect(first.findAll('.pdf-link--movie')).toHaveLength(1)
 		wrapper.unmount()
 	})
 

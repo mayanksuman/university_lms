@@ -398,6 +398,7 @@ lms_markdown_macro_renderers = {
 }
 
 page_renderer = [
+	"lms.lms.course_packages.CoursePackageRenderer",
 	"lms.page_renderers.SCORMRenderer",
 ]
 
