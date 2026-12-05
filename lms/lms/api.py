@@ -58,6 +58,7 @@ from lms.lms.bulk_enrollment import (
 	resolve_payment,
 	search_users,
 )
+from lms.lms.class_window import not_ended
 from lms.lms.code_runner import code_to_store, refuse_paused_runs, run_test_cases
 from lms.lms.course_import_export import (
 	export_course_zip,
@@ -4025,27 +4026,29 @@ def get_my_live_classes():
 		pluck="batch",
 	)
 
-	live_class_details = frappe.get_all(
-		"LMS Live Class",
-		filters={
-			"date": [">=", getdate()],
-			"batch_name": ["in", batches],
-		},
-		fields=[
-			"name",
-			"title",
-			"description",
-			"time",
-			"date",
-			"duration",
-			"attendees",
-			"start_url",
-			"join_url",
-			"owner",
-			"batch_name",
-		],
-		limit=2,
-		order_by="date",
+	LiveClass = frappe.qb.DocType("LMS Live Class")
+	live_class_details = (
+		frappe.qb.from_(LiveClass)
+		.select(
+			LiveClass.name,
+			LiveClass.title,
+			LiveClass.description,
+			LiveClass.time,
+			LiveClass.date,
+			LiveClass.duration,
+			LiveClass.attendees,
+			LiveClass.start_url,
+			LiveClass.join_url,
+			LiveClass.owner,
+			LiveClass.batch_name,
+		)
+		.where(LiveClass.batch_name.isin(batches or [""]))
+		.where(LiveClass.date >= getdate())
+		.where(not_ended())
+		.orderby(LiveClass.date)
+		.orderby(LiveClass.time)
+		.limit(2)
+		.run(as_dict=True)
 	)
 
 	if len(live_class_details):
@@ -4280,7 +4283,9 @@ def get_admin_live_classes(start: int = 0, limit_page_length: int | str = None):
 		.where(CourseInstructor.instructor == frappe.session.user)
 		.where(CourseInstructor.parenttype == "LMS Batch")
 		.where(LMSLiveClass.date >= getdate())
+		.where(not_ended())
 		.orderby(LMSLiveClass.date, order=frappe.qb.asc)
+		.orderby(LMSLiveClass.time)
 		.orderby(LMSLiveClass.name)
 		.limit(resolve_page_length(limit_page_length, default=4))
 		.offset(cint(start))

@@ -1,10 +1,12 @@
 """Offline (in-person) classes in a batch's Classes tab (lms/lms/offline_class.py)."""
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, now_datetime, nowdate
 
+from lms.lms.api import get_admin_live_classes, get_my_live_classes
 from lms.lms.dashboard.batch import get_batch_class_attendance
 from lms.lms.offline_class import (
 	create_offline_class,
@@ -143,6 +145,22 @@ class TestOfflineClass(BaseTestUtils):
 		for outsider in (self.outsider, self.ta):  # not enrolled: not even their own
 			with self.subTest(user=outsider), self.assertRaises(frappe.PermissionError):
 				mine(outsider)
+
+	def test_homepages_list_running_and_later_classes_by_date_and_time(self):
+		frappe.set_user(self.instructor)
+		now = now_datetime()
+
+		def make(title, start, minutes=60):
+			return create_offline_class(
+				self.batch, title, str(start.date()), start.strftime("%H:%M:%S"), minutes, "Asia/Kolkata"
+			)["name"]
+
+		later = make("Later", now + timedelta(hours=1))
+		running = make("Running", now - timedelta(minutes=30))
+		make("Ended", now - timedelta(hours=2))
+		self.assertEqual([c.name for c in get_admin_live_classes(limit_page_length=50)][:2], [running, later])
+		frappe.set_user(self.students[0])
+		self.assertEqual([c.name for c in get_my_live_classes()], [running, later])
 
 	def test_attendance_is_for_the_batchs_students_and_offline_classes_only(self):
 		name = self._create()
