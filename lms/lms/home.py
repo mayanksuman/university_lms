@@ -15,6 +15,7 @@ def my_learning_home() -> list[dict]:
 		return []
 	items = [*_courses(user), *_batches(user)]
 	items.sort(key=lambda item: item["modified"], reverse=True)
+	items.sort(key=lambda item: item["type"] != "Batch")  # fork: batches first
 	return items
 
 
@@ -385,6 +386,14 @@ def _taught_by(user: str, doctype: str) -> set[str]:
 	taught = set(frappe.get_all("Course Instructor", filters={"parenttype": doctype}, pluck="parent"))
 	saved = frappe.get_all(doctype, filters={"owner": user}, pluck="name")
 	names.update(name for name in saved if name not in taught)
+	if doctype == "LMS Batch":  # fork: a batch's Graders (its TAs) see it on their home too.
+		names.update(
+			frappe.get_all(
+				"LMS Role Assignment",
+				filters={"parenttype": doctype, "parentfield": "people", "role": "Grader", "member": user},
+				pluck="parent",
+			)
+		)
 	return names
 
 
