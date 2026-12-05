@@ -78,6 +78,13 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.validate_billing_access",
 	# Redirects back to the MCP gateway, stores nothing.
 	"lms.lms.connector.return_to_connector",
+	# Course components: reads, and the package download (a file response, nothing stored).
+	"lms.lms.course_packages.download_package",
+	"lms.lms.course_packages.get_component",
+	"lms.lms.course_packages.get_course_components",
+	"lms.lms.course_packages.get_link_index",
+	"lms.lms.course_packages.get_package_tree",
+	"lms.lms.course_packages.preview_bookmark_import",
 	# Course and batch dashboards: staff reads and file exports, nothing stored.
 	"lms.lms.dashboard.batch.export_batch_analytics",
 	"lms.lms.dashboard.batch.get_batch_analytics_preview",

@@ -14,6 +14,9 @@
 	     join, ahead of pricing and the rest. -->
 	<slot />
 
+	<!-- fork: course components and their packages (lms/lms/course_packages.py) -->
+	<CourseComponentsSettings v-if="doc.name" :course="doc.name" />
+
 	<SettingsGroup :title="__('Pricing')" icon="lucide-credit-card">
 		<SettingSwitch
 			:label="__('Paid course')"
@@ -120,7 +123,7 @@
 
 <script setup lang="ts">
 import { createResource } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
@@ -134,6 +137,11 @@ import type { Resource } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import { openExternal } from '@/utils/openExternal'
 import { membersWith } from '@/utils/people'
+
+// fork: course components
+const CourseComponentsSettings = defineAsyncComponent(
+	() => import('@/components/CoursePackage/CourseComponentsSettings.vue'),
+)
 
 /** The Access, Pricing and Certificate sections of the Settings tab. */
 const {

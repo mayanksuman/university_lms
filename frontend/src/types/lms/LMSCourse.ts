@@ -67,6 +67,8 @@ export interface LMSCourse {
 	published_on?: string
 	/**	Featured : Check	*/
 	featured?: 0 | 1
+	/**	Course Code : Data	*/
+	course_code?: string
 	/**	Category : Link - LMS Category	*/
 	category?: string
 	/**	Enrollments : Int	*/

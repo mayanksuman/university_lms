@@ -1899,6 +1899,7 @@ def get_course_fields():
 		"featured",
 		"disable_self_learning",
 		"published_on",
+		"course_code",
 		"category",
 		"status",
 		"paid_course",

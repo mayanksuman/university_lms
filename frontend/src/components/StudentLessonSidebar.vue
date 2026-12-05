@@ -82,7 +82,16 @@
 		/>
 		<div v-else class="flex-1 overflow-y-auto px-2 py-3">
 			<ul class="list-none">
-				<li v-for="chapter in outline.data || []" :key="chapter.name">
+				<!-- fork: chapters under their course component's heading (useCourseComponents) -->
+				<template v-for="group in componentGroups.groups.value" :key="group.key">
+				<li v-if="group.heading !== undefined">
+					<ComponentHeading
+						:component="group.heading"
+						:chapters="group.chapters"
+						:withProgress="withProgress"
+					/>
+				</li>
+				<li v-for="chapter in group.chapters" :key="chapter.name">
 					<Disclosure
 						v-slot="{ open }"
 						:defaultOpen="chapterDefaultOpen(chapter)"
@@ -178,6 +187,7 @@
 						</DisclosurePanel>
 					</Disclosure>
 				</li>
+				</template>
 			</ul>
 			<CourseEndSteps
 				v-if="aiCourse && withProgress"
@@ -193,6 +203,8 @@ import { computed, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, createResource, Tooltip } from 'frappe-ui'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
+import ComponentHeading from '@/components/CoursePackage/ComponentHeading.vue'
+import { useCourseComponents } from '@/composables/useCourseComponents'
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 import { completesByItsWork } from '@/utils/lessonKind'
@@ -257,6 +269,13 @@ const outline = createResource({
 watch([() => props.courseName, studentView], () => {
 	if (props.courseName) outline.reload()
 })
+
+// fork: chapters grouped under the course's components.
+const componentGroups = useCourseComponents(
+	() => props.courseName,
+	computed(() => outline.data),
+	() => outline.reload()
+)
 
 // Re-runs whenever either source updates so a completion event that
 // lands before outline.data finishes loading still gets applied (and a

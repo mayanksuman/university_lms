@@ -196,6 +196,9 @@ class LMSCourse(Document):
 		self._remove_from_programs()
 		self._unlink_authored_work()
 		self._delete_outline()
+		from lms.lms.course_packages import delete_course_components  # fork: course components
+
+		delete_course_components(self.name)
 
 	def _remove_from_programs(self):
 		# Child rows fire no doc_events and the program is not saved, so recount here.
