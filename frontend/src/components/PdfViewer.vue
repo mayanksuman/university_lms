@@ -711,6 +711,8 @@ const props = defineProps({
 	// it's pdf.js's own annotationStorage snapshot ({[editorId]: serializedRecord}).
 	// Keeping the shape pdf.js owns means we don't translate at either end.
 	initialAnnotations: { type: Object, default: null },
+	// False hides "Download annotated copy" (a learner reviewing an archive).
+	downloadable: { type: Boolean, default: true },
 })
 
 // @change(serialized) fires at most once per AUTOSAVE_DEBOUNCE_MS while
@@ -769,7 +771,7 @@ let autosaveTimer = null
 // annotations to download — either the viewer can edit (and so may have added
 // some this session) or the host supplied some to hydrate (learner review).
 const downloadAnnotatedVisible = computed(
-	() => props.editable || !!props.initialAnnotations
+	() => props.downloadable && (props.editable || !!props.initialAnnotations)
 )
 const downloadingAnnotated = ref(false)
 

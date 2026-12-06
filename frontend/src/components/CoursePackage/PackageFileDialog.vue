@@ -152,42 +152,11 @@
 					:src="safeUrl(packageFileUrl(component, current.path))"
 					:alt="baseName(current.path)"
 				/>
-				<div v-else-if="text.loading" class="p-6 text-p-base text-ink-gray-6">
-					{{ __('Loading…') }}
-				</div>
-				<div v-else-if="text.error" class="p-6 text-p-base text-ink-red-6">
-					{{ text.error }}
-				</div>
-				<div v-else-if="view === 'notebook'" class="space-y-3">
-					<div v-for="(cell, i) in cells" :key="i">
-						<div
-							v-if="cell.type === 'markdown'"
-							class="prose prose-sm max-w-none"
-							v-safe-html:rich="markdown.render(cell.source)"
-						></div>
-						<template v-else>
-							<pre
-								class="whitespace-pre-wrap break-words rounded bg-surface-gray-1 p-3 font-mono text-p-sm"
-								>{{ cell.source }}</pre>
-							<template v-for="(out, k) in cell.outputs" :key="k">
-								<img
-									v-if="out.image"
-									:src="safeUrl(out.image, { inlineImage: true })"
-									class="max-w-full"
-									alt=""
-								/>
-								<pre
-									v-else
-									class="whitespace-pre-wrap break-words rounded border border-outline-gray-1 p-3 font-mono text-p-sm"
-									>{{ out.text }}</pre>
-							</template>
-						</template>
-					</div>
-				</div>
-				<pre
+				<TextFileView
 					v-else
-					class="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded bg-surface-gray-1 p-3 font-mono text-p-sm"
-					>{{ text.value }}</pre>
+					:url="packageFileUrl(component, current.path)"
+					:notebook="view === 'notebook'"
+				/>
 			</template>
 		</div>
 	</Dialog>
@@ -195,13 +164,10 @@
 
 <script setup lang="ts">
 import { Button, Dialog, createResource } from 'frappe-ui'
-import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
-// @ts-expect-error markdown-it ships no type declarations
-import MarkdownIt from 'markdown-it'
-import { readNotebook } from '@/utils/notebook'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import TextFileView from '@/components/CoursePackage/TextFileView.vue'
 import { openExternal } from '@/utils/openExternal'
 import { safeUrl } from '@/utils/safeUrl'
-import type { NotebookCell } from '@/utils/notebook'
 import {
 	fileView,
 	folderEntries,
@@ -229,8 +195,6 @@ const props = defineProps<{
 }>()
 
 const isOpen = defineModel<boolean>('open', { default: false })
-
-const markdown = new MarkdownIt({ html: false, linkify: true })
 
 const current = ref<Target>(props.target)
 const history = ref<Target[]>([])
@@ -313,42 +277,4 @@ function openFile(path: string) {
 	}
 	go({ kind: 'file', path, dest: null })
 }
-
-// Text and notebooks are read into the page.
-const text = reactive<{ loading: boolean; error: string; value: string }>({
-	loading: false,
-	error: '',
-	value: '',
-})
-const cells = ref<NotebookCell[]>([])
-
-watch(
-	[() => current.value, entry, view],
-	async () => {
-		if (
-			current.value.kind !== 'file' ||
-			!entry.value?.openable ||
-			(view.value !== 'text' && view.value !== 'notebook')
-		)
-			return
-		const path = current.value.path
-		text.loading = true
-		text.error = ''
-		try {
-			const response = await fetch(packageFileUrl(props.component, path), {
-				credentials: 'same-origin',
-			})
-			if (!response.ok) throw new Error(String(response.status))
-			const body = await response.text()
-			if (path !== current.value.path) return
-			if (view.value === 'notebook') cells.value = readNotebook(body)
-			else text.value = body
-		} catch {
-			text.error = __('This file could not be read.')
-		} finally {
-			text.loading = false
-		}
-	},
-	{ immediate: true },
-)
 </script>

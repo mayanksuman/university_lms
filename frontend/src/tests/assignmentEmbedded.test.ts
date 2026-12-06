@@ -121,7 +121,7 @@ const mountAssignment = async (
 const save = async (wrapper: Awaited<ReturnType<typeof mountAssignment>>) => {
 	const button = wrapper
 		.findAll('button')
-		.find((b) => ['Submit', 'Save'].includes(b.text()))
+		.find((b) => ['Submit', 'Resubmit'].includes(b.text()))
 	await button!.trigger('click')
 	await flushPromises()
 }

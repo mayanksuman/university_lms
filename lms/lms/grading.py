@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 
 from lms.lms.assessment_marks import CLEAR, GRADE
+from lms.lms.batch_assessment import batches_using
 from lms.lms.quiz_marks import round_marks
 from lms.lms.rubric import active_rubric, score_rubric
 from lms.lms.utils import PRIVILEGED_ROLES
@@ -71,3 +72,24 @@ def clear_evaluation(submission: str) -> dict:
 	doc.flags.grading_action = CLEAR
 	doc.save()
 	return _result(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def next_ungraded_submission(submission: str) -> str | None:
+	"""The ungraded submission to grade after `submission`: same assignment, from a
+	learner in the same batch, next by submission time (wrapping round), among those
+	the grader may read. None when there is none, or for a learner."""
+	if not PRIVILEGED_ROLES & set(frappe.get_roles()):
+		return None
+	doc = frappe.get_doc(SUBMISSION, submission)
+	doc.check_permission("read")
+	filters = {"assignment": doc.assignment, "status": "Not Graded", "name": ["!=", doc.name]}
+	batches = batches_using("LMS Assignment", doc.assignment, doc.member)
+	if batches:
+		filters["member"] = [
+			"in",
+			frappe.get_all("LMS Batch Enrollment", {"batch": ["in", batches]}, pluck="member"),
+		]
+	queue = frappe.get_list(SUBMISSION, filters, ["name", "creation"], order_by="creation asc, name asc")
+	later = [row.name for row in queue if (row.creation, row.name) > (doc.creation, doc.name)]
+	return (later or [row.name for row in queue] or [None])[0]

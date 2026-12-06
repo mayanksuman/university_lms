@@ -177,6 +177,8 @@ has_permission = {
 # Override standard doctype classes
 
 override_doctype_class = {
+	# fork: a learner's submitted file closes when their batch ends (submission_access.py)
+	"File": "lms.lms.submission_access.SubmissionFile",
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
 }
 
@@ -266,6 +268,8 @@ scheduler_events = {
 		"lms.lms.gradebook.delete_downloaded_archives",
 		"lms.lms.doctype.lms_live_class.lms_live_class.retry_pending_invites",
 	],
+	# Off-peak: unpack Archive submissions for review (lms/lms/archive_review.py).
+	"cron": {"0 2 * * *": ["lms.lms.archive_review.unpack_pending"]},
 	"hourly": [
 		"lms.lms.doctype.lms_certificate_request.lms_certificate_request.schedule_evals",
 		"lms.lms.doctype.lms_course.lms_course.update_course_statistics",
@@ -400,6 +404,7 @@ lms_markdown_macro_renderers = {
 
 page_renderer = [
 	"lms.lms.course_packages.CoursePackageRenderer",
+	"lms.lms.archive_review.SubmissionArchiveRenderer",
 	"lms.page_renderers.SCORMRenderer",
 ]
 

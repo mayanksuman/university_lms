@@ -35,6 +35,7 @@ vi.mock('frappe-ui', () => {
 				() =>
 					h('button', [slots.icon?.(), slots.default?.()]),
 		}),
+		ErrorMessage: defineComponent({ setup: () => () => null }),
 		FileUploader: defineComponent({
 			setup:
 				(_p, { slots }) =>
@@ -177,6 +178,31 @@ describe('the assignment card', () => {
 		expect(file.text()).toContain('report.pdf')
 		expect(file.find('button').exists()).toBe(false)
 		expect(wrapper.find('[data-testid="assignment-dropzone"]').exists()).toBe(
+			false
+		)
+	})
+
+	it('offers a learner a new upload under their file until it is graded', async () => {
+		state.assignment = { title: 'Work', type: 'Document', question: '<p>Q</p>' }
+		const open = await mountAssignment(
+			learner,
+			learnerSubmission({ assignment_attachment: '/private/files/work.docx' })
+		)
+		expect(open.get('[data-testid="assignment-attachment"]').text()).toContain(
+			'work.docx'
+		)
+		expect(open.get('[data-testid="assignment-dropzone"]').text()).toContain(
+			'Upload a new file'
+		)
+
+		const graded = await mountAssignment(
+			learner,
+			learnerSubmission({
+				assignment_attachment: '/private/files/work.docx',
+				status: 'Pass',
+			})
+		)
+		expect(graded.find('[data-testid="assignment-dropzone"]').exists()).toBe(
 			false
 		)
 	})

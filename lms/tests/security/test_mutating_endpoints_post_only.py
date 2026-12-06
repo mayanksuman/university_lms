@@ -100,6 +100,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.dashboard.course.get_course_analytics_report",
 	"lms.lms.dashboard.course.get_course_assessment_stats",
 	"lms.lms.dashboard.course.get_course_dashboard_stats",
+	# Lists a submission's unpacked files; unpacks one on disk if the nightly run hasn't.
+	"lms.lms.archive_review.get_archive_files",
 	"lms.lms.dashboard.course.get_course_review_list",
 	"lms.lms.dashboard.course.get_course_student_detail",
 	"lms.lms.dashboard.course.get_course_students",
@@ -125,6 +127,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.pdf_viewer.get_course_pdf_viewer",
 	"lms.lms.people.get_people_details",
 	"lms.lms.people.search_people",
+	"lms.lms.submission_access.get_file_access",
 	# Streams an archive of the submissions the user may read; stores nothing.
 	"lms.lms.submission_archive.download_submissions",
 	"lms.lms.trial_feedback.can_email_support",

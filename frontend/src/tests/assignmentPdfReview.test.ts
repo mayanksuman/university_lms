@@ -56,10 +56,51 @@ describe('AssignmentPdfReview', () => {
 		expect(save).not.toHaveBeenCalled()
 	})
 
+	it("keeps an archive's PDFs' annotations apart, under each file's path", async () => {
+		const res = resource('{"a.pdf": {"x": 1}, "b/c.pdf": {"y": 2}}')
+		mount(AssignmentPdfReview, {
+			props: {
+				file: '/x/b/c.pdf',
+				path: 'b/c.pdf',
+				resource: res,
+				canGrade: true,
+			},
+		})
+		await flushPromises()
+		expect(viewer.props.initialAnnotations).toEqual({ y: 2 })
+
+		viewer.emit('change', { z: 3 })
+		expect(
+			saved(0),
+		).toEqual({
+			'a.pdf': { x: 1 },
+			'b/c.pdf': { z: 3 },
+		})
+	})
+
+	it("keeps one PDF's annotations when another is saved before the first returns", async () => {
+		const res = resource('{}')
+		const wrapper = mount(AssignmentPdfReview, {
+			props: { file: '/x/a.pdf', path: 'a.pdf', resource: res, canGrade: true },
+		})
+		await flushPromises()
+		viewer.emit('change', { x: 1 })
+		await wrapper.setProps({ file: '/x/b.pdf', path: 'b.pdf' })
+		viewer.emit('change', { y: 2 })
+		await flushPromises()
+		expect(
+			saved(1),
+		).toEqual({ 'a.pdf': { x: 1 }, 'b.pdf': { y: 2 } })
+	})
+
 	it('ignores unreadable stored annotations', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 		mount(AssignmentPdfReview, {
-			props: { file: '/files/answer.pdf', resource: resource('not json'), canGrade: true },
+			props: {
+				file: '/files/answer.pdf',
+				resource: resource('not json'),
+				canGrade: true,
+			},
 		})
 		await flushPromises()
 		expect(viewer.props.initialAnnotations).toBeNull()
