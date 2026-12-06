@@ -28,6 +28,7 @@ from frappe.utils import flt, get_datetime, now_datetime
 
 from lms.lms.batch_assessment import ASSIGNMENT, evaluators_for, full_names, window_for
 from lms.lms.rubric import parse_scores
+from lms.lms.submission_grace import GRACE
 from lms.lms.utils import PRIVILEGED_ROLES, get_lms_route
 
 GRADED = ("Pass", "Fail")
@@ -70,6 +71,8 @@ def grading_opens_on(submission) -> str | None:
 	"""When grading opens, formatted, while the learner's batch window is still open; else None."""
 	window = window_for(ASSIGNMENT, submission.get("assignment"), submission.get("member"))
 	end = window.schedule_end if window else None
+	if end and frappe.db.get_value(ASSIGNMENT, submission.get("assignment"), "type") == "Assignment Kit":
+		end = get_datetime(end) + GRACE  # a submit.py archive may still arrive (submission_grace.py)
 	if not end or now_datetime() > get_datetime(end):
 		return None
 	return frappe.format(end, {"fieldtype": "Datetime"})
@@ -101,11 +104,21 @@ def enforce_grading_lock(doc) -> None:
 
 
 def _record_evaluation(doc, stored, user: str, before: tuple, after: tuple) -> None:
+	from lms.lms.assignment_kit.mixed import record_grader
+
 	was_graded = bool(stored) and stored.get("status") in GRADED
-	if doc.status not in GRADED:
-		doc.evaluator = doc.evaluator_name = doc.evaluated_on = None
-	elif not was_graded:
+	regrade = before[:3] != after[:3]
+	if record_grader(doc, stored, user, before, after):  # Manual + Automatic: its own grader record
+		pass
+	elif doc.status not in GRADED:
+		doc.evaluator = doc.evaluator_name = doc.evaluated_on = doc.graded_by = None
+	elif doc.flags.automatic_grade:
+		# Assignment Kit tests (assignment_kit/grading.py): no grader, so no one is locked out.
+		doc.evaluator = doc.evaluator_name = None
+		doc.evaluated_on, doc.graded_by = now_datetime(), "Automatic"
+	elif not was_graded or (regrade and stored.get("graded_by") == "Automatic"):
 		doc.evaluator, doc.evaluator_name, doc.evaluated_on = user, _grader_name(user), now_datetime()
+		doc.graded_by = "Person"
 	else:
 		doc.evaluator, doc.evaluator_name = stored.get("evaluator"), stored.get("evaluator_name")
 		changed = before[:5] != after[:5]

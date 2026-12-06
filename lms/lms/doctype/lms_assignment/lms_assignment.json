@@ -17,6 +17,21 @@
   "section_break_rubric",
   "use_rubric",
   "rubric",
+  "section_break_kit",
+  "kit_source",
+  "kit_instruction_file",
+  "additional_submission_files",
+  "kit",
+  "grading_method",
+  "test_marks",
+  "test_kit",
+  "test_timeout",
+  "test_memory",
+  "test_cpus",
+  "test_gpu",
+  "test_image",
+  "test_image_status",
+  "test_image_log",
   "section_break_course",
   "course",
   "column_break_hmwv",
@@ -43,7 +58,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Submission Type",
-   "options": "Document\nPDF\nURL\nImage\nText\nAudio\nVideo\nArchive",
+   "options": "Document\nPDF\nURL\nImage\nText\nAudio\nVideo\nAssignment Kit",
    "reqd": 1
   },
   {
@@ -117,6 +132,123 @@
    "fieldname": "rubric",
    "fieldtype": "JSON",
    "label": "Rubric"
+  },
+  {
+   "depends_on": "eval:doc.type=='Assignment Kit'",
+   "fieldname": "section_break_kit",
+   "fieldtype": "Section Break",
+   "label": "Assignment Kit"
+  },
+  {
+   "description": "The teacher's base kit (.zip, .zst or .tar.gz), from which the kit students download is built (ASSIGNMENT_KIT_SPEC.md).",
+   "fieldname": "kit_source",
+   "fieldtype": "Attach",
+   "label": "Base Kit",
+   "permlevel": 1
+  },
+  {
+   "description": "The instruction file: a .ipynb, .docx or .odt at the base kit's top level.",
+   "fieldname": "kit_instruction_file",
+   "fieldtype": "Data",
+   "label": "Instruction File"
+  },
+  {
+   "description": "The teacher's own submission paths, besides the instruction file and its PDF: [{path, expected_to_match, generated}]; a path ending in / is a folder; generated paths are made by the notebook, and Automatic grading makes them again.",
+   "fieldname": "additional_submission_files",
+   "fieldtype": "JSON",
+   "label": "Additional Submission Files"
+  },
+  {
+   "description": "The kit students download, built on save.",
+   "fieldname": "kit",
+   "fieldtype": "Attach",
+   "label": "Kit",
+   "read_only": 1
+  },
+  {
+   "default": "Manual",
+   "fieldname": "grading_method",
+   "fieldtype": "Select",
+   "label": "Grading Method",
+   "options": "Manual\nAutomatic\nManual + Automatic"
+  },
+  {
+   "depends_on": "eval:doc.grading_method=='Manual + Automatic'",
+   "description": "Manual + Automatic: the tests' part of Max Marks; graders give the rest, by marks or with the rubric.",
+   "fieldname": "test_marks",
+   "fieldtype": "Float",
+   "label": "Automatic Part Marks",
+   "non_negative": 1,
+   "permlevel": 1,
+   "precision": "2"
+  },
+  {
+   "depends_on": "eval:['Automatic', 'Manual + Automatic'].includes(doc.grading_method)",
+   "description": "One archive holding a single tests/ folder: test_*.py files and tests/data/.",
+   "fieldname": "test_kit",
+   "fieldtype": "Attach",
+   "label": "Test Kit",
+   "permlevel": 1
+  },
+  {
+   "default": "5",
+   "depends_on": "eval:['Automatic', 'Manual + Automatic'].includes(doc.grading_method)",
+   "fieldname": "test_timeout",
+   "fieldtype": "Float",
+   "label": "Time Limit (minutes)",
+   "non_negative": 1,
+   "permlevel": 1,
+   "precision": "1"
+  },
+  {
+   "default": "2",
+   "depends_on": "eval:['Automatic', 'Manual + Automatic'].includes(doc.grading_method)",
+   "fieldname": "test_memory",
+   "fieldtype": "Float",
+   "label": "Memory (GB)",
+   "non_negative": 1,
+   "precision": "1",
+   "permlevel": 1
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:['Automatic', 'Manual + Automatic'].includes(doc.grading_method)",
+   "fieldname": "test_cpus",
+   "fieldtype": "Float",
+   "label": "CPUs",
+   "non_negative": 1,
+   "precision": "1",
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:['Automatic', 'Manual + Automatic'].includes(doc.grading_method)",
+   "fieldname": "test_gpu",
+   "fieldtype": "Check",
+   "label": "GPU",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "test_image",
+   "fieldtype": "Data",
+   "label": "Test Image",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "test_image_status",
+   "fieldtype": "Select",
+   "label": "Test Image Status",
+   "options": "\nBuilding\nReady\nFailed",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "test_image_log",
+   "fieldtype": "Long Text",
+   "label": "Test Image Log",
+   "read_only": 1,
+   "permlevel": 1
   },
   {
    "fieldname": "section_break_course",

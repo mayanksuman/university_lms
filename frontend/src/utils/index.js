@@ -690,11 +690,6 @@ export const validateFile = async (
 	} else if (fileType == 'zip' && extension != 'zip') {
 		return error(__('Only ZIP files are allowed.'))
 	} else if (
-		fileType == 'archive' &&
-		!/\.(zip|zst|tar\.gz)$/i.test(file.name)
-	) {
-		return error(__('Upload a .zip, .zst or .tar.gz archive.'))
-	} else if (
 		fileType == 'audio' &&
 		!audioUploadExtensions.includes(extension)
 	) {

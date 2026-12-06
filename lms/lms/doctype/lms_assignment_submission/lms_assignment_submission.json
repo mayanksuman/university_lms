@@ -29,6 +29,18 @@
   "column_break_tbnv",
   "comments",
   "evaluator_annotations",
+  "section_break_kit",
+  "graded_by",
+  "submitted_incomplete",
+  "manifest_issues",
+  "file_hashes",
+  "auto_status",
+  "auto_run",
+  "auto_score",
+  "manual_marks",
+  "auto_report",
+  "auto_ran_on",
+  "auto_tests_hash",
   "section_break_rqal",
   "course",
   "column_break_esgd",
@@ -126,6 +138,98 @@
    "label": "Evaluator Annotations"
   },
   {
+   "fieldname": "section_break_kit",
+   "fieldtype": "Section Break",
+   "label": "Assignment Kit"
+  },
+  {
+   "description": "Who set the current marks.",
+   "fieldname": "graded_by",
+   "fieldtype": "Select",
+   "label": "Graded By",
+   "options": "\nPerson\nAutomatic",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "description": "The listed files missing and folders empty in the archive, worked out by the server when it unpacks it.",
+   "fieldname": "submitted_incomplete",
+   "fieldtype": "Small Text",
+   "label": "Submitted Incomplete",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "description": "Differences between the archive's files and its manifest.",
+   "fieldname": "manifest_issues",
+   "fieldtype": "Small Text",
+   "label": "Manifest Issues",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "description": "The checked manifest: {path: {fingerprint, sha256}}.",
+   "fieldname": "file_hashes",
+   "fieldtype": "JSON",
+   "label": "File Hashes",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "auto_status",
+   "fieldtype": "Select",
+   "label": "Test Status",
+   "options": "\nQueued\nRunning\nDone\nError",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "auto_run",
+   "fieldtype": "Data",
+   "label": "Test Run",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "auto_score",
+   "fieldtype": "Float",
+   "label": "Test Score",
+   "precision": "2",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "description": "Manual + Automatic: the manual part's marks, from the grader's Grade.",
+   "fieldname": "manual_marks",
+   "fieldtype": "Float",
+   "label": "Manual Part Marks",
+   "permlevel": 1,
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_report",
+   "fieldtype": "JSON",
+   "label": "Test Report",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "auto_ran_on",
+   "fieldtype": "Datetime",
+   "label": "Tests Ran On",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "description": "The SHA-256 of the test kit and limits the run used.",
+   "fieldname": "auto_tests_hash",
+   "fieldtype": "Data",
+   "label": "Tests Hash",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
    "fieldname": "evaluator",
    "fieldtype": "Link",
    "label": "Evaluator",
@@ -156,7 +260,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Type",
-   "options": "Document\nPDF\nURL\nImage\nText\nAudio\nVideo\nArchive"
+   "options": "Document\nPDF\nURL\nImage\nText\nAudio\nVideo\nAssignment Kit"
   },
   {
    "fetch_from": "assignment.question",
@@ -224,6 +328,30 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Course Creator",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Batch Evaluator",
    "write": 1
   },
   {

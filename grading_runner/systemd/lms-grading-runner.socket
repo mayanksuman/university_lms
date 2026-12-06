@@ -1,0 +1,10 @@
+# Holds the runner's port open and starts lms-grading-runner.service on the site's
+# first request (README.md, "Start on demand").
+[Unit]
+Description=LMS grading runner socket
+
+[Socket]
+ListenStream=18800
+
+[Install]
+WantedBy=sockets.target

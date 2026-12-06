@@ -4,6 +4,7 @@
 from frappe.model.document import Document
 
 from lms.lms.assessment_marks import round_max_marks
+from lms.lms.assignment_kit.kit import validate_kit
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.rubric import validate_rubric
@@ -21,4 +22,5 @@ class LMSAssignment(RenamableAssessment, AuthoredDocument, Document):
 	def validate(self):
 		validate_schedule_fields(self)
 		validate_rubric(self)
+		validate_kit(self)  # fork: Assignment Kit checks and build
 		round_max_marks(self)

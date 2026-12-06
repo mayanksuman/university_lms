@@ -776,6 +776,10 @@ def file_has_permission(doc, ptype="read", user=None):
 	"""
 	user = user or frappe.session.user
 
+	if doc.attached_to_doctype == "LMS Assignment Submission":
+		from lms.lms.submission_access import file_permission  # fork: closes at the batch end
+
+		return file_permission(doc, user)
 	if doc.attached_to_doctype != "Course Lesson":
 		return True
 	if doc.attached_to_field not in INSTRUCTOR_FIELDS:

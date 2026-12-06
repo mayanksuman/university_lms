@@ -71,6 +71,11 @@
 				:disabled="!canEdit"
 				:rubricLocked="Boolean(assignmentDoc?.doc?.use_rubric)"
 			/>
+			<AssignmentKitSettings
+				v-if="!isNew && assignmentDoc?.doc?.type === 'Assignment Kit'"
+				:assignmentID="assignmentID"
+				:disabled="!canEdit"
+			/>
 		</div>
 		<fieldset
 			:disabled="!canEdit"
@@ -154,6 +159,11 @@ import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import AssignmentGradingFields from '@/components/AssignmentGradingFields.vue'
+import { defineAsyncComponent } from 'vue'
+// Assignment Kit (ASSIGNMENT_KIT_SPEC.md §2): loaded only for that type.
+const AssignmentKitSettings = defineAsyncComponent(() =>
+	import('@/components/AssignmentKitSettings.vue').then((m) => m.default)
+)
 import { gradingFields } from '@/utils/assignmentGrading'
 import { rubricProblem } from '@/utils/rubric'
 import { useRouter } from 'vue-router'
@@ -398,7 +408,7 @@ const assignmentOptions = computed(() => {
 		{ label: __('Image'), value: 'Image' },
 		{ label: __('Document'), value: 'Document' },
 		{ label: __('Audio'), value: 'Audio' },
-		{ label: __('Archive (.zip, .zst, .tar.gz)'), value: 'Archive' },
+		{ label: __('Assignment Kit'), value: 'Assignment Kit' },
 		{ label: __('Text'), value: 'Text' },
 		{ label: __('URL'), value: 'URL' },
 	]

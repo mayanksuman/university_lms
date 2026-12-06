@@ -301,6 +301,8 @@ const MANIFEST: Record<string, Privacy[]> = {
 	'components/InlineEdit/RichTextField.vue': ['public'],
 	// Deliberately not readable by other users.
 	'components/Assignment.vue': ['private', 'private', 'private'],
+	// The base kit and the test kit: private, to the assignment (ASSIGNMENT_KIT_SPEC.md §2).
+	'components/AssignmentKitSettings.vue': ['private', 'private'],
 	'components/Modals/JobApplicationModal.vue': ['private'],
 	// A trial admin's screenshot for Frappe support travels inside the email.
 	'components/Modals/TrialFeedbackModal.vue': ['private'],

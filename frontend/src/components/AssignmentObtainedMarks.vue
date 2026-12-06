@@ -1,8 +1,12 @@
 <template>
 	<div v-if="maxMarks > 0 && !activeRubric(assignment)" class="space-y-2" data-testid="assignment-grading">
 		<FormControl
-			v-model="submission.obtained_marks"
-			:label="__('Obtained marks (out of {0})').format(maxMarks)"
+			v-model="marks"
+			:label="
+				mixed
+					? __('Manual part (out of {0})').format(maxMarks)
+					: __('Obtained marks (out of {0})').format(maxMarks)
+			"
 			:description="
 				__('Pass at {0}% of max marks or more. Two decimal places at most.').format(
 					passingPercentage
@@ -50,7 +54,7 @@
 import { computed, ref } from 'vue'
 import { Button, FormControl, call, toast } from 'frappe-ui'
 import { displayMarks } from '@/utils/marks'
-import { activeRubric, clearAction } from '@/utils/rubric'
+import { activeRubric, clearAction, gradedMessage } from '@/utils/rubric'
 
 interface SubmissionResource {
 	reload: () => unknown
@@ -61,10 +65,13 @@ const props = defineProps<{
 		name?: string
 		status?: string | null
 		obtained_marks?: number | string | null
+		manual_marks?: number | string | null
 	}
 	assignment?: {
 		title?: string
 		max_marks?: number | null
+		grading_method?: string | null
+		test_marks?: number | null
 		passing_percentage?: number | null
 		use_rubric?: number
 		rubric?: unknown
@@ -80,23 +87,44 @@ const props = defineProps<{
 const emit = defineEmits<{ graded: [] }>()
 
 const busy = ref(false)
-const maxMarks = computed(() => Math.max(0, displayMarks(props.assignment?.max_marks)))
+// Manual + Automatic: the grader gives the manual part, max_marks less the tests' part.
+const mixed = computed(() => props.assignment?.grading_method === 'Manual + Automatic')
+const maxMarks = computed(() =>
+	Math.max(
+		0,
+		displayMarks(props.assignment?.max_marks) -
+			(mixed.value ? displayMarks(props.assignment?.test_marks) : 0)
+	)
+)
+const marks = computed({
+	get: () =>
+		mixed.value ? props.submission.manual_marks : props.submission.obtained_marks,
+	set: (value) => {
+		if (mixed.value) props.submission.manual_marks = value
+		else props.submission.obtained_marks = value
+	},
+})
 const passingPercentage = computed(() => props.assignment?.passing_percentage ?? 30)
 const graded = computed(() => ['Pass', 'Fail'].includes(props.submission.status ?? ''))
 
 const run = async (
 	method: string,
 	args: Record<string, unknown>,
-	done: string,
+	done: string | ((result: { status?: string }) => string),
 	saved?: () => void
 ) => {
 	if (!props.submission.name || busy.value) return
 	busy.value = true
 	try {
-		await call(method, { submission: props.submission.name, ...args })
+		const result = await call(method, {
+			submission: props.submission.name,
+			...args,
+		})
 		saved?.()
 		await props.resource?.reload()
-		toast.success(done)
+		toast.success(
+			typeof done === 'function' ? done(result as { status?: string }) : done
+		)
 	} catch (err) {
 		const e = err as { messages?: string[]; message?: string }
 		toast.error(e.messages?.[0] || e.message || __('Error'))
@@ -108,8 +136,8 @@ const run = async (
 const grade = () =>
 	run(
 		'lms.lms.grading.grade_submission',
-		{ obtained_marks: displayMarks(props.submission.obtained_marks), comments: props.comments },
-		__('Graded'),
+		{ obtained_marks: displayMarks(marks.value), comments: props.comments },
+		gradedMessage,
 		() => emit('graded')
 	)
 

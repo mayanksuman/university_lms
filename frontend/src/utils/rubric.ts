@@ -116,6 +116,12 @@ export const rubricProblem = (assignment: {
 }
 
 /** How a clear reads: on an assignment without an end date it sends the work back for revision. */
+// A Grade the server leaves Not Graded only waits for the tests (Manual + Automatic).
+export const gradedMessage = (result?: { status?: string | null } | null) =>
+	result?.status === 'Not Graded'
+		? __('Manual part graded. The grade is complete once the tests have run.')
+		: __('Graded')
+
 export const clearAction = (
 	assignment?: {
 		enable_scheduling?: number | boolean

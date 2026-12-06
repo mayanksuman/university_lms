@@ -18,6 +18,14 @@
 		"column_break_bjis",
 		"unsplash_access_key",
 		"livecode_url",
+		"grading_runner_section",
+		"grading_runner_url",
+		"grading_runner_token",
+		"column_break_grading_runner",
+		"max_test_timeout",
+		"max_test_memory",
+		"max_test_cpus",
+		"allow_test_gpu",
 		"notifications_section",
 		"send_notification_for_published_courses",
 		"column_break_dtns",
@@ -101,6 +109,53 @@
 			"fieldname": "livecode_url",
 			"fieldtype": "Data",
 			"label": "LiveCode URL"
+		},
+		{
+			"fieldname": "grading_runner_section",
+			"fieldtype": "Section Break",
+			"label": "Grading Runner"
+		},
+		{
+			"description": "The Assignment Kit grading runner's address (grading_runner/), e.g. https://grader.example.org",
+			"fieldname": "grading_runner_url",
+			"fieldtype": "Data",
+			"label": "Grading Runner URL"
+		},
+		{
+			"fieldname": "grading_runner_token",
+			"fieldtype": "Password",
+			"label": "Grading Runner Token"
+		},
+		{
+			"fieldname": "column_break_grading_runner",
+			"fieldtype": "Column Break"
+		},
+		{
+			"default": "30",
+			"description": "The most a test run's time limit may be set to.",
+			"fieldname": "max_test_timeout",
+			"fieldtype": "Int",
+			"label": "Max Test Time (minutes)"
+		},
+		{
+			"default": "8",
+			"fieldname": "max_test_memory",
+			"fieldtype": "Float",
+			"label": "Max Test Memory (GB)",
+			"precision": "1"
+		},
+		{
+			"default": "4",
+			"fieldname": "max_test_cpus",
+			"fieldtype": "Float",
+			"label": "Max Test CPUs",
+			"precision": "1"
+		},
+		{
+			"default": "0",
+			"fieldname": "allow_test_gpu",
+			"fieldtype": "Check",
+			"label": "Allow a GPU for Tests"
 		},
 		{
 			"fieldname": "mentor_request_creation",

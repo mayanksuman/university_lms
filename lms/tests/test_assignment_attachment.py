@@ -71,7 +71,12 @@ SAMPLES = {
 
 class TestAttachmentType(BaseTestUtils):
 	"""The server checks a submitted file's content, not only its name, against
-	the formats its PDF, Image, Document, Audio or Archive assignment takes."""
+	the formats its PDF, Image, Document, Audio or Assignment Kit takes."""
+
+	def setUp(self):
+		super().setUp()
+		# Assignment Kit submissions are made here as submit.py makes them (assignment_attachment.submit_py_only).
+		self.enterContext(patch("lms.lms.assignment_attachment.submit_py_only"))
 
 	@classmethod
 	def setUpClass(cls):
@@ -122,10 +127,10 @@ class TestAttachmentType(BaseTestUtils):
 			("Document", "answer.doc", "doc"),
 			("Audio", "answer.m4a", "m4a"),
 			("Audio", "answer.ogg", "opus"),
-			("Archive", "answer.zip", "zip"),
-			("Archive", "answer.ZIP", "docx"),
-			("Archive", "answer.zst", "zstd"),
-			("Archive", "answer.tar.gz", "gzip"),
+			("Assignment Kit", "answer.zip", "zip"),
+			("Assignment Kit", "answer.ZIP", "docx"),
+			("Assignment Kit", "answer.zst", "zstd"),
+			("Assignment Kit", "answer.tar.gz", "gzip"),
 		):
 			with self.subTest(file_name=file_name):
 				doc = self._submit(kind, self._upload(file_name, sample))
@@ -143,9 +148,9 @@ class TestAttachmentType(BaseTestUtils):
 			("Document", "answer.doc", "pdf"),
 			("Audio", "answer.m4a", "wav"),
 			("Audio", "answer.ogg", "vorbis"),
-			("Archive", "answer.zip", "zstd"),
-			("Archive", "answer.zst", "zip"),
-			("Archive", "answer.tar.gz", "zstd"),
+			("Assignment Kit", "answer.zip", "zstd"),
+			("Assignment Kit", "answer.zst", "zip"),
+			("Assignment Kit", "answer.tar.gz", "zstd"),
 		):
 			with self.subTest(file_name=file_name, sample=sample):
 				url = self._upload(file_name, sample)
@@ -163,8 +168,8 @@ class TestAttachmentType(BaseTestUtils):
 			("Audio", "answer.mp3", "mp3"),
 			("Audio", "answer.aac", "aac"),
 			("PDF", "answer.docx", "docx"),
-			("Archive", "answer.gz", "gzip"),
-			("Archive", "answer.rar", "rar"),
+			("Assignment Kit", "answer.gz", "gzip"),
+			("Assignment Kit", "answer.rar", "rar"),
 		):
 			with self.subTest(file_name=file_name):
 				url = self._upload(file_name, sample)
@@ -194,20 +199,22 @@ class TestAttachmentType(BaseTestUtils):
 
 
 class TestUploadCompressedFile(BaseTestUtils):
-	"""upload_file refuses archives from learners, so an Archive assignment's file
+	"""upload_file refuses archives from learners, so an Assignment Kit's file
 	uploads through upload_compressed_file."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.student = cls._create_user("archive.student@example.com", "Archive", "Student", ["LMS Student"])
+		cls.student = cls._create_user(
+			"archive.student@example.com", "Assignment Kit", "Student", ["LMS Student"]
+		)
 		cls.outsider = cls._create_user(
-			"archive.outsider@example.com", "Archive", "Outsider", ["LMS Student"]
+			"archive.outsider@example.com", "Assignment Kit", "Outsider", ["LMS Student"]
 		)
 		cls.assignment = cls._create_assignment(title="Compressed Upload Assignment")
-		frappe.db.set_value("LMS Assignment", cls.assignment.name, "type", "Archive")
+		frappe.db.set_value("LMS Assignment", cls.assignment.name, "type", "Assignment Kit")
 		instructor = cls._create_user(
-			"archive.instructor@example.com", "Archive", "Instructor", ["Course Creator"]
+			"archive.instructor@example.com", "Assignment Kit", "Instructor", ["Course Creator"]
 		)
 		course = cls._create_course(title="Compressed Upload Course", instructor=instructor.name)
 		cls._place_in_lesson(course.name, "LMS Assignment", cls.assignment.name)
@@ -215,6 +222,7 @@ class TestUploadCompressedFile(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
+		self.enterContext(patch("lms.lms.assignment_attachment.submit_py_only"))
 		previous = getattr(frappe.local, "request", None)
 		self.addCleanup(lambda: setattr(frappe.local, "request", previous))
 
@@ -260,7 +268,7 @@ class TestUploadCompressedFile(BaseTestUtils):
 
 	def test_only_an_archive_assignment_takes_one(self):
 		frappe.db.set_value("LMS Assignment", self.assignment.name, "type", "PDF")
-		self.addCleanup(frappe.db.set_value, "LMS Assignment", self.assignment.name, "type", "Archive")
+		self.addCleanup(frappe.db.set_value, "LMS Assignment", self.assignment.name, "type", "Assignment Kit")
 		with self.assertRaises(frappe.ValidationError):
 			self._upload_as(self.student.name, "answer.zip", "zip")
 
@@ -293,6 +301,7 @@ class TestUploadCompressedFile(BaseTestUtils):
 			self.assertEqual(f.read(), content)
 		self.assertEqual(file["file_size"], len(content))
 		self.assertEqual(file["content_hash"], hashlib.md5(content).hexdigest())
+		self.assertEqual(file["sha256"], hashlib.sha256(content).hexdigest())
 
 	def test_an_upload_over_the_limit_stops_and_leaves_nothing(self):
 		content = SAMPLES["zip"]() + b"x" * 5000
@@ -324,6 +333,11 @@ class TestUploadCompressedFile(BaseTestUtils):
 
 class TestReplacedAttachment(BaseTestUtils):
 	"""A new upload replaces the submission's file: the old File is deleted."""
+
+	def setUp(self):
+		super().setUp()
+		# Assignment Kit submissions are made here as submit.py makes them (assignment_attachment.submit_py_only).
+		self.enterContext(patch("lms.lms.assignment_attachment.submit_py_only"))
 
 	@classmethod
 	def setUpClass(cls):
