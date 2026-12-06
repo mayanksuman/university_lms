@@ -28,6 +28,7 @@ from frappe.utils import flt, get_datetime, now_datetime
 
 from lms.lms.batch_assessment import ASSIGNMENT, evaluators_for, full_names, window_for
 from lms.lms.rubric import parse_scores
+from lms.lms.submission_grace import GRACE
 from lms.lms.utils import PRIVILEGED_ROLES, get_lms_route
 
 GRADED = ("Pass", "Fail")
@@ -70,6 +71,8 @@ def grading_opens_on(submission) -> str | None:
 	"""When grading opens, formatted, while the learner's batch window is still open; else None."""
 	window = window_for(ASSIGNMENT, submission.get("assignment"), submission.get("member"))
 	end = window.schedule_end if window else None
+	if end and frappe.db.get_value(ASSIGNMENT, submission.get("assignment"), "type") == "Archive":
+		end = get_datetime(end) + GRACE  # a submit.py archive may still arrive (submission_grace.py)
 	if not end or now_datetime() > get_datetime(end):
 		return None
 	return frappe.format(end, {"fieldtype": "Datetime"})

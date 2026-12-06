@@ -293,6 +293,7 @@ class TestUploadCompressedFile(BaseTestUtils):
 			self.assertEqual(f.read(), content)
 		self.assertEqual(file["file_size"], len(content))
 		self.assertEqual(file["content_hash"], hashlib.md5(content).hexdigest())
+		self.assertEqual(file["sha256"], hashlib.sha256(content).hexdigest())
 
 	def test_an_upload_over_the_limit_stops_and_leaves_nothing(self):
 		content = SAMPLES["zip"]() + b"x" * 5000

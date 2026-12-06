@@ -44,7 +44,8 @@ def get_schedule_block_reason(
 	if not enable_scheduling:
 		return None
 
-	now = now or now_datetime()
+	# fork: a submit.py ticket judges its archive at the ticket's time (submission_grace.py)
+	now = now or frappe.flags.schedule_now or now_datetime()
 	if schedule_start and now < get_datetime(schedule_start):
 		return "not_started"
 	if schedule_end and now > get_datetime(schedule_end):
