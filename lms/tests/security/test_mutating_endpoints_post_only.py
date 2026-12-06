@@ -102,6 +102,14 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.dashboard.course.get_course_dashboard_stats",
 	# Lists a submission's unpacked files; unpacks one on disk if the nightly run hasn't.
 	"lms.lms.archive_review.get_archive_files",
+	# Assignment Kits. The browser downloads the kit with a GET; a stale kit's rebuild is
+	# queued, and the stored kit replaced in that job.
+	"lms.lms.assignment_kit.kit.download_kit",
+	"lms.lms.assignment_kit.kit.get_kit_files",
+	"lms.lms.assignment_kit.review.get_kit_review",
+	# Unpacks a submission and stores its fingerprints if the nightly run hasn't.
+	"lms.lms.assignment_kit.review.get_same_files",
+	"lms.lms.assignment_kit.grading.get_test_results",
 	"lms.lms.dashboard.course.get_course_review_list",
 	"lms.lms.dashboard.course.get_course_student_detail",
 	"lms.lms.dashboard.course.get_course_students",

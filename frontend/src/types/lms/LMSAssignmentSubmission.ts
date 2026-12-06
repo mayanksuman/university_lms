@@ -28,7 +28,7 @@ export interface LMSAssignmentSubmission {
 	/**	Assignment Attachment : Attach	*/
 	assignment_attachment?: string
 	/**	Type : Select	*/
-	type?: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Archive'
+	type?: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Assignment Kit'
 	/**	Question : Text Editor	*/
 	question?: string
 	/**	Assignment Title : Data	*/

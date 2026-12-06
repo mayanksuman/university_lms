@@ -1,7 +1,7 @@
 """A learner's access to the files they submitted for an assignment.
 
 While the batch they take the assignment in is running, a learner opens and
-downloads their submitted file (an Archive's files only through the review,
+downloads their submitted file (an Assignment Kit's files only through the review,
 lms/lms/archive_review.py). Once every such batch has ended, the file is closed
 to them, whatever its type: no view, no download. Outside a batch there is no end
 date. Staff are never limited here.
@@ -53,9 +53,17 @@ def file_permission(file, user: str) -> bool:
 	return not files_closed_to(doc, user)
 
 
+def is_test_kit(file, user: str) -> bool:
+	"""An assignment's test kit, which only staff may download (ASSIGNMENT_KIT_SPEC.md §4)."""
+	return not PRIVILEGED_ROLES & set(frappe.get_roles(user)) and bool(
+		file.file_url and frappe.db.exists("LMS Assignment", {"test_kit": file.file_url})
+	)
+
+
 class SubmissionFile(File):
 	def is_downloadable(self):
-		return super().is_downloadable() and file_permission(self, frappe.session.user)
+		user = frappe.session.user
+		return super().is_downloadable() and file_permission(self, user) and not is_test_kit(self, user)
 
 
 @frappe.whitelist()

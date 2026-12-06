@@ -34,9 +34,7 @@
 			/>
 		</div>
 		<div class="text-sm font-medium text-ink-gray-9" data-testid="rubric-marks">
-			{{
-				__('Marks: {0} / {1}').format(sum, Number(assignment?.max_marks) || 0)
-			}}
+			{{ __('Marks: {0} / {1}').format(sum, total) }}
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
 			<Button
@@ -77,6 +75,7 @@ import { Button, FormControl, call, toast } from 'frappe-ui'
 import {
 	activeRubric,
 	clearAction,
+	gradedMessage,
 	keyedLevels,
 	parseScores,
 	type RubricCriterion,
@@ -152,6 +151,16 @@ const sum = computed(
 			) * 100
 		) / 100
 )
+// The rubric's own total: max_marks, or less on an Automatic kit whose tests give the rest.
+const total = computed(
+	() =>
+		Math.round(
+			(rubric.value?.criteria || []).reduce(
+				(all, c) => all + Math.max(0, ...c.levels.map((level) => level.marks)),
+				0
+			) * 100
+		) / 100
+)
 const allPicked = computed(() =>
 	(rubric.value?.criteria || []).every((c) => picked(c))
 )
@@ -169,16 +178,21 @@ const setComment = (criterion: string, text: string) => {
 const run = async (
 	method: string,
 	args: Record<string, unknown>,
-	done: string,
+	done: string | ((result: { status?: string }) => string),
 	saved?: () => void
 ) => {
 	if (!props.submission.name || busy.value) return
 	busy.value = true
 	try {
-		await call(method, { submission: props.submission.name, ...args })
+		const result = await call(method, {
+			submission: props.submission.name,
+			...args,
+		})
 		saved?.()
 		await props.resource?.reload()
-		toast.success(done)
+		toast.success(
+			typeof done === 'function' ? done(result as { status?: string }) : done
+		)
 	} catch (err) {
 		const e = err as { messages?: string[]; message?: string }
 		toast.error(e.messages?.[0] || e.message || __('Error'))
@@ -198,7 +212,7 @@ const grade = () =>
 			})),
 			comments: props.comments,
 		},
-		__('Graded'),
+		gradedMessage,
 		() => emit('graded')
 	)
 

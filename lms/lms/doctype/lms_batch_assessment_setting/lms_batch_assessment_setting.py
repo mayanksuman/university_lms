@@ -12,7 +12,10 @@ class LMSBatchAssessmentSetting(Document):
 	lms.lms.evaluation_reminders, with db.set_value."""
 
 	def validate(self):
+		from lms.lms.assignment_kit.kit import validate_batch_window
 		from lms.lms.batch_assessment import grader_names, needs_evaluator
+
+		validate_batch_window(self)
 
 		if self.schedule_start and self.schedule_end:
 			if get_datetime(self.schedule_end) <= get_datetime(self.schedule_start):

@@ -13,7 +13,7 @@ extension check for Audio stays in the controller and runs first. Its own module
 so the upstream controller gains only one-line hooks.
 
 Frappe's upload_file refuses a .zip, .zst or .tar.gz from anyone without desk
-access, which is every learner, so an Archive assignment's file uploads through
+access, which is every learner, so an Assignment Kit's file uploads through
 `upload_compressed_file` instead.
 """
 
@@ -102,7 +102,7 @@ FORMATS = {
 	},
 	"Document": {".docx": _is_docx, ".odt": _is_odt, ".doc": _is_doc},
 	"Audio": {".m4a": _is_m4a, ".ogg": _is_opus},
-	"Archive": {".zip": _is_zip, ".zst": _is_zstd, ".tar.gz": _is_gzip},
+	"Assignment Kit": {".zip": _is_zip, ".zst": _is_zstd, ".tar.gz": _is_gzip},
 }
 
 MESSAGES = {
@@ -110,7 +110,7 @@ MESSAGES = {
 	"Image": lambda: _("Upload a PNG or JPG image."),
 	"Document": lambda: _("Only document file of type .doc, .docx or .odt are allowed."),
 	"Audio": lambda: _("Upload AAC (.m4a) or Opus (.ogg) audio."),
-	"Archive": lambda: _("Upload a .zip, .zst or .tar.gz archive."),
+	"Assignment Kit": lambda: _("Upload a .zip, .zst or .tar.gz archive."),
 }
 
 
@@ -125,15 +125,26 @@ def _stored_content(file_url: str) -> bytes | None:
 	return content.encode() if isinstance(content, str) else content
 
 
+def submit_py_only(doc) -> None:
+	"""An Assignment Kit's file is set by a learner only through submit.py
+	(submission_grace.attach_archive), not the UI, frappe.client or the desk."""
+	if not doc.flags.attached_by_submit_py and not PRIVILEGED_ROLES & set(frappe.get_roles()):
+		frappe.throw(_("Submit an Assignment Kit by running submit.py inside the kit folder."))
+
+
 def validate_attachment_type(doc) -> None:
 	"""Refuse a file whose extension or content isn't one of its assignment type's formats.
 
 	A link to another site is refused: its content can't be checked. A local path
 	no File backs serves nothing, so it has only its extension checked.
 	"""
-	if not doc.assignment_attachment or not doc.has_value_changed("assignment_attachment"):
+	if not doc.has_value_changed("assignment_attachment"):
 		return
 	kind = frappe.db.get_value("LMS Assignment", doc.assignment, "type")
+	if kind == "Assignment Kit":
+		submit_py_only(doc)
+	if not doc.assignment_attachment:
+		return
 	formats = FORMATS.get(kind)
 	if not formats:
 		return
@@ -148,7 +159,7 @@ def validate_attachment_type(doc) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def upload_compressed_file(assignment: str, ticket: str | None = None) -> dict:
-	"""Save the caller's .zip, .zst or .tar.gz for an Archive assignment they may
+	"""Save the caller's .zip, .zst or .tar.gz for an Assignment Kit they may
 	answer, as a private File of theirs; the submission then links its file_url.
 	Only while the assignment is open, or within the grace of a submit.py ticket
 	for this very archive (submission_grace.py)."""
@@ -156,10 +167,10 @@ def upload_compressed_file(assignment: str, ticket: str | None = None) -> dict:
 
 	upload = frappe.request.files.get("file")
 	name = (upload.filename or "") if upload else ""
-	ext = next((ext for ext in FORMATS["Archive"] if name.lower().endswith(ext)), None)
+	ext = next((ext for ext in FORMATS["Assignment Kit"] if name.lower().endswith(ext)), None)
 	if not ext:
-		frappe.throw(MESSAGES["Archive"](), title=_("Wrong File Type"))
-	received = receive_upload(upload, FORMATS["Archive"][ext], MESSAGES["Archive"])
+		frappe.throw(MESSAGES["Assignment Kit"](), title=_("Wrong File Type"))
+	received = receive_upload(upload, FORMATS["Assignment Kit"][ext], MESSAGES["Assignment Kit"])
 	try:
 		assert_open(assignment, ticket_time(ticket, assignment, received.sha256))
 		file = store_upload(received, name, ext)

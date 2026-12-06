@@ -268,8 +268,14 @@ scheduler_events = {
 		"lms.lms.gradebook.delete_downloaded_archives",
 		"lms.lms.doctype.lms_live_class.lms_live_class.retry_pending_invites",
 	],
-	# Off-peak: unpack Archive submissions for review (lms/lms/archive_review.py).
-	"cron": {"0 2 * * *": ["lms.lms.archive_review.unpack_pending"]},
+	# Off-peak: unpack Assignment Kit submissions for review (lms/lms/archive_review.py).
+	# Assignment Kit tests: start runs due, then collect results (lms/lms/assignment_kit/grading.py).
+	"cron": {
+		"0 2 * * *": ["lms.lms.archive_review.unpack_pending"],
+		"*/5 * * * *": ["lms.lms.assignment_kit.grading.start_due_runs"],
+		"40 * * * *": ["lms.lms.assignment_kit.grading.remove_unused_images"],
+		"* * * * *": ["lms.lms.assignment_kit.grading.poll_runner"],
+	},
 	"hourly": [
 		"lms.lms.doctype.lms_certificate_request.lms_certificate_request.schedule_evals",
 		"lms.lms.doctype.lms_course.lms_course.update_course_statistics",

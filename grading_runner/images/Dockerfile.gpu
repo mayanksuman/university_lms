@@ -1,0 +1,7 @@
+# lms-grader-gpu: lms-grader for runs that ask for a GPU. It adds no packages, only
+# the host driver's CUDA version, so conda picks CUDA builds (pytorch, ...) when a
+# kit's environment.yml asks for them. Build it with images/build.sh. The host
+# needs the NVIDIA Container Toolkit.
+FROM lms-grader
+ARG CUDA
+ENV CONDA_OVERRIDE_CUDA=$CUDA

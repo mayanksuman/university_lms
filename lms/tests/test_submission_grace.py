@@ -35,7 +35,7 @@ class TestSubmissionGrace(BaseTestUtils):
 			"grace.instructor@example.com", "Grace", "Instructor", ["Course Creator"]
 		)
 		cls.assignment = cls._create_assignment(title="Submission Grace Assignment")
-		frappe.db.set_value("LMS Assignment", cls.assignment.name, "type", "Archive")
+		frappe.db.set_value("LMS Assignment", cls.assignment.name, "type", "Assignment Kit")
 		course = cls._create_course(title="Submission Grace Course", instructor=instructor.name)
 		cls._place_in_lesson(course.name, "LMS Assignment", cls.assignment.name)
 		for user in (cls.student, cls.other):

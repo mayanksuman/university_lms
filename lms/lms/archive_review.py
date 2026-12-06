@@ -1,4 +1,4 @@
-"""An Archive submission's files, unpacked for review.
+"""An Assignment Kit submission's files, unpacked for review.
 
 A grader reads an archive's files in the browser, and a learner sees the same view
 of their graded work. The archive is unpacked into
@@ -23,6 +23,7 @@ import frappe
 from frappe import _
 
 from lms.lms.assignment_attachment import _stored_content
+from lms.lms.assignment_kit.review import check_submission
 from lms.lms.course_packages import SKIPPED_NAMES, CoursePackageRenderer
 from lms.lms.submission_access import files_closed_to, is_learner_view
 from lms.lms.submission_archive import uncompress
@@ -127,16 +128,17 @@ def unpack(doc) -> None:
 		shutil.rmtree(tmp, ignore_errors=True)
 	with open(f"{folder}.json", "w") as f:
 		json.dump({"source": doc.assignment_attachment, "error": error}, f)
+	check_submission(doc, folder)
 
 
 def _archive_submissions() -> list:
-	archives = frappe.get_all("LMS Assignment", filters={"type": "Archive"}, pluck="name")
+	archives = frappe.get_all("LMS Assignment", filters={"type": "Assignment Kit"}, pluck="name")
 	if not archives:
 		return []
 	return frappe.get_all(
 		"LMS Assignment Submission",
 		filters={"assignment": ["in", archives], "assignment_attachment": ["is", "set"]},
-		fields=["name", "assignment_attachment"],
+		fields=["name", "assignment", "assignment_attachment"],
 	)
 
 
@@ -170,7 +172,7 @@ def _readable_archive(submission: str):
 	doc = frappe.get_doc("LMS Assignment Submission", submission)
 	doc.check_permission("read")
 	if (
-		frappe.db.get_value("LMS Assignment", doc.assignment, "type") != "Archive"
+		frappe.db.get_value("LMS Assignment", doc.assignment, "type") != "Assignment Kit"
 		or not doc.assignment_attachment
 	):
 		frappe.throw(_("This submission has no archive to review."))

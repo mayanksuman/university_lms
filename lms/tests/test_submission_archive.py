@@ -2,10 +2,10 @@ import io
 import os
 import tarfile
 import zipfile
-from compression import zstd
 from unittest.mock import patch
 
 import frappe
+from compression import zstd
 
 from lms.lms.submission_archive import compress, download_submissions, uncompress
 from lms.lms.test_helpers import BaseTestUtils
@@ -74,6 +74,11 @@ class TestUncompress(BaseTestUtils):
 
 
 class TestDownloadSubmissions(BaseTestUtils):
+	def setUp(self):
+		super().setUp()
+		# Assignment Kit submissions are made here as submit.py makes them (assignment_attachment.submit_py_only).
+		self.enterContext(patch("lms.lms.assignment_attachment.submit_py_only"))
+
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -125,8 +130,8 @@ class TestDownloadSubmissions(BaseTestUtils):
 		)
 
 	def test_archives_become_a_folder_per_learner(self):
-		self._submit("Archive", self.with_roll, "work.tar.zst", make_tar("w:zst", {"src/a.py": b"1"}))
-		self._submit("Archive", self.no_roll, "work.zip", make_zip({"b.py": b"2"}))
+		self._submit("Assignment Kit", self.with_roll, "work.tar.zst", make_tar("w:zst", {"src/a.py": b"1"}))
+		self._submit("Assignment Kit", self.no_roll, "work.zip", make_zip({"b.py": b"2"}))
 		username = frappe.db.get_value("User", self.no_roll.name, "username")
 		for fmt in ("zip", "zst"):
 			with self.subTest(fmt):
@@ -139,7 +144,7 @@ class TestDownloadSubmissions(BaseTestUtils):
 				)
 
 	def test_a_broken_archive_is_shipped_as_uploaded_and_reported(self):
-		self._submit("Archive", self.with_roll, "work.zst", b"\x28\xb5\x2f\xfd" + b"garbage")
+		self._submit("Assignment Kit", self.with_roll, "work.zst", b"\x28\xb5\x2f\xfd" + b"garbage")
 		files = self._download()
 		self.assertIn(f"2026-CS-01_{self.assignment.name}/work.zst", files)
 		self.assertIn(b"could not extract work.zst", files["_errors.txt"])

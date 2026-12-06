@@ -22,7 +22,7 @@
 			>
 				<!-- A grader saves at the foot of the grading column instead. -->
 				<ShortcutTooltip
-					v-if="canModifyAssignment && !canGradeSubmission && !scheduleBlocked"
+					v-if="canModifyAssignment && !canGradeSubmission && !scheduleBlocked && assignment.data.type != 'Assignment Kit'"
 					:label="saveLabel"
 					combo="Mod+S"
 				>
@@ -96,9 +96,17 @@
 
 					<div class="space-y-3 p-3.5">
 						<Alert
-							v-if="scheduleBlocked"
+							v-if="scheduleBlocked && !kitClosed"
 							theme="amber"
 							:title="scheduleMessage"
+						/>
+						<AssignmentKitPanel
+							v-if="assignment.data.type == 'Assignment Kit' && !canGradeSubmission"
+							:assignment="assignmentID"
+							:closed="kitClosed"
+							:schedule="assignment.data"
+							:submission="currentSubmission"
+							:results-held="resultHeld"
 						/>
 						<template v-if="showUploader()">
 							<template v-if="attachment && !filesClosed">
@@ -151,12 +159,6 @@
 								<ChunkedFileUploader
 									:fileTypes="getType()"
 									:private="true"
-									:upload="
-										assignment.data?.type === 'Archive'
-											? (file: File, onProgress: (uploaded: number, total: number) => void) =>
-													uploadArchive(assignmentID, file, onProgress)
-											: undefined
-									"
 									:validateFile="
 										(file) =>
 											validateFile(
@@ -204,7 +206,7 @@
 								:disabled="!canModifyAssignment"
 							/>
 						</div>
-						<div v-else-if="!scheduleBlocked || answer">
+						<div v-else-if="(!scheduleBlocked || answer) && assignment.data.type != 'Assignment Kit'">
 							<InputLabel
 								:id="answerLabelId"
 								:label="__('Write your answer here')"
@@ -298,6 +300,11 @@
 							<GradingLockNotice
 								:graderName="gradingLock.graderName"
 								:opensOn="gradingLock.opensOn"
+							/>
+							<AssignmentKitReviewNotes
+								v-if="assignment.data?.type == 'Assignment Kit' && currentSubmission != 'new'"
+								:submission="currentSubmission"
+								:modified="submissionDoc?.modified"
 							/>
 							<FormControl
 								v-if="submissionDoc && !(Number(assignment.data?.max_marks) > 0)"
@@ -430,6 +437,14 @@ import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.v
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
 import ArchiveReview from '@/components/ArchiveReview.vue'
+import { defineAsyncComponent } from 'vue'
+// Assignment Kit (ASSIGNMENT_KIT_SPEC.md): loaded only for that type.
+const AssignmentKitPanel = defineAsyncComponent(() =>
+	import('@/components/AssignmentKitPanel.vue').then((m) => m.default)
+)
+const AssignmentKitReviewNotes = defineAsyncComponent(() =>
+	import('@/components/AssignmentKitReviewNotes.vue').then((m) => m.default)
+)
 import NextUngradedButton from '@/components/NextUngradedButton.vue'
 import PaneResizer from '@/components/PaneResizer.vue'
 import { useStorage } from '@vueuse/core'
@@ -457,7 +472,6 @@ import router from '@/router'
 import { assignmentVideoExtensions, validateFile } from '@/utils'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { safeUrl } from '@/utils/safeUrl'
-import { uploadArchive } from '@/utils/archiveUpload'
 import { audioUploadExtensions } from '@/utils/audio'
 import AudioBlock from '@/components/AudioBlock.vue'
 import { useAssessmentSchedule } from '@/composables/useAssessmentSchedule'
@@ -470,7 +484,7 @@ type SubmissionStatus = 'Not Graded' | 'Pass' | 'Fail'
 interface AssignmentDetails extends ScheduledAssessment {
 	title: string
 	question: string
-	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video' | 'Archive'
+	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video' | 'Assignment Kit'
 	max_marks?: number | null
 	passing_percentage?: number | null
 }
@@ -708,16 +722,6 @@ const getType = (): string[] | undefined => {
 		return audioUploadExtensions.map((extension) => `.${extension}`)
 	} else if (type == 'Video') {
 		return assignmentVideoExtensions.map((extension) => `.${extension}`)
-	} else if (type == 'Archive') {
-		// The picker matches the last extension only; validateFile wants .tar.gz.
-		return [
-			'.zip',
-			'.zst',
-			'.gz',
-			'application/zip',
-			'application/zstd',
-			'application/gzip',
-		]
 	}
 }
 
@@ -761,7 +765,7 @@ const canModifyAssignment = computed(() => {
 	return false
 })
 
-const { scheduleBlocked, scheduleMessage } = useAssessmentSchedule(
+const { scheduleBlocked, scheduleBlockReason, scheduleMessage } = useAssessmentSchedule(
 	() => assignment.data,
 	{
 		opens: {
@@ -810,16 +814,24 @@ const gradingOpen = ref(true)
 // Its width as a fraction of the screen (PaneResizer), kept across submissions.
 const gradingWidth = useStorage('lms-archive-grading-width', 0.16)
 
-// A saved Archive submission is reviewed file by file (ArchiveReview), outside a lesson.
+// A saved Assignment Kit submission is reviewed file by file (ArchiveReview), outside a lesson.
 const archiveReview = computed(
 	() =>
-		assignment.data?.type === 'Archive' &&
+		assignment.data?.type === 'Assignment Kit' &&
 		!!submissionDoc.value?.assignment_attachment &&
 		!props.embedded
 )
 
+// fork: a closed Assignment Kit says so in its own panel (AssignmentKitPanel).
+const kitClosed = computed(
+	() =>
+		assignment.data?.type === 'Assignment Kit' &&
+		!canGradeSubmission.value &&
+		scheduleBlockReason.value === 'ended'
+)
+
 const showUploader = (): boolean => {
-	return ['PDF', 'Image', 'Document', 'Audio', 'Video', 'Archive'].includes(
+	return ['PDF', 'Image', 'Document', 'Audio', 'Video'].includes(
 		assignment.data?.type ?? ''
 	)
 }

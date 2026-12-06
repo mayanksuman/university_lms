@@ -1,6 +1,7 @@
 import io
 import os
 import zipfile
+from unittest.mock import patch
 
 import frappe
 from frappe.utils import add_days, nowdate, set_request
@@ -28,8 +29,13 @@ WORK = {
 
 
 class TestArchiveReview(BaseTestUtils):
-	"""An Archive submission is unpacked nightly, or on first opening, and its files
+	"""An Assignment Kit submission is unpacked nightly, or on first opening, and its files
 	are served to whoever may read the submission."""
+
+	def setUp(self):
+		super().setUp()
+		# Assignment Kit submissions are made here as submit.py makes them (assignment_attachment.submit_py_only).
+		self.enterContext(patch("lms.lms.assignment_attachment.submit_py_only"))
 
 	@classmethod
 	def setUpClass(cls):
@@ -41,7 +47,7 @@ class TestArchiveReview(BaseTestUtils):
 			"review.instructor@example.com", "Review", "Instructor", ["Course Creator"]
 		)
 		cls.assignment = cls._create_assignment(title="Archive Review Assignment")
-		frappe.db.set_value("LMS Assignment", cls.assignment.name, "type", "Archive")
+		frappe.db.set_value("LMS Assignment", cls.assignment.name, "type", "Assignment Kit")
 		course = cls._create_course(title="Archive Review Course", instructor=instructor.name)
 		cls._place_in_lesson(course.name, "LMS Assignment", cls.assignment.name)
 		cls._create_enrollment(cls.student.name, course.name)

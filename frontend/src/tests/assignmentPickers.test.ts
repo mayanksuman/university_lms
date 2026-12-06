@@ -49,8 +49,7 @@ vi.mock('@/components/Assessment/AssignmentUploadPrompt.vue', passThrough)
 // Upstream's Assignment.vue uploads through ChunkedFileUploader, not frappe-ui's FileUploader.
 vi.mock('@/components/Controls/ChunkedFileUploader.vue', () => ({
 	default: defineComponent({
-		name: 'ChunkedFileUploader',
-		props: ['fileTypes', 'upload'],
+		props: ['fileTypes'],
 		setup: (p) => () =>
 			h('div', {
 				'data-testid': 'picker',
@@ -58,8 +57,6 @@ vi.mock('@/components/Controls/ChunkedFileUploader.vue', () => ({
 			}),
 	}),
 }))
-const uploadArchive = vi.hoisted(() => vi.fn())
-vi.mock('@/utils/archiveUpload', () => ({ uploadArchive }))
 vi.mock('@/components/RichTextEditor.vue', passThrough)
 
 import Assignment from '@/components/Assignment.vue'
@@ -101,15 +98,9 @@ describe('assignment upload picker', () => {
 		expect(await pickerTypes('Audio')).toEqual(['.m4a', '.ogg'])
 	})
 
-	// upload_file refuses archives from learners (no desk access).
-	it('uploads an Archive assignment through LMS, every other type through upload_file', async () => {
-		const uploader = async (type: string) =>
-			(await mountFor(type)).findComponent({ name: 'ChunkedFileUploader' })
-		const upload = (await uploader('Archive')).props('upload')
-		const file = new File(['x'], 'work.zip')
-		const onProgress = vi.fn()
-		await upload(file, onProgress)
-		expect(uploadArchive).toHaveBeenCalledWith('ASG-1', file, onProgress)
-		expect((await uploader('PDF')).props('upload')).toBeUndefined()
+	// An Assignment Kit is submitted only by its submit.py (AssignmentKitPanel).
+	it('has no upload picker for an Assignment Kit', async () => {
+		const wrapper = await mountFor('Assignment Kit')
+		expect(wrapper.find('[data-testid="picker"]').exists()).toBe(false)
 	})
 })

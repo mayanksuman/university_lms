@@ -117,6 +117,9 @@ def apply_assignment_marks(doc) -> None:
 				doc, max_marks, _("Obtained marks ({0}) cannot exceed the assignment's max marks ({1}).")
 			)
 			doc.status = status_from_marks(max_marks, doc.obtained_marks, assignment.passing_percentage)
+			from lms.lms.assignment_kit.mixed import settle  # imports this module
+
+			settle(doc, max_marks, assignment.passing_percentage)  # Manual + Automatic: both parts
 		else:
 			doc.status = previous.get("status") if previous else "Not Graded"
 			doc.obtained_marks = previous.get("obtained_marks") if previous else 0

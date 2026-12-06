@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 
 from lms.lms.assessment_marks import CLEAR, GRADE
+from lms.lms.assignment_kit.mixed import is_mixed
 from lms.lms.quiz_marks import round_marks
 from lms.lms.utils import PRIVILEGED_ROLES
 
@@ -87,7 +88,14 @@ def validate_rubric(doc) -> None:
 	if not doc.grade_assignment:
 		frappe.throw(_("A rubric needs a graded assignment."))
 	total, max_marks = rubric_total(rubric), round_marks(doc.max_marks)
-	if total != max_marks:
+	if doc.get("type") == "Assignment Kit" and doc.get("grading_method") == "Manual + Automatic":
+		manual = round_marks(max_marks - (doc.get("test_marks") or 0))  # assignment_kit/mixed.py
+		if total != manual:
+			frappe.throw(
+				_("The rubric adds up to {0} but the manual part's max marks is {1}.").format(total, manual),
+				title=_("Rubric doesn't match the manual part"),
+			)
+	elif total != max_marks:
 		frappe.throw(
 			_("The rubric adds up to {0} but max marks is {1}.").format(total, max_marks),
 			title=_("Rubric doesn't match max marks"),
@@ -145,7 +153,8 @@ def guard_rubric_scores(doc) -> None:
 	action = doc.flags.grading_action
 	if action == GRADE:
 		return
-	if action == CLEAR or doc.status == "Not Graded":
+	# Manual + Automatic: a rubric graded before the tests stays while the grade waits.
+	if action == CLEAR or (doc.status == "Not Graded" and not is_mixed(doc.assignment)):
 		doc.rubric_scores = None
 		return
 	stored = None if doc.is_new() else doc.get_doc_before_save()

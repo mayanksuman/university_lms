@@ -84,6 +84,7 @@ def next_ungraded_submission(submission: str) -> str | None:
 	doc = frappe.get_doc(SUBMISSION, submission)
 	doc.check_permission("read")
 	filters = {"assignment": doc.assignment, "status": "Not Graded", "name": ["!=", doc.name]}
+	filters["evaluator"] = ["is", "not set"]  # Manual + Automatic: manual part graded, waiting for tests
 	batches = batches_using("LMS Assignment", doc.assignment, doc.member)
 	if batches:
 		filters["member"] = [

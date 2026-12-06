@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-// The folders and files of an Archive submission (ArchiveReview), one level per
+// The folders and files of an Assignment Kit submission (ArchiveReview), one level per
 // instance; folders start open and fold on click.
 import { computed, reactive } from 'vue'
 // Itself, for the subfolders.

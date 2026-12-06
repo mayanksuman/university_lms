@@ -1,5 +1,5 @@
 <template>
-	<!-- An Archive submission's files: the tree (a quarter) beside the open file;
+	<!-- An Assignment Kit submission's files: the tree (a quarter) beside the open file;
 	     Assignment.vue keeps the grading column on the right. A learner gets the
 	     same view, read-only, until their batch ends; their one download is the
 	     archive itself, from the submission column. The tree and the grading
@@ -169,7 +169,7 @@
 </template>
 
 <script setup lang="ts">
-// The review half of an Archive submission (Assignment.vue); its own component so
+// The review half of an Assignment Kit submission (Assignment.vue); its own component so
 // the busy upstream file gains only one tag. The server unpacks the archive
 // (lms/lms/archive_review.py); PDFs are annotated per file.
 import { computed, ref, watch } from 'vue'

@@ -1,4 +1,4 @@
-"""A 15-minute grace for an Archive submission sent by assignment_kit/submit.py.
+"""A 30-minute grace for an Assignment Kit submission sent by assignment_kit/submit.py.
 
 A slow line shouldn't make work late that was finished in time. So submit.py
 first commits the archive's SHA-256 (`commit_archive`), which the server takes
@@ -9,7 +9,7 @@ Up to GRACE after that time, an upload and an attach of the very same archive
 ticket was issued. A changed archive has another SHA-256, so the ticket can't
 carry work done after the close. No ticket, or a stale one: judged now, as ever.
 
-Grading of an Archive assignment opens GRACE after the close (grading_lock.py),
+Grading of an Assignment Kit opens GRACE after the close (grading_lock.py),
 so no grade lands before a late delivery.
 """
 
@@ -37,9 +37,9 @@ SUBMISSION = "LMS Assignment Submission"
 
 
 def check_archive_assignment(assignment: str) -> None:
-	"""An Archive assignment the session user may open: its authors, its course's and
+	"""An Assignment Kit the session user may open: its authors, its course's and
 	batches' staff, its learners. A site role alone reaches none."""
-	if frappe.db.get_value(ASSIGNMENT, assignment, "type") != "Archive":
+	if frappe.db.get_value(ASSIGNMENT, assignment, "type") != "Assignment Kit":
 		frappe.throw(_("This assignment does not take a compressed file."))
 	if not can_access_assessment(ASSIGNMENT, assignment):
 		frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
@@ -147,6 +147,8 @@ def attach_archive(assignment: str, file_url: str, ticket: str | None = None) ->
 	name = frappe.db.get_value(SUBMISSION, {"assignment": assignment, "member": user})
 	doc = frappe.get_doc(SUBMISSION, name) if name else frappe.new_doc(SUBMISSION)
 	doc.update({"assignment": assignment, "member": user, "assignment_attachment": file_url})
+	# The only way a learner sets a kit's file (assignment_attachment.py).
+	doc.flags.attached_by_submit_py = True
 	with judged_at(ticket_time(ticket, assignment, digest)):
 		doc.save()
 	return doc.name

@@ -1,4 +1,4 @@
-// An Archive submission is reviewed file by file: a tree of its files, the open
+// An Assignment Kit submission is reviewed file by file: a tree of its files, the open
 // file in the viewer its type takes, and the grading column beside them.
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
@@ -263,11 +263,11 @@ describe('ArchiveReview', () => {
 	})
 })
 
-describe('Assignment with an Archive submission', () => {
+describe('Assignment with an Assignment Kit submission', () => {
 	const mountAssignment = async (
 		embedded: boolean,
 		attachment: string | null,
-		type = 'Archive',
+		type = 'Assignment Kit',
 	) => {
 		state.assignment = { title: 'Work', type, question: '<p>Q</p>' }
 		state.doc = {

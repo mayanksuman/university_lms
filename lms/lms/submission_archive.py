@@ -172,7 +172,7 @@ def _stored_source(file_url: str) -> str | bytes | None:
 def assignment_entries(doc, submissions: list, users: dict, errors: list):
 	"""(path in the archive, disk path or bytes) for each submitted file of assignment `doc`.
 
-	A file is named <roll number or username>_<assignment>; an Archive submission becomes
+	A file is named <roll number or username>_<assignment>; an Assignment Kit submission becomes
 	a folder of that name holding its extracted files. Files that are missing or can't be
 	extracted go to `errors` (a broken archive is included as uploaded)."""
 	for sub in submissions:
@@ -184,7 +184,7 @@ def assignment_entries(doc, submissions: list, users: dict, errors: list):
 			errors.append(f"{base}: file not found ({url})")
 			continue
 		original = url.rsplit("/", 1)[-1]
-		if doc.type != "Archive":
+		if doc.type != "Assignment Kit":
 			yield base + PurePosixPath(original).suffix, source
 			continue
 		if isinstance(source, str):
@@ -210,7 +210,7 @@ def _file_part(text: str) -> str:
 def download_submissions(assignment: str, fmt: str = "zip"):
 	"""Every submitted file of `assignment` the user may read, in one zip or .tar.zst.
 
-	A file is named <roll number or username>_<assignment>; an Archive submission becomes
+	A file is named <roll number or username>_<assignment>; an Assignment Kit submission becomes
 	a folder of that name holding its extracted files. Files that are missing or can't be
 	extracted are listed in _errors.txt (a broken archive is included as uploaded)."""
 	frappe.only_for(list(PRIVILEGED_ROLES))
