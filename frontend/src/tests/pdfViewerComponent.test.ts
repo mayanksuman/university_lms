@@ -50,6 +50,8 @@ const state = vi.hoisted(() => ({
 	// Link annotations every mocked page returns (PDF space, 600 × 800 page).
 	annotations: [] as unknown[],
 	outline: [] as unknown[],
+	pageTexts: {} as Record<number, string>,
+	textReads: [] as number[],
 	// Annotation editor storage backing the mocked pdfDocument. Tests observe
 	// hydration via setValue calls, and serialisation through this.map.
 	storageSet: vi.fn(),
@@ -132,6 +134,10 @@ const makePdf = () => ({
 			}),
 			getAnnotations: async () => state.annotations,
 			streamTextContent: () => ({}),
+			getTextContent: async () => {
+				state.textReads.push(_n)
+				return { items: [{ str: state.pageTexts[_n] ?? '' }] }
+			},
 		}
 	}),
 	// Every named destination points at the third page.
@@ -340,6 +346,8 @@ beforeEach(() => {
 	state.pdfWorkers = 0
 	state.annotations = []
 	state.outline = []
+	state.pageTexts = {}
+	state.textReads = []
 	state.storageSet.mockClear()
 	state.storageMap.clear()
 	state.saveDocument.mockClear()
@@ -483,6 +491,41 @@ describe('PdfViewer', () => {
 		} finally {
 			localStorage.clear()
 		}
+	})
+
+	it('searches the text of every page and lists the matches', async () => {
+		state.pageTexts = { 1: 'Remote sensing', 3: 'GIS and remote SENSING data' }
+		await withPageLayout(async () => {
+			const wrapper = await mountPdf()
+			await wrapper.get('button[aria-label="Search"]').trigger('click')
+			await flushPromises()
+			// Opening the pane reads every page's text, once, before anything is typed,
+			// and goes on when the pane is closed straight away.
+			await wrapper.get('button[aria-label="Hide search"]').trigger('click')
+			await flushPromises()
+			expect(state.textReads).toEqual([1, 2, 3])
+			await wrapper.get('button[aria-label="Search"]').trigger('click')
+			await wrapper.get('input[type="search"]').setValue('remote  sensing')
+			await wrapper.get('form[role="search"]').trigger('submit')
+			await flushPromises()
+			const hits = wrapper.findAll('.pdf-search-hit')
+			expect(hits.map((h) => h.get('mark').text())).toEqual([
+				'Remote sensing',
+				'remote SENSING',
+			])
+			expect(wrapper.text()).toContain('2 results')
+			await hits[1].trigger('click')
+			await flushPromises()
+			expect(wrapper.text()).toContain('3 / 3')
+
+			await wrapper.get('input[type="search"]').setValue('lidar')
+			await wrapper.get('form[role="search"]').trigger('submit')
+			await flushPromises()
+			expect(wrapper.find('.pdf-search-hit').exists()).toBe(false)
+			expect(wrapper.text()).toContain('No results')
+			expect(state.textReads).toEqual([1, 2, 3])
+			wrapper.unmount()
+		})
 	})
 
 	it('remembers the page the reader moves to, and nothing without a key', async () => {

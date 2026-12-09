@@ -21,9 +21,21 @@
 								: 'Show bookmarks'
 							: 'This PDF has no bookmarks'
 					"
-					@click="toggleOutline"
+					@click="togglePanel('outline')"
 				>
 					<BookMarked :size="16" :stroke-width="1.5" />
+				</button>
+				<button
+					type="button"
+					class="pdf-btn"
+					:class="{ 'pdf-btn--active': showSearch }"
+					:disabled="loading || !!error"
+					:aria-label="showSearch ? __('Hide search') : __('Search')"
+					:aria-pressed="showSearch"
+					:title="showSearch ? __('Hide search') : __('Search')"
+					@click="togglePanel('search')"
+				>
+					<Search :size="16" :stroke-width="1.5" />
 				</button>
 				<button
 					type="button"
@@ -437,6 +449,31 @@
 					</button>
 				</div>
 			</nav>
+			<section v-if="showSearch" class="pdf-toc" :aria-label="__('Search')">
+				<form class="pdf-search-form" role="search" @submit.prevent="runSearch">
+					<input
+						ref="searchInputEl"
+						v-model="searchQuery"
+						type="search"
+						class="pdf-search-input"
+						:placeholder="__('Search in document')"
+						:aria-label="__('Search in document')"
+						@keydown.esc="togglePanel('search')"
+					/>
+				</form>
+				<p class="pdf-search-status" aria-live="polite">{{ searchStatus }}</p>
+				<button
+					v-for="(hit, n) in searchResults"
+					:key="n"
+					type="button"
+					class="pdf-toc-link pdf-search-hit"
+					:class="{ 'pdf-search-hit--active': hit.page === currentPage }"
+					@click="openPage(hit.page)"
+				>
+					<span class="pdf-search-page">{{ __('Page {0}').format(hit.page) }}</span>
+					{{ hit.before }}<mark>{{ hit.match }}</mark>{{ hit.after }}
+				</button>
+			</section>
 			<div
 				ref="scrollEl"
 				tabindex="-1"
@@ -648,6 +685,7 @@ import {
 	ChevronRight,
 	ChevronDown,
 	BookMarked,
+	Search,
 	ZoomIn,
 	ZoomOut,
 	Maximize2,
@@ -674,6 +712,7 @@ import { addCommentNotes, NOTE_MARK } from '@/utils/pdfCommentNotes'
 import { createEditorManager } from '@/utils/pdfEditorManager'
 import { parsePackageUrl, parseFragment } from '@/utils/packageLinks'
 import { findOutlineItem, outlinePath } from '@/utils/pdfOutline'
+import { findInPage, highlightMatches, pageText } from '@/utils/pdfSearch'
 // pdf.js's editor layer needs its stylesheet to render the ink, highlight and
 // freetext editors correctly.
 import 'pdfjs-dist/web/pdf_viewer.css'
@@ -739,7 +778,10 @@ const isFullscreen = ref(false)
 // PDF bookmarks, flattened in document order: { id, title, page, depth, parentId, hasChildren }.
 // `page` is 1-based, or null when the bookmark doesn't point to a page.
 const outline = ref([])
-const showOutline = ref(false)
+// The side pane: '' (closed), 'outline' (bookmarks) or 'search'.
+const panel = ref('')
+const showOutline = computed(() => panel.value === 'outline')
+const showSearch = computed(() => panel.value === 'search')
 const expandedOutline = ref(new Set())
 // Clicking the page indicator swaps it for a page number input.
 const editingPage = ref(false)
@@ -1183,7 +1225,8 @@ async function ensureEditorLayer(i) {
 		container: textDiv,
 		viewport,
 	})
-	textLayer.render().catch(() => {}) // cancelled on teardown
+	// cancelled on teardown
+	textLayer.render().then(() => markSearch(textDiv), () => {})
 	const div = document.createElement('div')
 	div.className = 'annotationEditorLayer'
 	div.style.position = 'absolute'
@@ -2190,9 +2233,15 @@ function outlineOverlays() {
 	return window.matchMedia('(max-width: 640px)').matches
 }
 
-async function toggleOutline() {
-	showOutline.value = !showOutline.value
-	if (outlineOverlays()) return
+async function togglePanel(which) {
+	const wasOpen = !!panel.value
+	panel.value = panel.value === which ? '' : which
+	if (showSearch.value) {
+		nextTick(() => searchInputEl.value?.focus())
+		readAllTexts()
+	}
+	// Switching between bookmarks and search keeps the pane's width.
+	if (outlineOverlays() || wasOpen === !!panel.value) return
 	// The pages' width changed: refit and stay on the same page.
 	const page = currentPage.value
 	await nextFrame()
@@ -2204,9 +2253,81 @@ async function toggleOutline() {
 }
 
 function openOutlineItem(item) {
-	if (item.page == null) return
-	goToPage(item.page)
-	if (outlineOverlays()) showOutline.value = false
+	if (item.page != null) openPage(item.page)
+}
+
+function openPage(page) {
+	goToPage(page)
+	if (outlineOverlays()) panel.value = ''
+}
+
+// --- text search ---
+const MAX_HITS = 500
+const searchQuery = ref('')
+const searchResults = ref([])
+const searchInputEl = ref(null)
+const searchProgress = ref(null) // the page being searched, while a search runs
+const searchedFor = ref('')
+const pageTexts = [] // page index -> a promise of its text, read once
+let searchRun = 0
+
+const searchStatus = computed(() => {
+	if (searchProgress.value) {
+		return __('Searching… page {0} of {1}').format(searchProgress.value, numPages.value)
+	}
+	if (!searchedFor.value) return ''
+	const n = searchResults.value.length
+	if (!n) return __('No results')
+	return n >= MAX_HITS ? __('First {0} results').format(n) : __('{0} results').format(n)
+})
+
+// The search's matches, marked on each page drawn, while the search pane is open.
+function markSearch(textDiv) {
+	highlightMatches(textDiv, showSearch.value ? searchedFor.value : '')
+}
+watch([searchedFor, showSearch], () => {
+	for (const entry of editorLayers) if (entry?.textDiv) markSearch(entry.textDiv)
+})
+
+function textOf(i) {
+	pageTexts[i] ??= pdfDoc
+		.getPage(i + 1)
+		.then((page) => page.getTextContent())
+		.then(
+			(content) => pageText(content.items),
+			() => '' // an unreadable page just has no matches
+		)
+	return pageTexts[i]
+}
+
+// Opening the search pane starts reading every page's text, so most of it is
+// in by the time the query is typed. It goes on if the pane closes: what's
+// read is kept, so the next search starts from it.
+let readingTexts = false
+async function readAllTexts() {
+	if (readingTexts) return
+	readingTexts = true
+	for (let i = 0; i < numPages.value && pdfDoc; i++) {
+		await textOf(i)
+	}
+	readingTexts = false
+}
+
+async function runSearch() {
+	const run = ++searchRun
+	const query = searchQuery.value
+	searchResults.value = []
+	searchedFor.value = query.trim()
+	if (!searchedFor.value || !pdfDoc) return
+	const hits = []
+	for (let i = 0; i < numPages.value && hits.length < MAX_HITS; i++) {
+		searchProgress.value = i + 1
+		const text = await textOf(i)
+		if (run !== searchRun || disposed) return // a newer search took over
+		hits.push(...findInPage(text, query, i + 1))
+		searchResults.value = hits.slice(0, MAX_HITS)
+	}
+	searchProgress.value = null
 }
 
 // pdf.js acts on the current page's layer (to paste, to take the focus back).
@@ -2765,6 +2886,42 @@ span.pdf-toc-twisty {
 .pdf-toc-link:disabled {
 	opacity: 0.5;
 	cursor: default;
+}
+.pdf-search-form {
+	padding: 2px 2px 6px;
+}
+.pdf-search-input {
+	width: 100%;
+	padding: 4px 8px;
+	border: 1px solid var(--outline-gray-2);
+	border-radius: 6px;
+	background: var(--surface-base);
+	color: var(--ink-gray-9);
+	font: inherit;
+}
+.pdf-search-status {
+	padding: 0 6px 4px;
+	color: var(--ink-gray-5);
+	font-size: 12px;
+}
+.pdf-search-hit {
+	display: block;
+	width: 100%;
+	white-space: normal;
+	font-size: 12px;
+}
+.pdf-search-hit--active {
+	background: var(--surface-gray-2);
+}
+.pdf-search-page {
+	display: block;
+	color: var(--ink-gray-5);
+	font-size: 11px;
+}
+.pdf-search-hit mark {
+	background: var(--surface-amber-2);
+	color: inherit;
+	border-radius: 2px;
 }
 @media (max-width: 640px) {
 	.pdf-toc {
