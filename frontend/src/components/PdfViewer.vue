@@ -444,10 +444,16 @@
 				@pointerdown.capture="claimTools"
 				@dragstart="(e) => editorMode !== 'none' && e.preventDefault()"
 				:class="{
+					'pdf-scroll--opening': opening,
 					'pdf-scroll--drawing': !['none', 'highlight'].includes(editorMode),
 				}"
 				@scroll.passive="scheduleUpdate"
 			>
+				<!-- Laid out but hidden until it stands at the page it opens at. -->
+				<div v-if="opening && !loading && !error" class="pdf-status pdf-status--over">
+					<Loader2 :size="20" :stroke-width="1.5" class="pdf-spin" />
+					<span>Loading PDF…</span>
+				</div>
 				<div v-if="loading" class="pdf-status">
 					<Loader2 :size="20" :stroke-width="1.5" class="pdf-spin" />
 					<span>Loading PDF…</span>
@@ -886,6 +892,9 @@ const numPages = ref(0)
 const currentPage = ref(1)
 const scale = ref(1)
 const pageMeta = ref([]) // per-page { width, height } at scale 1
+// Until the viewer stands at the page it opens at: nothing is drawn or shown,
+// so a reader sent to a bookmark never sees the first page flash by.
+const opening = ref(true)
 
 // Heavy pdf.js objects stay out of Vue reactivity on purpose.
 let pdfjsLib = null
@@ -907,6 +916,11 @@ let editorLayers = []
 let renderTasks = [] // active RenderTask per page index
 let rendered = [] // bool per page index
 let rafId = null
+// pdf.js keeps a drawn page's instructions and images, and the worker its fonts
+// and images, until told: a page's go when it leaves the screen, the rest once
+// nothing has been drawn for this long (pdf.js's own viewer waits as long).
+const IDLE_CLEANUP_MS = 30_000
+let idleCleanupTimer = null
 let task = null // in-flight PDFDocumentLoadingTask
 
 // --- shared, ref-counted worker (multi-instance safe; terminated on last unmount) ---
@@ -985,19 +999,18 @@ async function load() {
 		if (disposed) return
 		numPages.value = pdfDoc.numPages
 
-		// Fetch each page's intrinsic size (metadata only, no render) so the
-		// continuous-scroll placeholders have correct heights up front.
-		const meta = []
-		for (let n = 1; n <= pdfDoc.numPages; n++) {
-			const page = await pdfDoc.getPage(n)
-			const vp = page.getViewport({ scale: 1 })
-			meta.push({ width: vp.width, height: vp.height })
-		}
+		// Every page sized as the first until readPageSizes() has read its own
+		// (as pdf.js's viewer does): the first page shows without waiting for all.
+		const first = (await pdfDoc.getPage(1)).getViewport({ scale: 1 })
 		if (disposed) return
-		pageMeta.value = meta
-		renderTasks = new Array(meta.length).fill(null)
-		rendered = new Array(meta.length).fill(false)
-		editorLayers = new Array(meta.length).fill(null)
+		const n = pdfDoc.numPages
+		pageMeta.value = Array.from({ length: n }, () => ({
+			width: first.width,
+			height: first.height,
+		}))
+		renderTasks = new Array(n).fill(null)
+		rendered = new Array(n).fill(false)
+		editorLayers = new Array(n).fill(null)
 
 		// Build the UIManager once the document is ready. It survives zoom and
 		// page re-rendering; only the per-page AnnotationEditorLayer cycles.
@@ -1012,6 +1025,7 @@ async function load() {
 		await nextFrame()
 		if (disposed) return
 		fitWidth()
+		const sized = readPageSizes()
 		const outlineLoaded = loadOutline()
 		// Where to open: the page this reader was last on, else the start bookmark,
 		// else the start page.
@@ -1024,11 +1038,16 @@ async function load() {
 		if (props.startDest)
 			start = (await resolveDestPage(props.startDest)) || start
 		if (start > 1) {
+			// The pages above it at their own sizes, so the jump lands on it.
+			await sized
+			if (disposed) return
 			// Let the fitted scale lay the pages out before scrolling to one.
 			await nextFrame()
 			await nextFrame()
 			if (!disposed) goToPage(start)
 		}
+		opening.value = false
+		scheduleUpdate()
 		// Only now: the page shown while loading mustn't overwrite the stored one.
 		trackPosition = true
 	} catch (e) {
@@ -1801,6 +1820,10 @@ async function renderPage(i) {
 			bw = Math.floor(viewport.width * outputScale)
 			bh = Math.floor(viewport.height * outputScale)
 		}
+		// An opaque canvas is black until pdf.js paints it: hidden till then, over
+		// the white page (as pdf.js's own viewer keeps it).
+		canvas.style.visibility = 'hidden'
+		const show = () => (canvas.style.visibility = '')
 		canvas.width = bw
 		canvas.height = bh
 		canvas.style.width = Math.floor(viewport.width) + 'px'
@@ -1818,9 +1841,16 @@ async function renderPage(i) {
 			transform:
 				outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null,
 		})
+		// A long page shows as it draws: pdf.js pauses between chunks.
+		task.onContinue = (next) => {
+			show()
+			next()
+		}
 		renderTasks[i] = task
 		await task.promise
+		show()
 		renderTasks[i] = null
+		scheduleIdleCleanup()
 		// With the canvas in place the editor layer can now overlay it.
 		if (uiManager) ensureEditorLayer(i)
 	} catch (e) {
@@ -1834,13 +1864,16 @@ async function renderPage(i) {
 	}
 }
 
-// `release`: the page has left the screen; not on a zoom, which draws it again at once.
+// `release`: also free what pdf.js kept to draw it; not on a zoom, which draws
+// it again at once.
 function clearPage(i, release = true) {
 	const task = renderTasks[i]
 	if (task) {
 		task.cancel()
 		renderTasks[i] = null
 	}
+	// pdf.js waits for a cancelled render to end before it frees anything.
+	if (release && rendered[i]) pdfDoc?.getPage(i + 1).then((page) => page.cleanup())
 	rendered[i] = false
 	const canvas = canvasEls[i]
 	if (canvas) {
@@ -1855,7 +1888,7 @@ function clearPage(i, release = true) {
 // the most-visible page as `currentPage`. Bounds memory so iOS doesn't OOM.
 function updateVisible() {
 	const el = scrollEl.value
-	if (!el || loading.value || error.value) return
+	if (!el || loading.value || error.value || opening.value) return
 	const cRect = el.getBoundingClientRect()
 	const margin = cRect.height
 	let best = { i: 0, area: -1 }
@@ -1880,6 +1913,15 @@ function updateVisible() {
 			best = { i, area: visible }
 	}
 	currentPage.value = best.i + 1
+}
+
+function scheduleIdleCleanup() {
+	clearTimeout(idleCleanupTimer)
+	idleCleanupTimer = setTimeout(() => {
+		if (disposed || !pdfDoc) return
+		// pdf.js refuses while a page draws: then after the next idle spell.
+		pdfDoc.cleanup().catch(scheduleIdleCleanup)
+	}, IDLE_CLEANUP_MS)
 }
 
 function scheduleUpdate() {
@@ -1951,13 +1993,42 @@ function zoomIn() {
 function zoomOut() {
 	setScale(scale.value * 0.8)
 }
+let fittedScale = null // the scale fitWidth() last set
 function fitWidth() {
 	const el = scrollEl.value
 	if (!el || !pageMeta.value.length) return
 	const widest = Math.max(...pageMeta.value.map((m) => m.width))
 	// leave room for scrollbar / padding
 	const avail = el.clientWidth - 24
-	if (widest > 0 && avail > 0) setScale(avail / widest)
+	if (widest > 0 && avail > 0) {
+		setScale(avail / widest)
+		fittedScale = scale.value
+	}
+}
+
+// Each page's own size, read once the first page shows. Most documents' pages
+// all match the first: then nothing changes. Else the pages take their sizes
+// at once, the reader stays where they were, and an unzoomed view is refitted.
+async function readPageSizes() {
+	const meta = []
+	try {
+		for (let n = 1; n <= pageMeta.value.length; n++) {
+			const vp = (await pdfDoc.getPage(n)).getViewport({ scale: 1 })
+			meta.push({ width: vp.width, height: vp.height })
+		}
+	} catch (e) {
+		return // closed meanwhile: pdf.js rejects once the document is destroyed
+	}
+	const old = pageMeta.value
+	const same = (m, i) => m.width === old[i].width && m.height === old[i].height
+	if (disposed || meta.every(same)) return
+	const refit = scale.value === fittedScale
+	const anchor = scaleAnchor()
+	pageMeta.value = meta
+	await nextTick()
+	restoreScaleAnchor(anchor)
+	if (refit) fitWidth()
+	scheduleUpdate()
 }
 
 function goToPage(n) {
@@ -2454,6 +2525,7 @@ onBeforeUnmount(() => {
 	if (rafId != null) cancelAnimationFrame(rafId)
 	if (laserRaf != null) cancelAnimationFrame(laserRaf)
 	clearTimeout(laserIdleTimer)
+	clearTimeout(idleCleanupTimer)
 	for (let i = 0; i < renderTasks.length; i++) {
 		try {
 			renderTasks[i]?.cancel()
@@ -3002,6 +3074,14 @@ p.pdf-comment-text {
 }
 .pdf-error {
 	flex-direction: column;
+}
+.pdf-status--over {
+	position: absolute;
+	inset: 0 0 auto;
+	justify-content: center;
+}
+.pdf-scroll--opening > .pdf-page {
+	visibility: hidden;
 }
 .pdf-fallback-link,
 .pdf-status a {

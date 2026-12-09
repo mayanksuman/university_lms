@@ -55,6 +55,12 @@ const state = vi.hoisted(() => ({
 	storageSet: vi.fn(),
 	storageMap: new Map<string, unknown>(),
 	saveDocument: vi.fn(async () => new Uint8Array([0x25, 0x50, 0x44, 0x46])), // "%PDF"
+	pageCleanup: vi.fn((_n: number) => true),
+	// A page's size, if not 600x800, and a hold on every page after the first.
+	pageSizes: {} as Record<number, [number, number]>,
+	laterPages: null as Promise<void> | null,
+	renderDone: null as Promise<void> | null, // a hold on every render
+	docCleanup: vi.fn(async () => {}),
 	// EventBus listeners registered on the current instance, so tests can
 	// dispatch state changes that PdfViewer responds to.
 	busListeners: new Map<string, Set<(e: unknown) => void>>(),
@@ -99,26 +105,35 @@ const pastedTextBox = () => ({
 const makePdf = () => ({
 	numPages: 3,
 	destroy: state.destroy,
-	getPage: vi.fn(async (_n: number) => ({
-		getViewport: (opts: { scale: number; dontFlip?: boolean }) => ({
-			scale: opts?.scale ?? 1,
-			width: 600 * (opts?.scale ?? 1),
-			height: 800 * (opts?.scale ?? 1),
-			clone(o: { scale: number }) {
-				return { ...this, scale: o.scale, width: 600 * o.scale, height: 800 * o.scale }
-			},
-			// PDF space has its origin at the bottom left; the viewport's is top left.
-			convertToViewportRectangle: ([x1, y1, x2, y2]: number[]) => [
-				x1,
-				800 - y1,
-				x2,
-				800 - y2,
-			],
-		}),
-		render: () => ({ promise: Promise.resolve(), cancel: state.cancel }),
-		getAnnotations: async () => state.annotations,
-		streamTextContent: () => ({}),
-	})),
+	cleanup: state.docCleanup,
+	getPage: vi.fn(async (_n: number) => {
+		if (_n > 1) await state.laterPages
+		const [w, h] = state.pageSizes[_n] ?? [600, 800]
+		return {
+			cleanup: () => state.pageCleanup(_n),
+			getViewport: (opts: { scale: number; dontFlip?: boolean }) => ({
+				scale: opts?.scale ?? 1,
+				width: w * (opts?.scale ?? 1),
+				height: h * (opts?.scale ?? 1),
+				clone(o: { scale: number }) {
+					return { ...this, scale: o.scale, width: w * o.scale, height: h * o.scale }
+				},
+				// PDF space has its origin at the bottom left; the viewport's is top left.
+				convertToViewportRectangle: ([x1, y1, x2, y2]: number[]) => [
+					x1,
+					800 - y1,
+					x2,
+					800 - y2,
+				],
+			}),
+			render: () => ({
+				promise: state.renderDone ?? Promise.resolve(),
+				cancel: state.cancel,
+			}),
+			getAnnotations: async () => state.annotations,
+			streamTextContent: () => ({}),
+		}
+	}),
 	// Every named destination points at the third page.
 	getDestination: vi.fn(async () => [{ num: 9, gen: 0 }, { name: 'Fit' }]),
 	getOutline: async () => state.outline,
@@ -328,6 +343,11 @@ beforeEach(() => {
 	state.storageSet.mockClear()
 	state.storageMap.clear()
 	state.saveDocument.mockClear()
+	state.pageCleanup.mockClear()
+	state.docCleanup.mockReset()
+	state.pageSizes = {}
+	state.laterPages = null
+	state.renderDone = null
 	state.busListeners.clear()
 	state.uiManagerArgs = []
 	state.uiManagerUpdateMode.mockClear()
@@ -413,7 +433,8 @@ async function withScaledLayout(run: () => Promise<void>) {
 		.spyOn(Element.prototype, 'getBoundingClientRect')
 		.mockImplementation(function (this: Element) {
 			const scroller = this.closest('.pdf-scroll') as HTMLElement | null
-			if (this.classList.contains('pdf-scroll')) return { top: 0, bottom: 400 } as DOMRect
+			if (this.classList.contains('pdf-scroll'))
+				return { top: 0, bottom: 400, height: 400 } as DOMRect
 			if (!this.classList.contains('pdf-page') || !scroller) return { top: 0, bottom: 0 } as DOMRect
 			const top = (this as HTMLElement).offsetTop - scroller.scrollTop
 			return { top, bottom: top + height(this) } as DOMRect
@@ -593,6 +614,55 @@ describe('PdfViewer', () => {
 		wrapper.unmount()
 	})
 
+	it('frees a page pdf.js drew once it leaves the screen, but not on a zoom', async () => {
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+			{} as unknown as CanvasRenderingContext2D,
+		)
+		await withScaledLayout(async () => {
+			const wrapper = await mountPdf() // 400px pages in a 400px scroller
+			const scroller = wrapper.find('.pdf-scroll').element as HTMLElement
+			await wrapper.find('.pdf-scroll').trigger('scroll')
+			await flushPromises()
+			const pageTop = (n: number) =>
+				(wrapper.findAll('.pdf-page')[n - 1].element as HTMLElement).offsetTop
+			expect(state.pageCleanup).not.toHaveBeenCalled()
+			scroller.scrollTop = pageTop(3) // page 1 is now over a screen away
+			await wrapper.find('.pdf-scroll').trigger('scroll')
+			await flushPromises()
+			expect(state.pageCleanup.mock.calls).toEqual([[1]])
+			state.pageCleanup.mockClear()
+			await wrapper.find('button[aria-label="Zoom in"]').trigger('click')
+			await flushPromises()
+			expect(state.pageCleanup).not.toHaveBeenCalled() // drawn again at once
+			wrapper.unmount()
+		})
+	})
+
+	it('frees the document\'s caches after 30 seconds without drawing', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+			{} as unknown as CanvasRenderingContext2D,
+		)
+		try {
+			const wrapper = await mountPdf()
+			await wrapper.find('.pdf-scroll').trigger('scroll') // draws the pages
+			await flushPromises()
+			// pdf.js refuses while a page draws: tried again after another spell.
+			state.docCleanup.mockRejectedValueOnce(new Error('Page 1 is rendering'))
+			await vi.advanceTimersByTimeAsync(29_000)
+			expect(state.docCleanup).not.toHaveBeenCalled()
+			await vi.advanceTimersByTimeAsync(1_000)
+			expect(state.docCleanup).toHaveBeenCalledTimes(1)
+			await vi.advanceTimersByTimeAsync(30_000)
+			expect(state.docCleanup).toHaveBeenCalledTimes(2)
+			await vi.advanceTimersByTimeAsync(60_000)
+			expect(state.docCleanup).toHaveBeenCalledTimes(2) // done: nothing drawn since
+			wrapper.unmount()
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
 	it('keeps the current page on screen when zooming in, out and back to fit', async () => {
 		await withScaledLayout(async () => {
 			// Fit width: 300px of room for a 600x800 page, so scale 0.5 and 400px pages.
@@ -631,6 +701,85 @@ describe('PdfViewer', () => {
 		expect(wrapper.text()).toContain('1 / 3')
 		expect(wrapper.find('.pdf-status').exists()).toBe(false)
 		wrapper.unmount()
+	})
+
+	it('shows the first page before reading every page\'s size', async () => {
+		let release = () => {}
+		state.laterPages = new Promise<void>((r) => (release = r))
+		const wrapper = await mountPdf()
+		// Pages 2 and 3 not read yet: sized as the first, and the viewer is up.
+		expect(wrapper.find('.pdf-status').exists()).toBe(false)
+		const heights = () =>
+			wrapper.findAll('.pdf-page').map((p) => (p.element as HTMLElement).style.height)
+		expect(new Set(heights()).size).toBe(1)
+		release()
+		await flushPromises()
+		expect(new Set(heights()).size).toBe(1) // all alike: nothing changes
+		wrapper.unmount()
+	})
+
+	it('opening at a later page, draws and shows nothing until it is there', async () => {
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+			{} as unknown as CanvasRenderingContext2D,
+		)
+		let release = () => {}
+		state.laterPages = new Promise<void>((r) => (release = r))
+		await withScaledLayout(async () => {
+			const wrapper = await mountPdf({ startPage: 3 })
+			const scroller = wrapper.find('.pdf-scroll')
+			const drawn = () =>
+				wrapper
+					.findAll('.pdf-page canvas')
+					.map((c) => (c.element as HTMLCanvasElement).width > 0)
+			// Waiting for the pages' sizes: page 1 would flash by here.
+			expect(scroller.classes()).toContain('pdf-scroll--opening')
+			expect(wrapper.find('.pdf-status--over').exists()).toBe(true)
+			expect(drawn()).toEqual([false, false, false])
+			release()
+			await flushPromises()
+			expect(scroller.classes()).not.toContain('pdf-scroll--opening')
+			expect(wrapper.find('.pdf-status--over').exists()).toBe(false)
+			expect(wrapper.text()).toContain('3 / 3')
+			expect(drawn()).toEqual([false, true, true]) // page 1 never drawn
+			// Each canvas shown only once drawn: an opaque one is black till then.
+			const shown = wrapper
+				.findAll('.pdf-page canvas')
+				.map((c) => (c.element as HTMLCanvasElement).style.visibility)
+			expect(shown.slice(1)).toEqual(['', ''])
+			wrapper.unmount()
+		})
+	})
+
+	it('keeps a page\'s canvas hidden until pdf.js has painted it', async () => {
+		vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+			{} as unknown as CanvasRenderingContext2D,
+		)
+		let painted = () => {}
+		state.renderDone = new Promise<void>((r) => (painted = r))
+		const wrapper = await mountPdf()
+		const canvas = wrapper.find('.pdf-page canvas').element as HTMLCanvasElement
+		expect(canvas.width).toBeGreaterThan(0) // sized, so black till painted
+		expect(canvas.style.visibility).toBe('hidden')
+		painted()
+		await flushPromises()
+		expect(canvas.style.visibility).toBe('')
+		wrapper.unmount()
+	})
+
+	it('gives each page its own size once read, refitting an unzoomed view', async () => {
+		state.pageSizes = { 2: [1000, 500] } // a wide page among tall ones
+		await withScaledLayout(async () => {
+			const wrapper = await mountPdf() // 300px of room in a 324px-wide scroller
+			await flushPromises()
+			const size = (n: number) => {
+				const s = (wrapper.findAll('.pdf-page')[n - 1].element as HTMLElement).style
+				return [s.width, s.height]
+			}
+			// Fitted to the widest page: 300 / 1000.
+			expect(size(2)).toEqual(['300px', '150px'])
+			expect(size(1)).toEqual(['180px', '240px'])
+			wrapper.unmount()
+		})
 	})
 
 	it('shows an error state with a fallback link when the PDF fails to load', async () => {
@@ -822,7 +971,6 @@ describe('PdfViewer', () => {
 			{} as unknown as CanvasRenderingContext2D,
 		)
 		const wrapper = await mountPdf({ editable: true })
-		expect(state.uiManagerUpdateParams).not.toHaveBeenCalled() // no layer yet
 		// jsdom lays nothing out, so every page counts as near the viewport.
 		await wrapper.find('.pdf-scroll').trigger('scroll')
 		await flushPromises()
