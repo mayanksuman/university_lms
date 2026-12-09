@@ -36,6 +36,7 @@
   "course",
   "column_break_hmwv",
   "question",
+  "reference_files",
   "section_break_sjti",
   "show_answer",
   "answer",
@@ -51,6 +52,13 @@
    "fieldtype": "Text Editor",
    "label": "Question",
    "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.type != 'Assignment Kit'",
+   "description": "Files students download to do the assignment: [{file_url, file_name}]. Saving attaches them to the assignment, so whoever can open it can download them.",
+   "fieldname": "reference_files",
+   "fieldtype": "JSON",
+   "label": "Reference Files"
   },
   {
    "fieldname": "type",
@@ -308,7 +316,7 @@
    "link_fieldname": "assignment"
   }
  ],
- "modified": "2026-11-06 12:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Assignment",

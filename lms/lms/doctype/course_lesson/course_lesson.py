@@ -25,6 +25,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.embeds import get_embed_config, get_rejected_embeds, is_tracked_video_block
 from lms.lms.lesson_assessments import lesson_assessment_rows
+from lms.lms.lesson_links import remove_dropped_link_files
 from lms.lms.permissions import (
 	INSTRUCTOR_FIELDS,
 	can_access_lesson,
@@ -127,6 +128,7 @@ class CourseLesson(Document):
 		self.validate_quiz_id()
 		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
 		self.restamp_removed_quizzes(placed | {self.quiz_id})
+		remove_dropped_link_files(self)  # fork: lesson_links.py
 
 	def validate_progress_recalculation(self):
 		if not self.course or not self.chapter:

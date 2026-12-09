@@ -174,7 +174,7 @@ def get_course_assets(course, lessons, instructors, evaluator):
 		assets.append(course.image)
 	for lesson in lessons:
 		for block in get_editorjs_blocks(lesson.content):
-			if block.get("type") == "upload":
+			if block.get("type") in ("upload", "attachment"):
 				url = block.get("data", {}).get("file_url")
 				assets.append(url)
 	for instructor in instructors:
@@ -1041,7 +1041,7 @@ def get_referenced_asset_urls(zip_file):
 			continue
 		lesson = read_json_from_zip(zip_file, member) or {}
 		for block in get_editorjs_blocks(lesson.get("content")):
-			if block.get("type") == "upload":
+			if block.get("type") in ("upload", "attachment"):
 				yield block.get("data", {}).get("file_url")
 
 

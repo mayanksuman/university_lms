@@ -303,6 +303,9 @@ const MANIFEST: Record<string, Privacy[]> = {
 	'components/Assignment.vue': ['private', 'private', 'private'],
 	// The base kit and the test kit: private, to the assignment (ASSIGNMENT_KIT_SPEC.md §2).
 	'components/AssignmentKitSettings.vue': ['private', 'private'],
+	// Reference files: private, then attached to the assignment on save, so only
+	// those who can open it read them (lms/lms/assignment_files.py).
+	'components/AssignmentReferenceFiles.vue': ['private'],
 	'components/Modals/JobApplicationModal.vue': ['private'],
 	// A trial admin's screenshot for Frappe support travels inside the email.
 	'components/Modals/TrialFeedbackModal.vue': ['private'],
