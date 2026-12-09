@@ -116,6 +116,9 @@ vi.mock('@/components/Layouts/pages/PageHeader.vue', () => ({
 vi.mock('@/components/Controls/BooleanSwitch.vue', () => ({
 	default: { props: ['modelValue', 'label'], template: `<div />` },
 }))
+vi.mock('@/components/AssignmentReferenceFiles.vue', () => ({
+	default: { props: ['modelValue', 'editable'], template: `<div />` },
+}))
 // The server's write answer for the assignment, read at mount.
 const authorship = vi.hoisted(() => ({ canWrite: true as boolean | null }))
 vi.mock('@/composables/useCanWrite', async () => {

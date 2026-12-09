@@ -65,6 +65,11 @@
 					minHeight="12rem"
 				/>
 			</div>
+			<AssignmentReferenceFiles
+				v-if="assignment.type !== 'Assignment Kit'"
+				v-model="assignment.reference_files"
+				:editable="canEdit"
+			/>
 			<AssignmentGradingFields
 				part="rubric"
 				:assignment="assignment"
@@ -164,6 +169,9 @@ import { defineAsyncComponent } from 'vue'
 const AssignmentKitSettings = defineAsyncComponent(() =>
 	import('@/components/AssignmentKitSettings.vue').then((m) => m.default)
 )
+const AssignmentReferenceFiles = defineAsyncComponent(() =>
+	import('@/components/AssignmentReferenceFiles.vue').then((m) => m.default)
+)
 import { gradingFields } from '@/utils/assignmentGrading'
 import { rubricProblem } from '@/utils/rubric'
 import { useRouter } from 'vue-router'
@@ -232,6 +240,7 @@ interface AssignmentFields {
 	schedule_end: string | null
 	max_marks?: number
 	passing_percentage?: number
+	reference_files?: string | null
 }
 
 const assignment = reactive<AssignmentFields>({
@@ -297,6 +306,7 @@ watch(
 		assignment.enable_scheduling = doc.enable_scheduling ? 1 : 0
 		assignment.schedule_start = doc.schedule_start || null
 		assignment.schedule_end = doc.schedule_end || null
+		if ('reference_files' in doc) assignment.reference_files = doc.reference_files
 		Object.assign(assignment, gradingFields(doc))
 	},
 	{ immediate: true }

@@ -64,6 +64,10 @@
 						v-safe-html:rich="assignment.data.question"
 						class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal"
 					></div>
+					<AssignmentReferenceFiles
+						v-if="assignment.data.type != 'Assignment Kit'"
+						:modelValue="assignment.data.reference_files"
+					/>
 					<RubricPreview :assignment="assignment.data" />
 				</div>
 
@@ -445,6 +449,9 @@ const AssignmentKitPanel = defineAsyncComponent(() =>
 const AssignmentKitReviewNotes = defineAsyncComponent(() =>
 	import('@/components/AssignmentKitReviewNotes.vue').then((m) => m.default)
 )
+const AssignmentReferenceFiles = defineAsyncComponent(() =>
+	import('@/components/AssignmentReferenceFiles.vue').then((m) => m.default)
+)
 import NextUngradedButton from '@/components/NextUngradedButton.vue'
 import PaneResizer from '@/components/PaneResizer.vue'
 import { useStorage } from '@vueuse/core'
@@ -487,6 +494,7 @@ interface AssignmentDetails extends ScheduledAssessment {
 	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video' | 'Assignment Kit'
 	max_marks?: number | null
 	passing_percentage?: number | null
+	reference_files?: string | null
 }
 
 interface SubmissionDoc {
