@@ -112,6 +112,10 @@ def ta_can_edit(row, own) -> bool:
 
 def window_for(doctype: str, name: str, member: str, now=None):
 	"""The learner's submission window (with schedule_start/schedule_end), or None if open."""
+	from lms.lms.deadline_exemption import exempts
+
+	if exempts(doctype, name, member, now):
+		return None  # an instructor reopened it for them (deadline_exemption.py)
 	batches, rows = _settings(doctype, name, member)
 	own = own_window(doctype, name)
 	if not batches:

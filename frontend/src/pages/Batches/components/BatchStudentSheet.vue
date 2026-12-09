@@ -167,6 +167,13 @@
 								<span v-if="row.pending" class="text-[12px] text-ink-gray-4">
 									{{ row.pending }}
 								</span>
+								<!-- fork: reopen a missed deadline (lms/lms/deadline_exemption.py) -->
+								<DeadlineExemptionAction
+									v-if="canRemove && row.pending && student"
+									:batch="batchName"
+									:member="student.member"
+									:row-key="row.key"
+								/>
 							</li>
 						</ul>
 					</template>
@@ -348,6 +355,7 @@ import { certificateUrl } from '@/utils/certificate'
 import type { LessonMark, SheetAction } from '@/utils/dashboard/studentSheet'
 import { useStudentReminder } from '@/composables/dashboard/useDashboard'
 import StudentMessageButton from '@/components/StudentMessageButton.vue'
+import DeadlineExemptionAction from '@/components/DeadlineExemptionAction.vue'
 import ClassAttendanceStrip from '@/pages/Batches/components/ClassAttendanceStrip.vue'
 import type { BatchState, BatchStudentDetail, StudentTrack } from '@/types'
 
