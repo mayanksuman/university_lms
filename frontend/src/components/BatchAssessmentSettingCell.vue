@@ -2,6 +2,9 @@
 	<span v-if="column === 'setting_title'" :title="title">
 		{{ title }}
 		<span class="text-ink-gray-6">· {{ typeLabel }}</span>
+		<span v-if="setting?.ungrouped?.length" class="text-ink-amber-3">
+			· {{ __('{0} without a group').format(setting.ungrouped.length) }}
+		</span>
 	</span>
 	<template v-else-if="setting">
 		<span
@@ -32,6 +35,12 @@
 			<Dialog v-model:open="open" :title="dialogTitle" size="md">
 				<div class="space-y-4 text-base" @click.stop>
 					<p class="text-sm-semibold text-ink-gray-8">{{ title }}</p>
+					<GroupsCsv
+						v-if="setting.group_work && setting.can_choose_evaluator"
+						:batch="batch"
+						:assignment="row.assessment_name"
+						:ungrouped="setting.ungrouped ?? []"
+					/>
 					<!-- A TA only moves an open assessment's close (lms/lms/batch_assessment.py). -->
 					<template v-if="setting.can_choose_evaluator">
 						<!-- Evaluators are a label: who shares the marking, and how, is theirs. -->
@@ -98,6 +107,7 @@
 							variant="solid"
 							:label="__('Save')"
 							:loading="saving"
+							:disabled="!!setting.ungrouped?.length"
 							@click="save"
 						/>
 					</div>
@@ -117,6 +127,7 @@ import { endOfDayIfNew } from '@/utils/scheduleEnd'
 import { Button, call, Dialog, FormControl, toast } from 'frappe-ui'
 import { computed, reactive, ref } from 'vue'
 import MultiLink from '@/components/Controls/MultiLink.vue'
+import GroupsCsv from '@/components/GroupsCsv.vue'
 import dayjs from '@/utils/dayjs'
 import {
 	batchAssessmentSettings,

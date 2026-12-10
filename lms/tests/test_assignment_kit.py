@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import os
@@ -150,6 +151,9 @@ class TestKitBuild(KitCase):
 			self.assertEqual(files["submit.py"], f.read())
 		config = json.loads(files[kit.CONFIG])
 		self.assertEqual(config["version"], 2)
+		self.assertEqual(
+			files[kit.CONFIG_SUM].decode().strip(), hashlib.sha256(files[kit.CONFIG]).hexdigest()
+		)
 		self.assertEqual(config["lms_assignment"], doc.name)
 		self.assertEqual(doc.kit_instruction_file, "instructions.ipynb")  # the only choice: preselected
 		self.assertEqual(

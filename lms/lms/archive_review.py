@@ -169,8 +169,11 @@ def _previewable(path: str) -> bool:
 
 
 def _readable_archive(submission: str):
+	from lms.lms.group_work import is_group_mate
+
 	doc = frappe.get_doc("LMS Assignment Submission", submission)
-	doc.check_permission("read")
+	if not is_group_mate(doc, frappe.session.user):  # a group-mate reads the group's work
+		doc.check_permission("read")
 	if (
 		frappe.db.get_value("LMS Assignment", doc.assignment, "type") != "Assignment Kit"
 		or not doc.assignment_attachment

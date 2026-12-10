@@ -45,6 +45,7 @@ SUBMISSION = "LMS Assignment Submission"
 SUBMIT_PY = os.path.join(os.path.dirname(__file__), "submit.py")
 FINGERPRINT_PY = os.path.splitext(kit_fingerprint.__file__)[0] + ".py"
 CONFIG = ".assets/config.json"
+CONFIG_SUM = ".assets/config.sum"  # submit.py warns when config.json no longer matches
 JUNK = SKIPPED_NAMES | {"__pycache__", ".ipynb_checkpoints"}
 RESERVED_TOP = (".assets", "tests")
 ANSWER_LIKE = ("solution*", "answer*", "*key*", "reference*")
@@ -308,7 +309,9 @@ def kit_content(doc, files=None, site_url: str | None = None) -> bytes:
 			zf.writestr(f"{doc.name}/submit.py", f.read())
 		with open(FINGERPRINT_PY, "rb") as f:
 			zf.writestr(f"{doc.name}/.assets/fingerprint.py", f.read())
-		zf.writestr(f"{doc.name}/{CONFIG}", json.dumps(config, indent=2))
+		text = json.dumps(config, indent=2)
+		zf.writestr(f"{doc.name}/{CONFIG}", text)
+		zf.writestr(f"{doc.name}/{CONFIG_SUM}", hashlib.sha256(text.encode()).hexdigest() + "\n")
 	return buffer.getvalue()
 
 
@@ -416,12 +419,15 @@ def _check_automatic(doc) -> None:
 		frappe.throw(_("Automatic grading needs Max Marks above 0."))
 	if doc.grading_method == "Automatic" and doc.get("use_rubric"):
 		frappe.throw(_("Automatic grading has no rubric: choose Manual + Automatic for a graded part."))
-	if doc.grading_method == "Manual + Automatic" and not 0 < flt(doc.test_marks) < flt(doc.max_marks):
+	from lms.lms.group_work import graded_max
+
+	ceiling = graded_max(doc)  # the group marks on group work
+	if doc.grading_method == "Manual + Automatic" and not 0 < flt(doc.test_marks) < ceiling:
 		frappe.throw(
 			_(
 				"The manual and automatic parts each need marks: set the automatic part's marks above 0 "
 				"and below Max Marks ({0})."
-			).format(flt(doc.max_marks))
+			).format(ceiling)
 		)
 	if not doc.test_kit:
 		frappe.throw(_("Automatic grading needs a test kit."))
@@ -534,6 +540,9 @@ def download_kit(assignment: str) -> None:
 			deduplicate=True,
 			job_id=f"rebuild-kit-{doc.name}",
 		)
+	from lms.lms.group_work import with_contribution
+
+	content = with_contribution(content, doc.name)  # group work: the captain's, with contribution.csv
 	frappe.local.response.update(filename=f"{doc.name}.zip", filecontent=content, type="download")
 
 

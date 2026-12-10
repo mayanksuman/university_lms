@@ -87,6 +87,8 @@ export const rubricProblem = (assignment: {
 	use_rubric?: number | boolean
 	max_marks?: number | null
 	rubric?: unknown
+	group_work?: number | boolean
+	max_group_marks?: number | null
 }): string | null => {
 	if (!assignment.use_rubric || !(Number(assignment.max_marks) > 0)) return null
 	const rubric = parseRubric(assignment.rubric)
@@ -107,11 +109,10 @@ export const rubricProblem = (assignment: {
 			).format(i + 1)
 	}
 	const total = rubricTotal(rubric)
-	if (total !== round(Number(assignment.max_marks)))
-		return __('The rubric must add up to {0} (now {1}).').format(
-			round(Number(assignment.max_marks)),
-			total
-		)
+	// Group work: the rubric grades the group marks (lms/lms/group_work.py).
+	const max = round(Number(assignment.group_work ? assignment.max_group_marks : assignment.max_marks))
+	if (total !== max)
+		return __('The rubric must add up to {0} (now {1}).').format(max, total)
 	return null
 }
 

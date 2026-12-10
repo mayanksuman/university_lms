@@ -24,6 +24,9 @@ export interface BatchAssessmentSetting {
 	can_edit: boolean
 	/** An instructor of the batch: only they change the evaluator. */
 	can_choose_evaluator: boolean
+	// Group work (lms/lms/group_work.py): the learners still without a group.
+	group_work?: boolean
+	ungrouped?: string[]
 }
 
 export const SETTING_COLUMNS = [

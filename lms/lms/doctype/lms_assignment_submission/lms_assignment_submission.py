@@ -130,7 +130,7 @@ class LMSAssignmentSubmission(Document):
 			frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
 
 	def enforce_member_ownership(self):
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
+		if PRIVILEGED_ROLES & set(frappe.get_roles()) or self.flags.group_save:  # fork: group_work.py
 			return
 		if self.member and self.member != frappe.session.user:
 			frappe.throw(
@@ -165,7 +165,12 @@ class LMSAssignmentSubmission(Document):
 			frappe.throw(_("A submission for {0} by {1} already exists.").format(title, self.member_name))
 
 	def validate_url(self):
-		if self.type == "URL" and not validate_url(self.answer, True, ["http", "https"]):
+		# fork: a group member's own submission holds no work (group_work.py)
+		if (
+			self.type == "URL"
+			and not (self.assignment_group and not self.answer)
+			and not validate_url(self.answer, True, ["http", "https"])
+		):
 			frappe.throw(_("Please enter a valid URL."))
 
 	def validate_status(self):

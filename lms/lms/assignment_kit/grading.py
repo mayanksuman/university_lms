@@ -341,8 +341,17 @@ def apply_result(submission: str, run: dict) -> None:
 		doc.obtained_marks = doc.auto_score
 		doc.flags.grading_action = GRADE
 		doc.flags.automatic_grade = True
+	group_flags = None
+	if doc.assignment_group:  # group work: the tests give the group marks, to every member
+		from lms.lms.group_work import tests_finished
+
+		group_flags = tests_finished(doc)
 	# nosemgrep: lms-unjustified-ignore-permissions - the scheduler records the runner's result
 	doc.save(ignore_permissions=True)
+	if group_flags is not None:
+		from lms.lms.group_work import after_tests
+
+		after_tests(doc, group_flags)
 
 
 def poll_runner() -> None:
@@ -422,11 +431,15 @@ def get_test_results(submission: str) -> dict | None:
 	test's name and outcome, never the test source, data or messages."""
 	doc = frappe.get_doc(SUBMISSION, submission)
 	doc.check_permission("read")
-	if doc.status not in GRADED or doc.auto_status != "Done":
+	work = doc
+	if doc.assignment_group:  # a group's tests ran on its work's submission (group_work.py)
+		lead = frappe.db.get_value("LMS Assignment Group", doc.assignment_group, "submission")
+		work = frappe.get_doc(SUBMISSION, lead) if lead else doc
+	if doc.status not in GRADED or work.auto_status != "Done":
 		return None
-	report = frappe.parse_json(doc.auto_report or "{}") or {}
+	report = frappe.parse_json(work.auto_report or "{}") or {}
 	return {
-		"score": doc.auto_score,
+		"score": work.auto_score,
 		"max_marks": tests_max(doc.assignment) if is_mixed(doc.assignment) else doc.max_marks,
 		"stopped": report.get("stopped", ""),
 		"tests": [{"name": t.get("name"), "outcome": t.get("outcome")} for t in report.get("tests") or []],

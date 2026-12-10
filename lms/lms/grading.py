@@ -45,6 +45,11 @@ def grade_submission(
 	`rubric_scores` ([{criterion, level, comment}]), else at `obtained_marks`. The
 	server sets Pass or Fail from the marks and the assignment's passing_percentage."""
 	doc = _submission_for_grading(submission)
+	if doc.assignment_group:  # group work: these are the group's marks (group_work.py)
+		from lms.lms.group_work import grade_group
+
+		grade_group(submission, group_marks=obtained_marks, rubric_scores=rubric_scores)
+		return _result(frappe.get_doc(SUBMISSION, submission))
 	max_marks = round_marks(frappe.db.get_value("LMS Assignment", doc.assignment, "max_marks"))
 	if max_marks <= 0:
 		frappe.throw(_("This assignment doesn't track marks. Set Pass or Fail instead."))
@@ -69,6 +74,11 @@ def grade_submission(
 def clear_evaluation(submission: str) -> dict:
 	"""Withdraw a submission's grade: Not Graded, 0 marks."""
 	doc = _submission_for_grading(submission)
+	if doc.assignment_group:  # group work: the whole group's grade
+		from lms.lms.group_work import clear_group_grading
+
+		clear_group_grading(submission)
+		return _result(frappe.get_doc(SUBMISSION, submission))
 	doc.flags.grading_action = CLEAR
 	doc.save()
 	return _result(doc)
@@ -85,6 +95,8 @@ def next_ungraded_submission(submission: str) -> str | None:
 	doc.check_permission("read")
 	filters = {"assignment": doc.assignment, "status": "Not Graded", "name": ["!=", doc.name]}
 	filters["evaluator"] = ["is", "not set"]  # Manual + Automatic: manual part graded, waiting for tests
+	if doc.assignment_group:  # group work: the next group (group_work.py)
+		filters["assignment_group"] = ["!=", doc.assignment_group]
 	batches = batches_using("LMS Assignment", doc.assignment, doc.member)
 	if batches:
 		filters["member"] = [

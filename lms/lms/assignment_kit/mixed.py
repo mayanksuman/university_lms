@@ -29,8 +29,12 @@ def is_mixed(assignment: str) -> bool:
 
 def tests_max(assignment: str) -> float:
 	"""The tests' marks: the automatic part, or all of max_marks on an Automatic kit."""
-	values = frappe.db.get_value(ASSIGNMENT, assignment, ["max_marks", "test_marks"], as_dict=True)
-	return round_marks(values.test_marks if is_mixed(assignment) else values.max_marks)
+	from lms.lms.group_work import graded_max
+
+	values = frappe.db.get_value(
+		ASSIGNMENT, assignment, ["max_marks", "test_marks", "group_work", "max_group_marks"], as_dict=True
+	)
+	return round_marks(values.test_marks) if is_mixed(assignment) else graded_max(values)
 
 
 def settle(doc, max_marks, passing_percentage) -> None:

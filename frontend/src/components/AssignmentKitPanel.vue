@@ -4,13 +4,20 @@
 			{{ closedMessage }}
 		</p>
 		<!-- Part of the brief, like reference files: downloadable after the close too. -->
-		<div class="flex flex-wrap items-center gap-2">
+		<p v-if="access.data && !access.data.can_download" class="text-p-sm text-ink-gray-7" data-testid="kit-captain-only">
+			{{
+				access.data.group
+					? __('Only your group\'s captain, {0}, can download the kit and submit it.').format(access.data.captain_name)
+					: __("You haven't been put in a group yet. Ask your instructor.")
+			}}
+		</p>
+		<div v-else class="flex flex-wrap items-center gap-2">
 			<Button variant="solid" size="sm" @click="downloadKit">
 				<template #prefix><span class="lucide-download size-4" /></template>
 				{{ __('Download kit') }}
 			</Button>
 		</div>
-		<p v-if="!closed" class="text-p-sm text-ink-gray-6">
+		<p v-if="!closed && access.data?.can_download !== false" class="text-p-sm text-ink-gray-6">
 			{{ __('Submit by running') }}
 			<code class="rounded-4 bg-surface-gray-2 px-1">python submit.py</code>
 			{{ __('inside the kit folder.') }}
@@ -85,6 +92,13 @@ const { scheduleMessage: closedMessage } = useAssessmentSchedule(
 const downloadKit = () => {
 	window.location.href = `/api/method/lms.lms.assignment_kit.kit.download_kit?assignment=${encodeURIComponent(props.assignment)}`
 }
+
+// Group work: only the captain downloads the kit (lms/lms/group_work.py).
+const access = createResource({
+	url: 'lms.lms.group_work.get_kit_access',
+	makeParams: () => ({ assignment: props.assignment }),
+	auto: true,
+})
 
 const results = createResource({
 	url: 'lms.lms.assignment_kit.grading.get_test_results',

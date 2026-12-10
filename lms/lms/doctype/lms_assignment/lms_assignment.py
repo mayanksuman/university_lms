@@ -7,6 +7,7 @@ from lms.lms.assessment_marks import round_max_marks
 from lms.lms.assignment_files import attach_assignment_files, validate_assignment_files
 from lms.lms.assignment_kit.kit import validate_kit
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
+from lms.lms.group_work import validate_group_settings
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.rubric import validate_rubric
 from lms.lms.schedule_utils import validate_schedule_fields
@@ -22,6 +23,7 @@ class LMSAssignment(RenamableAssessment, AuthoredDocument, Document):
 
 	def validate(self):
 		validate_schedule_fields(self)
+		validate_group_settings(self)  # fork: group work's max marks
 		validate_rubric(self)
 		validate_kit(self)  # fork: Assignment Kit checks and build
 		validate_assignment_files(self)  # fork: reference files
