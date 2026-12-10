@@ -169,13 +169,19 @@ def validate_batch_window(doc) -> None:
 	"""Assignment and programming exercise submission validate: a learner of a batch
 	submits only inside its window, which overrides the assessment's own (upstream's
 	check covers everyone else). Graders may work outside it."""
+	if doc.flags.get("group_save"):
+		return  # fork: group_work._hand_in checks the captain's window once, before it saves
 	doctype, field = SUBMISSIONS[doc.doctype]
-	name = doc.get(field)
+	check_batch_window(doctype, doc.get(field), doc.member)
+
+
+def check_batch_window(doctype: str, name: str, member: str) -> None:
+	"""Refuse a learner's submission outside their batch's window."""
 	if PRIVILEGED_ROLES & set(frappe.get_roles()) or not name:
 		return
-	if not batches_using(doctype, name, doc.member):
+	if not batches_using(doctype, name, member):
 		return
-	window = window_for(doctype, name, doc.member)
+	window = window_for(doctype, name, member)
 	if window:
 		title = frappe.db.get_value(doctype, name, "title")
 		assert_within_schedule(1, window.schedule_start, window.schedule_end, label=title or name)
@@ -235,6 +241,8 @@ def get_batch_assessment_settings(batch: str) -> list:
 	"""Each of the batch's assessments, in order, with its settings in this batch.
 	An instructor changes them all; a TA only an open assessment's close (`can_edit`).
 	Only an instructor chooses the evaluator (`can_choose_evaluator`)."""
+	from lms.lms.group_work import setting_summary
+
 	_check_staff(batch)
 	can_choose_evaluator = can_instruct_batch(batch)
 	rows = {
@@ -269,6 +277,7 @@ def get_batch_assessment_settings(batch: str) -> list:
 				"can_choose_evaluator": can_choose_evaluator,
 			}
 			| {field: row.get(field) for field in SETTINGS}
+			| setting_summary(batch, doctype, name)
 		)
 	return out
 
@@ -287,6 +296,9 @@ def save_batch_assessment_setting(
 	_check_staff(batch)
 	if (assessment_type, assessment_name) not in _batch_assessments(batch):
 		frappe.throw(_("That assessment is not part of this batch."))
+	from lms.lms.group_work import check_everyone_grouped
+
+	check_everyone_grouped(batch, assessment_type, assessment_name)  # group work
 	filters = {"batch": batch, "assessment_type": assessment_type, "assessment_name": assessment_name}
 	name = frappe.db.get_value(ROW, filters)
 	doc = frappe.get_doc(ROW, name) if name else frappe.new_doc(ROW)

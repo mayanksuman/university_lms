@@ -22,9 +22,14 @@ SUBMISSION = "LMS Assignment Submission"
 
 
 def is_learner_view(doc, user: str | None = None) -> bool:
-	"""The learner reading their own submission, rather than staff reviewing it."""
+	"""The learner reading their own submission, or their group's work (group_work.py),
+	rather than staff reviewing it."""
+	from lms.lms.group_work import is_group_mate
+
 	user = user or frappe.session.user
-	return doc.member == user and not PRIVILEGED_ROLES & set(frappe.get_roles(user))
+	return (doc.member == user or is_group_mate(doc, user)) and not PRIVILEGED_ROLES & set(
+		frappe.get_roles(user)
+	)
 
 
 def learner_files_open(doc) -> bool:
@@ -46,7 +51,10 @@ def file_permission(file, user: str) -> bool:
 	if file.attached_to_doctype != SUBMISSION or not file.attached_to_name:
 		return True
 	doc = frappe.db.get_value(
-		SUBMISSION, file.attached_to_name, ["assignment", "member", "assignment_attachment"], as_dict=True
+		SUBMISSION,
+		file.attached_to_name,
+		["name", "assignment", "member", "assignment_attachment", "assignment_group"],
+		as_dict=True,
 	)
 	if not doc or doc.assignment_attachment != file.file_url:
 		return True
@@ -63,7 +71,10 @@ def is_test_kit(file, user: str) -> bool:
 class SubmissionFile(File):
 	def is_downloadable(self):
 		user = frappe.session.user
-		return super().is_downloadable() and file_permission(self, user) and not is_test_kit(self, user)
+		from lms.lms.group_work import can_read_group_file
+
+		readable = super().is_downloadable() or can_read_group_file(self, user)
+		return readable and file_permission(self, user) and not is_test_kit(self, user)
 
 
 @frappe.whitelist()

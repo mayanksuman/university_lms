@@ -99,6 +99,10 @@ def apply_assignment_marks(doc) -> None:
 	obtained_marks. Not Applicable can't be set any more.
 	"""
 	ensure_not_frozen("LMS Assignment", doc.assignment, doc.member)
+	if doc.get("assignment_group"):
+		from lms.lms.group_work import apply_group_marks
+
+		return apply_group_marks(doc)  # group marks plus individual marks
 	assignment = (
 		frappe.db.get_value(
 			"LMS Assignment", doc.assignment, ["max_marks", "passing_percentage"], as_dict=True

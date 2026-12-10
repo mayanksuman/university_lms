@@ -144,6 +144,11 @@ def attach_archive(assignment: str, file_url: str, ticket: str | None = None) ->
 	if not file:
 		frappe.throw(_("Upload the archive first."), frappe.PermissionError)
 	digest = stored_sha256(file) if ticket else None
+	from lms.lms.group_work import attach_group_archive
+
+	group_work = attach_group_archive(assignment, file_url, ticket_time(ticket, assignment, digest))
+	if group_work:
+		return group_work
 	name = frappe.db.get_value(SUBMISSION, {"assignment": assignment, "member": user})
 	doc = frappe.get_doc(SUBMISSION, name) if name else frappe.new_doc(SUBMISSION)
 	doc.update({"assignment": assignment, "member": user, "assignment_attachment": file_url})

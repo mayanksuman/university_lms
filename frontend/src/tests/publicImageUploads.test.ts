@@ -306,6 +306,11 @@ const MANIFEST: Record<string, Privacy[]> = {
 	// Reference files: private, then attached to the assignment on save, so only
 	// those who can open it read them (lms/lms/assignment_files.py).
 	'components/AssignmentReferenceFiles.vue': ['private'],
+	// Link File, attached to the lesson: learners reach it through the lesson.
+	'components/AttachmentBlock.vue': ['private'],
+	// A group's work, and its grader's comments.
+	'components/GroupWork.vue': ['private', 'private'],
+	'components/GroupGrading.vue': ['undeclared'],
 	'components/Modals/JobApplicationModal.vue': ['private'],
 	// A trial admin's screenshot for Frappe support travels inside the email.
 	'components/Modals/TrialFeedbackModal.vue': ['private'],

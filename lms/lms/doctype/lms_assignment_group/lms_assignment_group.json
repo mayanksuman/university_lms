@@ -1,0 +1,132 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-10 12:00:00.000000",
+ "description": "One group of a batch's learners for a group-work assignment: its members and their declared contributions, the submission holding the group's work, and the group's marks and feedback. Written only through lms.lms.group_work.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "batch",
+  "assignment",
+  "group_name",
+  "members",
+  "section_break_work",
+  "submission",
+  "submitted_by",
+  "submitted_on",
+  "section_break_marks",
+  "group_marks",
+  "group_graded",
+  "group_rubric_scores",
+  "group_comments"
+ ],
+ "fields": [
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Batch",
+   "options": "LMS Batch",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "assignment",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Assignment",
+   "options": "LMS Assignment",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "group_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Group Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "members",
+   "fieldtype": "Table",
+   "label": "Members",
+   "options": "LMS Assignment Group Member"
+  },
+  {
+   "fieldname": "section_break_work",
+   "fieldtype": "Section Break",
+   "label": "Work"
+  },
+  {
+   "description": "The member's submission that holds the group's work: answer, file or archive, tests and annotations.",
+   "fieldname": "submission",
+   "fieldtype": "Link",
+   "label": "Work Submission",
+   "options": "LMS Assignment Submission",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Last Submitted By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Last Submitted On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_marks",
+   "fieldtype": "Section Break",
+   "label": "Group Marks"
+  },
+  {
+   "fieldname": "group_marks",
+   "fieldtype": "Float",
+   "label": "Group Marks",
+   "precision": "2"
+  },
+  {
+   "default": "0",
+   "fieldname": "group_graded",
+   "fieldtype": "Check",
+   "label": "Group Marks Given"
+  },
+  {
+   "fieldname": "group_rubric_scores",
+   "fieldtype": "JSON",
+   "label": "Group Rubric Scores"
+  },
+  {
+   "fieldname": "group_comments",
+   "fieldtype": "Text Editor",
+   "label": "Feedback to the Group"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-10 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Assignment Group",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -22,7 +22,7 @@
 			>
 				<!-- A grader saves at the foot of the grading column instead. -->
 				<ShortcutTooltip
-					v-if="canModifyAssignment && !canGradeSubmission && !scheduleBlocked && assignment.data.type != 'Assignment Kit'"
+					v-if="canModifyAssignment && !canGradeSubmission && !scheduleBlocked && assignment.data.type != 'Assignment Kit' && !assignment.data.group_work"
 					:label="saveLabel"
 					combo="Mod+S"
 				>
@@ -47,7 +47,17 @@
 				:style="archiveReview ? { '--grading-w': `${gradingWidth * 100}vw` } : undefined"
 			>
 				<ArchiveReview
-					v-if="archiveReview"
+					v-if="groupArchive"
+					:key="groupArchive.work_submission!"
+					:submission="groupArchive.work_submission!"
+					:assignment="assignment.data"
+					:resource="{ doc: { evaluator_annotations: groupArchive.evaluator_annotations } }"
+					:can-grade="false"
+					:hide-annotations="!groupArchive.result"
+					v-model:grading-open="gradingOpen"
+				/>
+				<ArchiveReview
+					v-else-if="archiveReview"
 					:submission="currentSubmission"
 					:assignment="assignment.data"
 					:resource="submissionResource"
@@ -98,7 +108,14 @@
 						</Badge>
 					</div>
 
-					<div class="space-y-3 p-3.5">
+					<!-- fork: group work, its captain submits (lms/lms/group_work.py) -->
+					<GroupWork
+						v-if="assignment.data.group_work && !canGradeSubmission"
+						:assignment-i-d="assignmentID"
+						:assignment="assignment.data"
+						@work="(data: GroupWorkData) => (groupWork = data)"
+					/>
+					<div v-else class="space-y-3 p-3.5">
 						<Alert
 							v-if="scheduleBlocked && !kitClosed"
 							theme="amber"
@@ -294,7 +311,14 @@
 							></div>
 						</div>
 
-						<div v-if="canGradeSubmission" class="space-y-4 pt-2">
+						<GroupGrading
+							v-if="canGradeSubmission && assignment.data.group_work"
+							:assignment-i-d="assignmentID"
+							:submission="currentSubmission"
+							:assignment="assignment.data"
+							:lock="gradingLock"
+						/>
+						<div v-else-if="canGradeSubmission" class="space-y-4 pt-2">
 							<div class="text-sm-semibold text-ink-gray-9">
 								{{ __('Grading') }}
 							</div>
@@ -441,6 +465,7 @@ import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.v
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
 import ArchiveReview from '@/components/ArchiveReview.vue'
+import type { GroupWorkData } from '@/components/GroupWork.vue'
 import { defineAsyncComponent } from 'vue'
 // Assignment Kit (ASSIGNMENT_KIT_SPEC.md): loaded only for that type.
 const AssignmentKitPanel = defineAsyncComponent(() =>
@@ -449,6 +474,8 @@ const AssignmentKitPanel = defineAsyncComponent(() =>
 const AssignmentKitReviewNotes = defineAsyncComponent(() =>
 	import('@/components/AssignmentKitReviewNotes.vue').then((m) => m.default)
 )
+const GroupWork = defineAsyncComponent(() => import('@/components/GroupWork.vue'))
+const GroupGrading = defineAsyncComponent(() => import('@/components/GroupGrading.vue'))
 const AssignmentReferenceFiles = defineAsyncComponent(() =>
 	import('@/components/AssignmentReferenceFiles.vue').then((m) => m.default)
 )
@@ -495,6 +522,8 @@ interface AssignmentDetails extends ScheduledAssessment {
 	max_marks?: number | null
 	passing_percentage?: number | null
 	reference_files?: string | null
+	group_work?: number
+	max_group_marks?: number | null
 }
 
 interface SubmissionDoc {
@@ -822,12 +851,27 @@ const gradingOpen = ref(true)
 // Its width as a fraction of the screen (PaneResizer), kept across submissions.
 const gradingWidth = useStorage('lms-archive-grading-width', 0.16)
 
+// fork: a group member's kit work is on the group's submission, not their own: it
+// gets the same review, read-only. GroupWork fetches it and reports it here.
+const groupWork = ref<GroupWorkData | null>(null)
+const groupArchive = computed(() => {
+	const work = groupWork.value
+	return assignment.data?.type === 'Assignment Kit' &&
+		!props.embedded &&
+		work?.attachment &&
+		work.work_submission &&
+		work.work_submission !== currentSubmission.value
+		? work
+		: null
+})
+
 // A saved Assignment Kit submission is reviewed file by file (ArchiveReview), outside a lesson.
 const archiveReview = computed(
 	() =>
-		assignment.data?.type === 'Assignment Kit' &&
-		!!submissionDoc.value?.assignment_attachment &&
-		!props.embedded
+		!!groupArchive.value ||
+		(assignment.data?.type === 'Assignment Kit' &&
+			!!submissionDoc.value?.assignment_attachment &&
+			!props.embedded)
 )
 
 // fork: a closed Assignment Kit says so in its own panel (AssignmentKitPanel).

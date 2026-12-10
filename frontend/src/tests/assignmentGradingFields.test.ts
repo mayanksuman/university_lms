@@ -28,7 +28,9 @@ const mountWith = (assignment: Record<string, unknown>) =>
 	mount(AssignmentGradingFields, {
 		props: { assignment },
 		global: {
+			mocks: { __: (s: string) => s },
 			stubs: {
+				BooleanSwitch: true,
 				MaxMarksInput: input('max'),
 				PassingPercentageInput: input('passing'),
 				RubricBuilder: true,

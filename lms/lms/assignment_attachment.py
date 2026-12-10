@@ -140,6 +140,8 @@ def validate_attachment_type(doc) -> None:
 	"""
 	if not doc.has_value_changed("assignment_attachment"):
 		return
+	if doc.is_new() and not doc.assignment_attachment:
+		return  # sets no file: e.g. a group-mate's submission, made when their captain submits
 	kind = frappe.db.get_value("LMS Assignment", doc.assignment, "type")
 	if kind == "Assignment Kit":
 		submit_py_only(doc)

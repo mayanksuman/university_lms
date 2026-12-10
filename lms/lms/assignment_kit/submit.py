@@ -82,6 +82,7 @@ import requests  # noqa: E402
 
 # --- GLOBALS ---
 CONFIG_FILE = ".assets/config.json"
+CONFIG_SUM_FILE = ".assets/config.sum"  # config.json as downloaded, digested
 MANIFEST_FILE = ".assets/manifest.json"  # packed into the archive
 STATE_FILE = ".assets/.last_pack.json"  # local only, never packed
 TICKET_FILE = ".assets/.ticket.json"  # local only, never packed
@@ -371,7 +372,23 @@ def load_config():
 		raise FrappeError(f"{CONFIG_FILE} names files that cannot be packed safely: {bad}. {OUT_OF_DATE}")
 	if not pathlib.Path(FINGERPRINT_FILE).is_file():
 		raise FrappeError(f"{FINGERPRINT_FILE} is missing. {OUT_OF_DATE}")
+	warn_if_config_changed()
 	return config
+
+
+def warn_if_config_changed():
+	"""Like fingerprint.py's check: a warning only, since the server never trusts this
+	copy. Kits built before config.sum have none and are not checked."""
+	try:
+		with open(CONFIG_SUM_FILE, encoding="utf-8") as f:
+			expected = f.read().strip()
+	except OSError:
+		return
+	if get_file_hash(CONFIG_FILE) != expected:
+		print(
+			f"⚠️  {CONFIG_FILE} was modified since the kit was downloaded. "
+			"Download the kit again if the upload is refused."
+		)
 
 
 def packable(path):
@@ -776,6 +793,63 @@ def pack_submission_archive(config, user, fingerprint):
 	return archive_name
 
 
+def read_contribution_rows(path):
+	"""contribution.csv's rows after its header, as [roll_number, name, contribution]."""
+	import csv
+
+	with open(path, newline="", encoding="utf-8-sig") as f:
+		rows = [row for row in csv.reader(f) if any(cell.strip() for cell in row)]
+	if not rows or [c.strip() for c in rows[0]] != ["roll_number", "name", "contribution"]:
+		raise FrappeError(f"{path} is missing or damaged: download the kit again.")
+	return [[c.strip() for c in (row + ["", "", ""])[:3]] for row in rows[1:]]
+
+
+def check_contributions(site, config):
+	"""Group work: contribution.csv says what each member did. Stop, uploading nothing,
+	when it is missing, its members were changed, or a contribution is empty; say so
+	when it hasn't changed since the group's last submission."""
+	path = config.get("contribution_file")
+	if not path:
+		return
+	if not os.path.isfile(path):
+		raise FrappeError(f"{path} is missing: download the kit again.")
+	rows = read_contribution_rows(path)
+	state = site.call(
+		"lms.lms.group_work.get_contribution_state", post=True, assignment=config["lms_assignment"]
+	)
+	fill = f"Fill in {path}: one line for each member, saying what they did, then run submit.py again."
+	names = config.get("group_member_names") or {}  # absent in kits downloaded before it was added
+
+	def who(roll, name=""):
+		return f"{names.get(roll) or name or roll} ({roll})"
+
+	missing = [
+		who(roll) for roll in config.get("group_members") or [] if roll not in {row[0] for row in rows}
+	]
+	if missing:
+		raise FrappeError(
+			f"{fill}\n   {path} has no line for: {', '.join(missing)}. Put their lines back, "
+			"as they were in the kit, saying what they did."
+		)
+	if [row[0] for row in rows] != config.get("group_members"):
+		raise FrappeError(
+			f"Don't add, remove or change members in {path}. If your group changed, download the kit again."
+		)
+	if get_file_hash(path) == config.get("contribution_digest") and not state.get("rows"):
+		raise FrappeError(fill)
+	empty = [who(row[0], row[1]) for row in rows if not row[2]]
+	if empty:
+		raise FrappeError(f"{fill}\n   No contribution yet in {path} for: {', '.join(empty)}.")
+	if state.get("rows") and [r[2] for r in rows] == [r[2] for r in state["rows"]]:
+		print(f"📝 {path} hasn't changed since your group's last submission.")
+	elif state.get("rows"):
+		print(
+			f"📝 Your {path} replaces the one {state.get('submitted_by')} submitted on {state.get('submitted_on')}."
+		)
+	else:
+		print(f"📝 {path}: contributions for {len(rows)} members.")
+
+
 def run_submission():
 	config = load_config()
 	fingerprint = load_fingerprint(config)
@@ -783,6 +857,7 @@ def run_submission():
 	with Frappe.connect(url=config.get("lms_base_url")) as site:
 		user = site.call("frappe.auth.get_logged_user")
 		print(f"\t Logged in as {user}")
+		check_contributions(site, config)  # group work only
 		# Nothing changed since the last archive: send it again as it is, without
 		# re-running the notebook, which would change its checksum.
 		archive_name = reusable_archive(config, user)

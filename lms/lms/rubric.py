@@ -87,7 +87,9 @@ def validate_rubric(doc) -> None:
 		frappe.throw(_("Define a rubric before turning on Use a Rubric."))
 	if not doc.grade_assignment:
 		frappe.throw(_("A rubric needs a graded assignment."))
-	total, max_marks = rubric_total(rubric), round_marks(doc.max_marks)
+	from lms.lms.group_work import graded_max
+
+	total, max_marks = rubric_total(rubric), graded_max(doc)  # fork: group marks on group work
 	if doc.get("type") == "Assignment Kit" and doc.get("grading_method") == "Manual + Automatic":
 		manual = round_marks(max_marks - (doc.get("test_marks") or 0))  # assignment_kit/mixed.py
 		if total != manual:
