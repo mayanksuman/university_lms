@@ -34,6 +34,7 @@ from lms.lms.permissions import (
 	get_locked_lessons,
 	unplaceable_assessments,
 )
+from lms.lms.submission_batch import mine
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	compute_locked_lessons,
@@ -961,7 +962,7 @@ def is_open_ended_quiz(quiz: str) -> bool:
 
 
 def quiz_meets_rule(quiz: str, member: str, rule: str) -> bool:
-	filters = {"quiz": quiz, "member": member}
+	filters = mine("LMS Quiz", quiz, member)  # fork: the current batch's (submission_batch.py)
 	if rule == "Passed":
 		passing_percentage = frappe.db.get_value("LMS Quiz", quiz, "passing_percentage")
 		filters["percentage"] = [">=", passing_percentage]
@@ -1060,7 +1061,7 @@ def get_programming_exercise_progress(
 	}
 	return all(
 		submission_meets_rule(
-			"LMS Programming Exercise Submission", {"exercise": exercise, "member": member}, rule
+			"LMS Programming Exercise Submission", mine("LMS Programming Exercise", exercise, member), rule
 		)
 		for exercise in exercises
 		if exercise
@@ -1085,7 +1086,7 @@ def get_assignment_progress(lesson: str, member: str | None = None, rule: str | 
 
 	for assignment in assignments:
 		if not submission_meets_rule(
-			"LMS Assignment Submission", {"assignment": assignment, "member": member}, rule
+			"LMS Assignment Submission", mine("LMS Assignment", assignment, member), rule
 		):
 			return False
 	return True

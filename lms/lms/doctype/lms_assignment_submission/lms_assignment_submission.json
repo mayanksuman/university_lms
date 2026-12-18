@@ -13,6 +13,7 @@
   "column_break_3",
   "member",
   "member_name",
+  "batch",
   "assignment_group",
   "evaluator",
   "evaluator_name",
@@ -83,6 +84,16 @@
    "in_standard_filter": 1,
    "label": "Member Name",
    "read_only": 1
+  },
+  {
+   "description": "The batch the submission was made in, set when it is created.",
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Batch",
+   "options": "LMS Batch",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "description": "Group work: the member's group (lms/lms/group_work.py). Its work lives on the group's Work Submission.",

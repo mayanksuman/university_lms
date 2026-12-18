@@ -119,7 +119,9 @@ class TestBatchCourseEvaluatorQuizScope(BatchFixtures):
 			for sub in (self.mine, self.not_in_batch, self.other_batch_sub)
 			if frappe.has_permission("LMS Quiz Submission", "read", sub, user=self.evaluator.name)
 		}
-		self.assertEqual(read, {self.mine.name})
+		# fork: no batch lists this quiz and it is marked automatically, so its work is in no
+		# batch and no TA reads it (submission_batch.narrow_permission).
+		self.assertEqual(read, set())
 
 	def test_the_list_matches_the_doc_check_for_every_caller(self):
 		subs = (self.mine, self.not_in_batch, self.other_batch_sub)
@@ -133,7 +135,7 @@ class TestBatchCourseEvaluatorQuizScope(BatchFixtures):
 					)
 
 	def test_the_other_batch_evaluator_reads_only_their_own_student(self):
-		self.assertTrue(
+		self.assertFalse(
 			frappe.has_permission(
 				"LMS Quiz Submission", "read", self.other_batch_sub, user=self.other_evaluator.name
 			)

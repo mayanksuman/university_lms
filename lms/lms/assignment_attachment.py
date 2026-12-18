@@ -28,7 +28,7 @@ from frappe import _
 from frappe.core.api.file import get_max_file_size
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 
-from lms.lms.submission_grace import assert_open, check_archive_assignment, ticket_time
+from lms.lms.submission_grace import assert_open, check_archive_assignment, stop_if_replaced, ticket_time
 from lms.lms.utils import PRIVILEGED_ROLES
 
 
@@ -160,12 +160,12 @@ def validate_attachment_type(doc) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
-def upload_compressed_file(assignment: str, ticket: str | None = None) -> dict:
+def upload_compressed_file(assignment: str, ticket: str | None = None, batch: str | None = None) -> dict:
 	"""Save the caller's .zip, .zst or .tar.gz for an Assignment Kit they may
 	answer, as a private File of theirs; the submission then links its file_url.
 	Only while the assignment is open, or within the grace of a submit.py ticket
 	for this very archive (submission_grace.py)."""
-	check_archive_assignment(assignment)
+	check_archive_assignment(assignment, batch)
 
 	upload = frappe.request.files.get("file")
 	name = (upload.filename or "") if upload else ""
@@ -174,6 +174,8 @@ def upload_compressed_file(assignment: str, ticket: str | None = None) -> dict:
 		frappe.throw(MESSAGES["Assignment Kit"](), title=_("Wrong File Type"))
 	received = receive_upload(upload, FORMATS["Assignment Kit"][ext], MESSAGES["Assignment Kit"])
 	try:
+		# The upload took a while: a newer submit.py run may have started meanwhile.
+		stop_if_replaced(ticket, assignment)
 		assert_open(assignment, ticket_time(ticket, assignment, received.sha256))
 		file = store_upload(received, name, ext)
 	finally:

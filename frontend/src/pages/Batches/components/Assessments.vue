@@ -76,6 +76,7 @@ import { call, createResource, Button, Badge } from 'frappe-ui'
 import { computed, inject } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
+import { withBatch } from '@/composables/useSubmissionBatch'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 
@@ -247,7 +248,7 @@ const assessmentColumns = computed(() => {
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	getRowRoute: (row) => getRowRoute(row),
+	getRowRoute: (row) => withBatch(getRowRoute(row), props.batch),
 	selectable: user.data?.is_student ? false : true,
 }))
 

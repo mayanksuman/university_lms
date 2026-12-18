@@ -9,11 +9,9 @@ batch that sets open or close times overrides it for that batch's learners; one 
 sets neither leaves the assessment's window in force. Programming exercises have no
 window of their own.
 
-A submission carries no batch. Its batches are those the learner is enrolled in that
-list the assessment. A learner in two such batches gets the window that is open now,
-else the next to open, else the last to close; if either leaves it open, it is open
-to them. Their evaluator is the first one set. Its own module, so upstream files gain
-only one-line hooks.
+A submission carries the batch it was made in (lms.lms.submission_batch): its window
+and evaluators are that batch's. A learner's own pages, before they submit, get those
+of their current batch. Its own module, so upstream files gain only one-line hooks.
 """
 
 import frappe
@@ -26,6 +24,7 @@ from lms.lms.schedule_utils import (
 	enrich_schedule_payload,
 	get_schedule_block_reason,
 )
+from lms.lms.submission_batch import CURRENT, resolve
 from lms.lms.utils import PRIVILEGED_ROLES
 
 ROW = "LMS Batch Assessment Setting"
@@ -58,8 +57,10 @@ def batches_using(doctype: str, name: str, member: str | None = None) -> list[st
 	return frappe.get_all("LMS Batch Enrollment", {"member": member, "batch": ["in", batches]}, pluck="batch")
 
 
-def _settings(doctype: str, name: str, member: str) -> tuple[list, list]:
-	batches = batches_using(doctype, name, member)
+def _settings(doctype: str, name: str, member: str, batch=CURRENT) -> tuple[list, list]:
+	"""([the batch], its setting rows) for `batch` (default: the learner's current one)."""
+	batch = resolve(doctype, name, member, batch)
+	batches = [batch] if batch else []
 	if not batches:
 		return [], []
 	rows = frappe.get_all(
@@ -110,36 +111,24 @@ def ta_can_edit(row, own) -> bool:
 	return not _closed(batch_window(row, own))
 
 
-def window_for(doctype: str, name: str, member: str, now=None):
-	"""The learner's submission window (with schedule_start/schedule_end), or None if open."""
+def window_for(doctype: str, name: str, member: str, now=None, batch=CURRENT):
+	"""The learner's submission window in `batch` (default: their current one), with
+	schedule_start/schedule_end, or None if open."""
 	from lms.lms.deadline_exemption import exempts
 
-	if exempts(doctype, name, member, now):
+	batch = resolve(doctype, name, member, batch)
+	if exempts(doctype, name, member, now, batch):
 		return None  # an instructor reopened it for them (deadline_exemption.py)
-	batches, rows = _settings(doctype, name, member)
+	batches, rows = _settings(doctype, name, member, batch)
 	own = own_window(doctype, name)
 	if not batches:
 		return own
-	by_batch = {row.batch: row for row in rows}
-	rows = [batch_window(by_batch.get(batch), own) for batch in batches]
-	if None in rows:
-		return None
-
-	def reason(row):
-		return get_schedule_block_reason(1, row.schedule_start, row.schedule_end, now=now)
-
-	for row in rows:
-		if reason(row) is None:
-			return row
-	upcoming = [row for row in rows if reason(row) == "not_started"]
-	if upcoming:
-		return min(upcoming, key=lambda row: get_datetime(row.schedule_start))
-	return max(rows, key=lambda row: get_datetime(row.schedule_end))
+	return batch_window(rows[0] if rows else None, own)
 
 
-def evaluators_for(doctype: str, name: str, member: str) -> list[str]:
-	"""The evaluators of the learner's batches for the assessment."""
-	rows = _settings(doctype, name, member)[1]
+def evaluators_for(doctype: str, name: str, member: str, batch=CURRENT) -> list[str]:
+	"""The assessment's evaluators in `batch` (default: the learner's current one)."""
+	rows = _settings(doctype, name, member, batch)[1]
 	found = evaluators_of([row.name for row in rows])
 	return list(dict.fromkeys(user for row in rows for user in found.get(row.name, [])))
 
@@ -213,16 +202,17 @@ def validate_batch_window(doc) -> None:
 	if doc.flags.get("group_save"):
 		return  # fork: group_work._hand_in checks the captain's window once, before it saves
 	doctype, field = SUBMISSIONS[doc.doctype]
-	check_batch_window(doctype, doc.get(field), doc.member)
+	check_batch_window(doctype, doc.get(field), doc.member, doc.get("batch"))
 
 
-def check_batch_window(doctype: str, name: str, member: str) -> None:
-	"""Refuse a learner's submission outside their batch's window."""
+def check_batch_window(doctype: str, name: str, member: str, batch=CURRENT) -> None:
+	"""Refuse a learner's submission outside its batch's window (default: their current batch's)."""
 	if PRIVILEGED_ROLES & set(frappe.get_roles()) or not name:
 		return
-	if not batches_using(doctype, name, member):
+	batch = resolve(doctype, name, member, batch)
+	if not batch:
 		return
-	window = window_for(doctype, name, member)
+	window = window_for(doctype, name, member, batch=batch)
 	if window:
 		title = frappe.db.get_value(doctype, name, "title")
 		assert_within_schedule(1, window.schedule_start, window.schedule_end, label=title or name)
@@ -235,7 +225,7 @@ def apply_batch_window(
 	question-media reads): the schedule fields become the window in force for the
 	session user, or for the learner whose assignment `submission` a grader opened."""
 	name = name or data.get("name")
-	member = frappe.session.user
+	member, batch = frappe.session.user, CURRENT
 	if submission and submission != "new":
 		if not isinstance(submission, str):
 			frappe.throw(_("Invalid submission."))
@@ -243,8 +233,8 @@ def apply_batch_window(
 		doc.check_permission("read")
 		if doc.assignment != name:
 			frappe.throw(_("That submission is not of this assignment."))
-		member = doc.member
-	window = window_for(doctype, name, member)
+		member, batch = doc.member, doc.batch
+	window = window_for(doctype, name, member, batch=batch)
 	data.update(
 		enable_scheduling=1 if window else 0,
 		schedule_start=window.schedule_start if window else None,
@@ -399,7 +389,15 @@ def get_assigned_evaluator(submission: str) -> str | None:
 		frappe.throw(_("Invalid submission."))
 	doc = frappe.get_doc("LMS Quiz Submission", submission)
 	doc.check_permission("read")
-	return full_names(evaluators_for(QUIZ, doc.quiz, doc.member))
+	return full_names(evaluators_for(QUIZ, doc.quiz, doc.member, doc.batch))
+
+
+def batch_graders(batch: str) -> list[str]:
+	"""Of the users who can grade, those who reach the batch's submissions: its
+	instructors, and its Graders while it isn't frozen (submission_batch.reaches_batch)."""
+	from lms.lms.submission_batch import reaches_batch
+
+	return [user for user in grader_names() if reaches_batch(batch, user)]
 
 
 def grader_names() -> list[str]:
@@ -420,11 +418,15 @@ def search_graders(
 	page_len: int = 10,
 	filters: dict | str | None = None,
 ):
-	"""search_link `query` for the evaluators picker: enabled users who can grade."""
-	frappe.only_for(list(PRIVILEGED_ROLES))
+	"""search_link `query` for the evaluators picker: for the batch's instructors (`filters`
+	names the batch), the users who can grade and reach its submissions. No one else is
+	offered: an evaluator outside the batch couldn't open its work."""
+	filters = frappe.parse_json(filters) if isinstance(filters, str) and filters.strip() else filters or {}
+	batch = filters.get("batch") if isinstance(filters, dict) else None
+	_check_instructor(batch)
 	if not isinstance(txt, str):
 		frappe.throw(_("Search text must be text."))
-	graders = grader_names()
+	graders = batch_graders(batch)
 	if not graders:
 		return []
 	return frappe.get_all(

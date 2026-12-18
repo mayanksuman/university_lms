@@ -262,7 +262,7 @@
 						<div
 							v-if="
 								currentSubmission != 'new' &&
-								!['Pass', 'Fail'].includes(submissionDoc?.status ?? '') &&
+								!graded &&
 								submissionDoc?.owner == user.data?.name
 							"
 							class="flex items-start gap-x-2"
@@ -283,7 +283,7 @@
 							</p>
 						</div>
 						<ResultHeldNotice
-							v-if="resultHeld && ['Pass', 'Fail'].includes(submissionDoc?.status ?? '')"
+							v-if="resultHeld && graded"
 						/>
 						<SubmissionMarks
 							v-if="user.data?.name == submissionDoc?.owner && !resultHeld"
@@ -483,6 +483,7 @@ import NextUngradedButton from '@/components/NextUngradedButton.vue'
 import PaneResizer from '@/components/PaneResizer.vue'
 import { useStorage } from '@vueuse/core'
 import { useSubmissionFilesClosed } from '@/composables/useSubmissionFilesClosed'
+import { submissionBatch } from '@/composables/useSubmissionBatch'
 import AssignedEvaluatorLabel from '@/components/AssignedEvaluatorLabel.vue'
 import GradingLockNotice from '@/components/GradingLockNotice.vue'
 import { useGradingLock } from '@/composables/useGradingLock'
@@ -594,6 +595,7 @@ const assignment = createResource<AssignmentDetails>({
 		name: props.assignmentID,
 		// A grader gets the window of the learner whose submission this is.
 		submission: props.submissionName,
+		batch: submissionBatch(), // fork: that batch's window
 	},
 	auto: true,
 	onSuccess() {
@@ -616,6 +618,10 @@ const submissionResource = shallowRef(
 	props.submissionName === 'new' ? null : submissionFor(props.submissionName)
 )
 const submissionDoc = computed(() => submissionResource.value?.doc ?? null)
+// 'Awaiting results': graded, and the server keeps the grade back (lms/lms/result_release.py).
+const graded = computed(() =>
+	['Pass', 'Fail', 'Awaiting results'].includes(submissionDoc.value?.status ?? '')
+)
 // A learner's marks wait for their batch to be graded (composables/useResultHold).
 const { held: resultHeld } = useResultHold({
 	type: 'LMS Assignment',
@@ -623,7 +629,7 @@ const { held: resultHeld } = useResultHold({
 	// member, not owner: staff can create a submission on a learner's behalf.
 	member: () => submissionDoc.value?.member ?? submissionDoc.value?.owner,
 	viewer: () => user.data,
-	when: () => ['Pass', 'Fail'].includes(submissionDoc.value?.status ?? ''),
+	when: () => graded.value,
 })
 
 const loadError = computed(
@@ -681,6 +687,7 @@ const addNewSubmission = () => {
 	}
 	call<{ name: string }>('frappe.client.insert', {
 		doc: doc,
+		batch: submissionBatch(), // fork
 	})
 		.then((data) => {
 			toast.success(__('Assignment submitted successfully'))
@@ -692,7 +699,10 @@ const addNewSubmission = () => {
 						assignmentID: props.assignmentID,
 						submissionName: data.name,
 					},
-					query: { fromLesson: router.currentRoute.value.query.fromLesson },
+					query: {
+						fromLesson: router.currentRoute.value.query.fromLesson,
+						batch: submissionBatch(), // fork
+					},
 				})
 			}
 			markLessonProgress()

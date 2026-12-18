@@ -84,6 +84,7 @@ def _write(batch: str, path: str, fmt: str, spreadsheet: bytes, root: str) -> No
 			{
 				"assignment": doc.name,
 				"member": ["in", members or [""]],
+				"batch": batch,
 				"assignment_attachment": ["is", "set"],
 			},
 			["member", "assignment_attachment"],
@@ -103,12 +104,12 @@ def _write(batch: str, path: str, fmt: str, spreadsheet: bytes, root: str) -> No
 					archive.add_bytes(folder + arcname, source)
 		for row in assessments:
 			if row.assessment_type == "LMS Quiz":
-				for arcname, text in quiz_files(row.assessment_name, members, users):
+				for arcname, text in quiz_files(row.assessment_name, members, users, batch):
 					archive.add_bytes(
 						f"{root}quizzes/{_file_part(row.assessment_name)}/{arcname}", text.encode()
 					)
 			elif row.assessment_type == "LMS Programming Exercise":
-				for arcname, text in exercise_files(row.assessment_name, members, users):
+				for arcname, text in exercise_files(row.assessment_name, members, users, batch):
 					archive.add_bytes(
 						f"{root}programming/{_file_part(row.assessment_name)}/{arcname}", text.encode()
 					)
@@ -152,13 +153,13 @@ def _plain(html: str | None) -> str:
 	return html2text(html, wrap=False).strip()
 
 
-def quiz_files(quiz: str, members: list, users: dict):
-	"""(file name, Markdown) for every attempt of every member, numbered in submission order."""
+def quiz_files(quiz: str, members: list, users: dict, batch: str):
+	"""(file name, Markdown) for every attempt of every member in `batch`, numbered in submission order."""
 	title = frappe.db.get_value("LMS Quiz", quiz, "title") or quiz
-	best = {member: row.name for member, row in best_quiz_attempts(quiz, members).items()}
+	best = {member: row.name for member, row in best_quiz_attempts(quiz, members, batch).items()}
 	attempts = frappe.get_all(
 		"LMS Quiz Submission",
-		{"quiz": quiz, "member": ["in", members or [""]]},
+		{"quiz": quiz, "member": ["in", members or [""]], "batch": batch},
 		["name", "member"],
 		order_by="creation",
 	)
@@ -208,14 +209,14 @@ def quiz_markdown(doc, title: str, student: str, n: int, total: int, counted: bo
 	return "\n".join(lines) + "\n"
 
 
-def exercise_files(exercise: str, members: list, users: dict):
+def exercise_files(exercise: str, members: list, users: dict, batch: str):
 	"""(file name, text): the results as Markdown and the code exactly as it ran, per submission."""
 	ex = frappe.get_doc("LMS Programming Exercise", exercise)
 	ext = CODE_EXTENSIONS.get((ex.language or "").lower(), "txt")
 	hidden = [bool(row.hidden) for row in ex.test_cases]
 	for name in frappe.get_all(
 		"LMS Programming Exercise Submission",
-		{"exercise": exercise, "member": ["in", members or [""]]},
+		{"exercise": exercise, "member": ["in", members or [""]], "batch": batch},
 		pluck="name",
 		order_by="creation",
 	):

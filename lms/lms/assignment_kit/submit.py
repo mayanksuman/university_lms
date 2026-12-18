@@ -479,7 +479,7 @@ def reusable_archive(config, user):
 	return None
 
 
-def commit_archive(site, assignment, digest):
+def commit_archive(site, assignment, batch, digest):
 	"""Tell the site, before sending anything, the SHA-256 of the archive about to
 	be sent: (ticket, unchanged). While the assignment is open the site answers
 	with a ticket that lets this very archive arrive up to 30 minutes later, so
@@ -487,7 +487,11 @@ def commit_archive(site, assignment, digest):
 	rerun after the close can still send the same archive within those minutes."""
 	try:
 		answer = site.call(
-			"lms.lms.submission_grace.commit_archive", post=True, assignment=assignment, digest=digest
+			"lms.lms.submission_grace.commit_archive",
+			post=True,
+			assignment=assignment,
+			batch=batch,
+			digest=digest,
 		)
 	except LoginError:
 		raise
@@ -518,9 +522,11 @@ def upload_submission(site, config, archive_name):
 	transfer that corrupted the file is caught and sent again; any other failure
 	keeps the archive here, and rerunning submit.py sends the very same archive."""
 	assignment = config["lms_assignment"]
+	# The batch the kit was downloaded for: the site takes the archive only for that one.
+	batch = config.get("batch") or ""
 	digest = get_file_hash(archive_name)
 	print(f"🧮 {archive_name}: {os.path.getsize(archive_name):,} bytes, sha256 {digest[:12]}...")
-	ticket, unchanged = commit_archive(site, assignment, digest)
+	ticket, unchanged = commit_archive(site, assignment, batch, digest)
 	if unchanged:
 		print("⏭️  Unchanged since your last upload. Skipping upload.")
 		return
@@ -535,6 +541,7 @@ def upload_submission(site, config, archive_name):
 			stored = site.call(
 				"lms.lms.assignment_attachment.upload_compressed_file",
 				assignment=assignment,
+				batch=batch,
 				ticket=ticket,
 				files={"file": (archive_name, f, "application/zstd")},
 			)
@@ -551,6 +558,7 @@ def upload_submission(site, config, archive_name):
 		"lms.lms.submission_grace.attach_archive",
 		post=True,
 		assignment=assignment,
+		batch=batch,
 		file_url=stored["file_url"],
 		ticket=ticket,
 	)
@@ -815,7 +823,10 @@ def check_contributions(site, config):
 		raise FrappeError(f"{path} is missing: download the kit again.")
 	rows = read_contribution_rows(path)
 	state = site.call(
-		"lms.lms.group_work.get_contribution_state", post=True, assignment=config["lms_assignment"]
+		"lms.lms.group_work.get_contribution_state",
+		post=True,
+		assignment=config["lms_assignment"],
+		batch=config.get("batch") or "",
 	)
 	fill = f"Fill in {path}: one line for each member, saying what they did, then run submit.py again."
 	names = config.get("group_member_names") or {}  # absent in kits downloaded before it was added

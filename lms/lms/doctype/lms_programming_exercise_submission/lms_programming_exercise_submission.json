@@ -13,6 +13,7 @@
   "column_break_jkjs",
   "member",
   "member_name",
+  "batch",
   "member_image",
   "section_break_onmz",
   "code",
@@ -45,6 +46,16 @@
    "fieldtype": "Data",
    "label": "Member Name",
    "read_only": 1
+  },
+  {
+   "description": "The batch the submission was made in, set when it is created.",
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Batch",
+   "options": "LMS Batch",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "status",

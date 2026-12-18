@@ -1161,6 +1161,7 @@ import { CalendarClock, CircleCheck, Lock, Timer } from 'lucide-vue-next'
 import { quizAnswerStorageKey } from '@/utils/quizStorage'
 import { useQuizAttemptOrder } from '@/composables/useQuizAttemptOrder'
 import { useResultHold } from '@/composables/useResultHold'
+import { submissionBatch } from '@/composables/useSubmissionBatch'
 import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
 import {
 	computed,
@@ -1456,6 +1457,8 @@ const sendSubmitBeacon = (reason: SubmissionReason): void => {
 			submission_reason: reason,
 		})
 		if (window.csrf_token) params.set('csrf_token', window.csrf_token)
+		const batch = submissionBatch() // fork
+		if (batch) params.set('batch', batch)
 		if (violationLog.value.length) {
 			params.set('violation_events', serialiseViolationLog(false))
 		}
@@ -1490,6 +1493,7 @@ const quiz = createResource<QuizDetails>({
 	makeParams() {
 		return {
 			quiz: props.quizName,
+			batch: submissionBatch(), // fork
 			// Lesson blocks mount outside the page's provide(), so read the URL.
 			student_view: studentViewMode(
 				router.currentRoute.value.query.studentView
@@ -1831,27 +1835,9 @@ const keepsAttempts = () =>
 	!!(quiz.data?.max_attempts || quiz.data?.show_submission_history)
 
 const attempts = createResource<QuizAttempt[]>({
-	url: 'frappe.client.get_list',
-	makeParams() {
-		return {
-			doctype: 'LMS Quiz Submission',
-			filters: {
-				member: user.data?.name,
-				quiz: quiz.data?.name,
-			},
-			fields: [
-				'name',
-				'creation',
-				'score',
-				'score_out_of',
-				'percentage',
-				'passing_percentage',
-			],
-			order_by: 'creation desc',
-			// Every attempt: numbering, the best score and attempts left count them all.
-			limit_page_length: 0,
-		}
-	},
+	// fork: every attempt, held ones without their scores (lms/lms/result_release.py).
+	url: 'lms.lms.result_release.get_my_quiz_attempts',
+	makeParams: () => ({ quiz: quiz.data?.name }),
 })
 
 // The attempts' scores wait for the learner's batch to be graded (useResultHold).
@@ -1888,6 +1874,7 @@ const quizSubmission = createResource<QuizSubmissionResult>({
 			violation_count: values?.violation_count ?? violationCount.value,
 			submission_reason: values?.submission_reason ?? 'manual',
 			violation_events: serialiseViolationLog(),
+			batch: submissionBatch(),
 		}
 	},
 })

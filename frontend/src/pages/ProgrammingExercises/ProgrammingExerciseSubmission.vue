@@ -115,6 +115,7 @@ import { markLessonProgress } from '@/utils/markLessonProgress'
 import { provideStudentView } from '@/composables/useStudentView'
 import type { UserResource } from '@/composables/useStudentView'
 import { useExerciseDraft } from '@/composables/useExerciseDraft'
+import { submissionBatch, withBatch } from '@/composables/useSubmissionBatch'
 import {
 	loadLiveCode,
 	runLiveCode,
@@ -605,6 +606,7 @@ const createSubmission = async () => {
 		exercise: props.exerciseID,
 		submission: submissionID.value,
 		code: code.value,
+		batch: submissionBatch(),
 	})
 		.then(async (name) => {
 			clearDraft()
@@ -614,6 +616,7 @@ const createSubmission = async () => {
 				router.push({
 					name: 'ProgrammingExerciseSubmission',
 					params: { exerciseID: props.exerciseID, submissionID: name },
+					query: withBatch({}, submissionBatch()).query,
 				})
 			}
 			await fetchSubmission(name)

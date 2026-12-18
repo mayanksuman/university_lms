@@ -185,7 +185,12 @@ def _remind(row, now: datetime) -> None:
 	doctype, field, pending = PENDING[row.assessment_type][:3]
 	ungraded = frappe.get_all(
 		doctype,
-		filters={field: row.assessment_name, "member": ["in", members or [""]], **pending},
+		filters={
+			field: row.assessment_name,
+			"member": ["in", members or [""]],
+			"batch": row.batch,
+			**pending,
+		},
 		fields=["name", "member", "member_name"],
 		order_by="creation asc",
 	)

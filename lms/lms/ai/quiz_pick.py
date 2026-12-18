@@ -54,7 +54,10 @@ def forget(quiz: str) -> None:
 
 def _key(quiz: str, member: str) -> str:
 	# One pick per attempt: a new submission starts the next attempt with a fresh pick.
-	attempt = frappe.db.count("LMS Quiz Submission", {"quiz": quiz, "member": member})
+	from lms.lms.submission_batch import mine
+
+	# fork: attempts in the learner's current batch (submission_batch.py)
+	attempt = frappe.db.count("LMS Quiz Submission", mine("LMS Quiz", quiz, member))
 	return f"lms:quiz-pick:{quiz}:{member}:{attempt}"
 
 

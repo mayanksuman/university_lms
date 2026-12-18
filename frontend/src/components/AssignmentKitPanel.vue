@@ -70,6 +70,7 @@ import {
 	useAssessmentSchedule,
 	type ScheduledAssessment,
 } from '@/composables/useAssessmentSchedule'
+import { submissionBatch } from '@/composables/useSubmissionBatch'
 
 const props = defineProps<{
 	assignment: string
@@ -90,13 +91,21 @@ const { scheduleMessage: closedMessage } = useAssessmentSchedule(
 )
 
 const downloadKit = () => {
-	window.location.href = `/api/method/lms.lms.assignment_kit.kit.download_kit?assignment=${encodeURIComponent(props.assignment)}`
+	// The kit is for this batch: submit.py hands in to it alone.
+	const batch = submissionBatch()
+	const kit =
+		`assignment=${encodeURIComponent(props.assignment)}` +
+		(batch ? `&batch=${encodeURIComponent(batch)}` : '')
+	window.location.href = `/api/method/lms.lms.assignment_kit.kit.download_kit?${kit}`
 }
 
 // Group work: only the captain downloads the kit (lms/lms/group_work.py).
 const access = createResource({
 	url: 'lms.lms.group_work.get_kit_access',
-	makeParams: () => ({ assignment: props.assignment }),
+	makeParams: () => ({
+		assignment: props.assignment,
+		batch: submissionBatch(),
+	}),
 	auto: true,
 })
 

@@ -62,14 +62,18 @@ def locked_grader(stored, user: str) -> str | None:
 	grader = stored.get("evaluator")
 	if stored.get("status") not in GRADED or not grader or grader == user or _is_instructor(user):
 		return None
-	if _is_instructor(grader) and evaluators_for(ASSIGNMENT, stored.get("assignment"), stored.get("member")):
+	if _is_instructor(grader) and evaluators_for(
+		ASSIGNMENT, stored.get("assignment"), stored.get("member"), stored.get("batch")
+	):
 		return None
 	return grader
 
 
 def grading_opens_on(submission) -> str | None:
 	"""When grading opens, formatted, while the learner's batch window is still open; else None."""
-	window = window_for(ASSIGNMENT, submission.get("assignment"), submission.get("member"))
+	window = window_for(
+		ASSIGNMENT, submission.get("assignment"), submission.get("member"), batch=submission.get("batch")
+	)
 	end = window.schedule_end if window else None
 	if end and frappe.db.get_value(ASSIGNMENT, submission.get("assignment"), "type") == "Assignment Kit":
 		end = get_datetime(end) + GRACE  # a submit.py archive may still arrive (submission_grace.py)
@@ -185,7 +189,7 @@ def get_grading_lock(submission: str) -> dict:
 	doc.check_permission("read")
 	user = frappe.session.user
 	grader = doc.evaluator if doc.status in GRADED and doc.evaluator != user else None
-	assigned = evaluators_for(ASSIGNMENT, doc.assignment, doc.member)
+	assigned = evaluators_for(ASSIGNMENT, doc.assignment, doc.member, doc.batch)
 	return {
 		"locked": bool(locked_grader(doc, user)),
 		"grader_name": _grader_name(grader) if grader else None,

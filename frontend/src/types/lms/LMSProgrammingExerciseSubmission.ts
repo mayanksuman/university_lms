@@ -17,6 +17,8 @@ export interface LMSProgrammingExerciseSubmission {
 	member: string
 	/**	Member Name : Data	*/
 	member_name?: string
+	/**	Batch : Link - LMS Batch - The batch the submission was made in, set when it is created.	*/
+	batch?: string
 	/**	Status : Select	*/
 	status?: '' | 'Passed' | 'Failed'
 	/**	Test Cases : Table - LMS Test Case Submission	*/

@@ -38,6 +38,7 @@ class GradingLockCase(BaseTestUtils):
 			[cls.student.name],
 			f"Grading Lock Batch {cls.MAX_MARKS}",
 			cls.instructor.name,
+			graders=[cls.ta_a.name, cls.ta_b.name],
 		)
 
 	def setUp(self):

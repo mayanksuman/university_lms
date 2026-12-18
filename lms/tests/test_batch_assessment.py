@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, now_datetime
 
@@ -233,7 +235,7 @@ class TestBatchAssessment(BaseTestUtils):
 		payload = get_assignment(self.assignment, submission=mine)
 		self.assertEqual((payload["enable_scheduling"], payload["schedule_end"]), (1, ends))
 
-	def test_a_learner_in_two_batches_gets_the_open_window(self):
+	def test_a_learner_in_two_batches_gets_the_named_ones_window(self):
 		self._create_batch_enrollment(self.student_a, self.batch_b)
 		now = now_datetime()
 		set_batch_assessment(
@@ -242,7 +244,11 @@ class TestBatchAssessment(BaseTestUtils):
 		set_batch_assessment(
 			self.batch_b, self.assignment, schedule_start=add_days(now, -1), schedule_end=add_days(now, 2)
 		)
-		self.assertTrue(self._submit(self.student_a))
+		with patch("lms.lms.submission_batch._request_hint", lambda: self.batch_a):
+			with self.assertRaisesRegex(frappe.ValidationError, "has ended"):
+				self._submit(self.student_a)
+		with patch("lms.lms.submission_batch._request_hint", lambda: self.batch_b):
+			self.assertTrue(self._submit(self.student_a))
 
 	def test_a_batch_window_overrides_the_assignments_own(self):
 		ended = add_days(now_datetime(), -1)
@@ -264,13 +270,17 @@ class TestBatchAssessment(BaseTestUtils):
 
 	def test_the_picker_lists_only_users_who_can_grade(self):
 		frappe.set_user(self.instructor)
-		names = [row[0] for row in search_graders("User", "ba.", page_len=50)]
+		batch = {"batch": self.batch_a}
+		names = [row[0] for row in search_graders("User", "ba.", page_len=50, filters=batch)]
 		self.assertIn(self.ta, names)
 		self.assertIn(self.instructor, names)
 		self.assertNotIn(self.student_a, names)
-		frappe.set_user(self.student_a)
-		with self.assertRaises(frappe.PermissionError):
-			search_graders("User", "")
+		# Only those who reach the batch's work: other_ta is no Grader of it.
+		self.assertNotIn(self.other_ta, names)
+		for user in (self.student_a, self.ta, self.other_instructor):  # only its instructors search
+			frappe.set_user(user)
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				search_graders("User", "", filters=batch)
 
 	def test_only_assessments_a_person_marks_take_an_evaluator(self):
 		frappe.set_user(self.instructor)

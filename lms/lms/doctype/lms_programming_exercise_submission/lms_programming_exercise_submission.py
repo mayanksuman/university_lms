@@ -8,11 +8,13 @@ from frappe.model.document import Document
 from lms.lms.assessment_marks import apply_exercise_marks
 from lms.lms.batch_assessment import validate_batch_window
 from lms.lms.permissions import can_review_submission, is_site_administrator
+from lms.lms.submission_batch import assign_batch, narrow_permission
 from lms.lms.utils import has_moderator_role
 
 
 class LMSProgrammingExerciseSubmission(Document):
 	def validate(self):
+		assign_batch(self)  # fork: lms/lms/submission_batch.py
 		self.validate_grading_source()
 		validate_batch_window(self)
 		apply_exercise_marks(self)
@@ -31,7 +33,9 @@ class LMSProgrammingExerciseSubmission(Document):
 		if self.is_new():
 			allowed = is_site_administrator(user) or has_moderator_role(user)
 		else:
-			allowed = can_review_submission("LMS Programming Exercise", self.exercise, self.member, user=user)
+			allowed = can_review_submission(
+				"LMS Programming Exercise", self.exercise, self.member, user=user
+			) and narrow_permission(self, user)  # fork: the submission's batch (submission_batch.py)
 		if not allowed:
 			frappe.throw(
 				_("Save your code from the exercise page, which runs it and records the result."),

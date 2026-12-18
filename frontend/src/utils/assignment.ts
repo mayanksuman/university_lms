@@ -7,6 +7,7 @@ import AssessmentPlugin from '@/components/AssessmentPlugin.vue'
 import translationPlugin from '../translation'
 import { call } from 'frappe-ui'
 import router from '@/router'
+import { submissionBatch } from '@/composables/useSubmissionBatch'
 import { mountBlock, mountPreview } from '@/utils/blockMount'
 import AssessmentBlock from '@/components/Assessment/AssessmentBlock.vue'
 import AssignmentCard from '@/components/Assignment.vue'
@@ -79,6 +80,7 @@ export class Assignment {
 			}
 			call<string | null>('lms.lms.api.get_own_assignment_submission', {
 				assignment: assignment,
+				batch: submissionBatch(), // fork
 			})
 				.then(renderSubmission)
 				.catch(() => renderSubmission('new'))

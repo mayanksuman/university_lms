@@ -1299,7 +1299,9 @@ def _assessment_submission_query_conditions(doctype: str, user: str | None = Non
 	)
 	for reviewable in _reviewable_submissions(doctype, assessment_doctype, field, user):
 		condition = condition | submission.name.isin(reviewable)
-	return render_condition(Bracket(condition))
+	from lms.lms.submission_batch import narrow_query  # fork: narrowed by batch
+
+	return render_condition(Bracket(condition)) + " and " + narrow_query(doctype, user)
 
 
 def _reviewable_submissions(doctype: str, assessment_doctype: str, field: str, user: str) -> list:
@@ -1494,6 +1496,10 @@ def assessment_submission_has_permission(doc, ptype: str | None = None, user: st
 	user = user or frappe.session.user
 	if _is_unrestricted(user):
 		return True
+	from lms.lms.submission_batch import narrow_permission  # fork: narrowed by batch
+
+	if not narrow_permission(doc, user, ptype):
+		return False
 	mapping = SUBMISSION_ASSESSMENT_FIELDS.get(doc.doctype)
 	if not mapping:
 		return False
