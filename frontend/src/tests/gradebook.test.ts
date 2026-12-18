@@ -29,6 +29,7 @@ import * as XLSX from 'xlsx'
 import {
 	buildCsv,
 	buildSheets,
+	archiveWorkbook,
 	checkedFile,
 	type ExportInput,
 } from '@/utils/gradebookExport'
@@ -716,6 +717,23 @@ describe('spreadsheet export', () => {
 			// CSV can't hold a comment, but the difference is still reported.
 			const csv = await checkedFile(wrong, 'csv')
 			expect(csv.mismatches.map((m) => m.full_name)).toEqual(['Uma'])
+		})
+
+		it("builds a frozen batch's workbook: the gradebook, then the batch's record", async () => {
+			const { file, mismatches } = await archiveWorkbook(two(), [
+				{ name: 'People', rows: [['Role', 'Email'], ['Learner', 's@example.com']] },
+				{ name: 'Attendance', rows: [['Roll', 'Attended'], ['1', 3]] },
+			])
+			expect(mismatches).toEqual([])
+			const book = XLSX.read(new Uint8Array(file), { type: 'array' })
+			expect(book.SheetNames.slice(-2)).toEqual(['People', 'Attendance'])
+			expect(book.SheetNames).toContain('Gradebook')
+			expect(book.Sheets.People.B2.v).toBe('s@example.com')
+			expect(book.Sheets.Attendance.B2.v).toBe(3)
+			const formulas = Object.values(book.Sheets.Gradebook).filter(
+				(cell) => typeof cell === 'object' && (cell as { f?: string }).f
+			)
+			expect(formulas.length).toBeGreaterThan(0) // the grades are still worked out in the file
 		})
 	})
 })

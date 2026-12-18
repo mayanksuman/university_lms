@@ -188,6 +188,11 @@ def download_groups_csv(batch: str, assignment: str) -> dict:
 	"""Every learner of the batch with their group and captain as last uploaded (empty
 	the first time, and for anyone enrolled since)."""
 	_check_assignment_in_batch(batch, assignment)
+	return {"filename": f"{batch}-{assignment}-groups.csv", "content": groups_csv(batch, assignment)}
+
+
+def groups_csv(batch: str, assignment: str) -> str:
+	"""The groups CSV's text; the caller has checked who asks (also the frozen batch's archive)."""
 	placed = {
 		row.member: (group.group_name, row.captain)
 		for group in _groups(batch, assignment)
@@ -199,7 +204,7 @@ def download_groups_csv(batch: str, assignment: str) -> dict:
 	for member, user in _learners(batch).items():
 		group, captain = placed.get(member, ("", 0))
 		writer.writerow([user.roll_number or "", user.full_name or member, group, "yes" if captain else ""])
-	return {"filename": f"{batch}-{assignment}-groups.csv", "content": out.getvalue()}
+	return out.getvalue()
 
 
 def parse_groups_csv(content: str, learners: dict) -> dict:

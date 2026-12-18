@@ -252,7 +252,11 @@ def apply_batch_window(
 
 def _check_staff(batch) -> None:
 	"""The batch's staff, who see its gradebook: they read the settings; instructors change them."""
+	from lms.lms.frozen_view import hides
+
 	if not isinstance(batch, str) or not (can_author_batch(batch) or evaluator_role_reads_batch(batch)):
+		frappe.throw(_("You are not allowed to see this batch's settings."), frappe.PermissionError)
+	if hides(batch):  # a frozen batch is its instructors' only
 		frappe.throw(_("You are not allowed to see this batch's settings."), frappe.PermissionError)
 
 

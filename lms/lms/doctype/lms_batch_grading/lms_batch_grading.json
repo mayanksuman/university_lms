@@ -23,12 +23,13 @@
   "archive",
   "archive_status",
   "archive_error",
-  "archive_downloaded_on"
+  "archive_expires_on"
  ],
  "fields": [
   {
    "fieldname": "batch",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
+   "options": "LMS Batch",
    "label": "Batch",
    "reqd": 1,
    "unique": 1,
@@ -135,9 +136,10 @@
    "read_only": 1
   },
   {
-   "fieldname": "archive_downloaded_on",
+   "description": "The archive is deleted then; the batch's instructors can build it again.",
+   "fieldname": "archive_expires_on",
    "fieldtype": "Datetime",
-   "label": "Archive Last Downloaded",
+   "label": "Archive Available Until",
    "read_only": 1
   }
  ],

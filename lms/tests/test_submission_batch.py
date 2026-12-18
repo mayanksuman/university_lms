@@ -75,7 +75,8 @@ class TestSubmissionBatch(BaseTestUtils):
 		batch.start_date, batch.end_date = add_days(nowdate(), start), add_days(nowdate(), end)
 		for doctype, name in self.items:
 			batch.append("assessment", {"assessment_type": doctype, "assessment_name": name})
-		batch.set("people", [{"member": user, "role": GRADER} for user in graders])
+		for user in graders:
+			batch.append("people", {"member": user, "role": GRADER})
 		batch.flags.ignore_validate = True
 		batch.save()
 		self._create_batch_enrollment(self.learner, batch.name)
@@ -369,14 +370,15 @@ class TestSubmissionBatch(BaseTestUtils):
 			self.assertTrue(self._can_read(doc, ta))
 			self.assertIn(doc.name, self._listed(ASSIGNMENT_SUB, ta))
 
-	def test_a_learners_lists_leave_out_their_frozen_batchs_work(self):
+	def test_a_learner_loses_their_frozen_batchs_work(self):
 		earlier = self._submit(QUIZ_SUB, self.choice_quiz, batch=self.old)
 		self._freeze(self.old)
 		current = self._submit(QUIZ_SUB, self.choice_quiz)
 		listed = self._listed(QUIZ_SUB, self.learner)
 		self.assertIn(current.name, listed)
 		self.assertNotIn(earlier.name, listed)
-		self.assertTrue(self._can_read(earlier, self.learner))  # still theirs, by name
+		self.assertFalse(self._can_read(earlier, self.learner))  # not by its link either
+		self.assertTrue(self._can_read(current, self.learner))
 
 	# --- existing rows ----------------------------------------------------------------
 
@@ -387,6 +389,29 @@ class TestSubmissionBatch(BaseTestUtils):
 		frappe.db.set_value(ASSIGNMENT_SUB, doc.name, {"batch": None, "creation": add_days(nowdate(), -150)})
 		set_submission_batch.execute()
 		self.assertEqual(frappe.db.get_value(ASSIGNMENT_SUB, doc.name, "batch"), self.old)
+
+	# --- a frozen batch is over ----------------------------------------------------------
+
+	def test_a_frozen_batch_is_its_instructors_only(self):
+		from lms.lms.utils import can_view_batch, get_batches
+
+		self._freeze(self.old)
+		frappe.set_user(self.learner)
+		try:
+			self.assertFalse(can_view_batch(self.old))
+			self.assertTrue(can_view_batch(self.new))
+			listed = {b.name for b in get_batches(filters={"enrolled": 1}, limit_page_length=0)}
+			self.assertEqual(listed & {self.old, self.new}, {self.new})
+			with self.assertRaises(frappe.PermissionError):
+				gradebook.get_my_marks(self.old)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertFalse(frappe.has_permission("LMS Batch", "read", self.old, user=self.learner))
+		self.assertNotIn(self.old, self._listed("LMS Batch", self.learner))
+		self.assertFalse(frappe.has_permission("LMS Batch", "read", self.old, user=self.old_ta))
+		self.assertNotIn(self.old, self._listed("LMS Batch", self.old_ta))
+		self.assertTrue(frappe.has_permission("LMS Batch", "read", self.old, user=self.instructor))
+		self.assertIn(self.old, self._listed("LMS Batch", self.instructor))
 
 
 class TestOneAssignmentSubmissionPerBatch(BaseTestUtils):

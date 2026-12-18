@@ -47,18 +47,32 @@ def files_closed_to(doc, user: str | None = None) -> bool:
 
 def file_permission(file, user: str) -> bool:
 	"""File permission hook: a submission's file is closed to its learner once their
-	batch has ended. Every other File: no opinion (True)."""
-	if file.attached_to_doctype != SUBMISSION or not file.attached_to_name:
+	batch has ended, and to everyone but the batch's instructors once the batch the
+	work was made in is frozen (frozen_view.py). Every other File: no opinion (True).
+
+	Judged by the file's address, not by the File record asked about: Frappe serves a
+	private file when any record with its address lets the user download it, and
+	identical uploads share one address. A learner's unattached record of the same
+	bytes (an upload refused or abandoned earlier, then sent again) would otherwise keep
+	a closed submission's file open to them. Open when any submission using the
+	address is still open to the user."""
+	from lms.lms.frozen_view import hides
+
+	attached = file.attached_to_doctype == SUBMISSION and file.attached_to_name
+	if not file.file_url or not (attached or not file.attached_to_doctype):
+		return True  # attached to something else: not a submission's file
+	docs = [
+		doc
+		for doc in frappe.get_all(
+			SUBMISSION,
+			filters={"assignment_attachment": file.file_url},
+			fields=["name", "assignment", "member", "batch", "assignment_attachment", "assignment_group"],
+		)
+		if doc.assignment_attachment == file.file_url  # the collation ignores case
+	]
+	if not docs:
 		return True
-	doc = frappe.db.get_value(
-		SUBMISSION,
-		file.attached_to_name,
-		["name", "assignment", "member", "assignment_attachment", "assignment_group"],
-		as_dict=True,
-	)
-	if not doc or doc.assignment_attachment != file.file_url:
-		return True
-	return not files_closed_to(doc, user)
+	return any(not hides(doc.batch, user) and not files_closed_to(doc, user) for doc in docs)
 
 
 def is_test_kit(file, user: str) -> bool:

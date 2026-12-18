@@ -4,6 +4,7 @@ Frappe's own `File.unzip` reads only zip, drops folders and makes File records, 
 only its extraction limits (max_zip_extract_size / max_zip_extract_members) are reused.
 """
 
+import hashlib
 import io
 import os
 import re
@@ -108,29 +109,93 @@ def compress(files: list[tuple[str, bytes]], fmt: str) -> bytes:
 FILE_MODE = 0o644
 
 
+# Already compressed: a zip stores them as they are (Deflate would gain ~0-3% at most
+# of the build's CPU time).
+STORED_SUFFIXES = frozenset(
+	(
+		".7z .bz2 .docx .epub .gif .gz .jar .jpeg .jpg .mkv .mov .mp3 .mp4 .odg .odp .ods .odt "
+		".ogg .pdf .png .pptx .rar .tgz .webm .webp .whl .xlsx .xz .zip .zst"
+	).split()
+)
+# Smaller files are written again: a duplicate's record would save next to nothing.
+DEDUPE_MIN = 64 << 10
+# A .tar.zst: high level, and long-distance matching across files (students' near-identical
+# code and notebooks). One thread: worker threads gained little and held tens of MB.
+ZSTD_OPTIONS = {
+	zstd.CompressionParameter.compression_level: 19,
+	zstd.CompressionParameter.enable_long_distance_matching: 1,
+	zstd.CompressionParameter.window_log: 27,
+}
+DUPLICATES_NOTE = "_duplicates.txt"
+
+
 class ArchiveWriter:
 	"""A zip or .tar.zst written straight to `path`, one entry at a time, so neither the
-	archive nor a large source file is ever held in memory. Every entry is mode 0644."""
+	archive nor a large source file is ever held in memory. Every entry is mode 0644.
+
+	A file seen before (same bytes, at least DEDUPE_MIN) is held once: a .tar.zst links
+	it to the first copy (a hard link, extracted as a file of its own); a zip lists it in
+	_duplicates.txt in the first entry's top folder. A zip stores already-compressed files
+	as they are."""
 
 	def __init__(self, path: str, fmt: str):
 		if fmt not in ("zip", "zst"):
 			raise ValueError(fmt)
 		self.path, self.fmt = path, fmt
+		self.seen, self.duplicates, self.root = {}, [], ""
 
 	def __enter__(self):
 		if self.fmt == "zip":
 			self.archive = zipfile.ZipFile(self.path, "w", zipfile.ZIP_DEFLATED, allowZip64=True)
 		else:
-			self.archive = tarfile.open(self.path, "w|zst")
+			self.stream = zstd.ZstdFile(self.path, "w", options=ZSTD_OPTIONS)
+			self.archive = tarfile.open(fileobj=self.stream, mode="w|")
 		return self
 
 	def __exit__(self, *exc):
-		self.archive.close()
+		try:
+			if self.duplicates and not exc[0]:
+				lines = [
+					"Each file on the left is the same as the one on the right, which this archive holds.",
+					"",
+				]
+				lines += [f"{name} -> {first}" for name, first in self.duplicates]
+				self._write_bytes(self.root + DUPLICATES_NOTE, ("\n".join(lines) + "\n").encode())
+			self.archive.close()
+		finally:
+			if self.fmt == "zst":
+				self.stream.close()
+
+	def _first(self, arcname: str, digest: str | None) -> bool:
+		"""Whether this is the first copy of these bytes; a later one is listed (zip) or linked (tar)."""
+		if not self.root and "/" in arcname:
+			self.root = arcname.split("/", 1)[0] + "/"
+		if digest is None or digest not in self.seen:
+			if digest:
+				self.seen[digest] = arcname
+			return True
+		first = self.seen[digest]
+		if self.fmt == "zip":
+			self.duplicates.append((arcname, first))
+		else:
+			info = tarfile.TarInfo(arcname)
+			info.type, info.linkname, info.mtime, info.mode = tarfile.LNKTYPE, first, time.time(), FILE_MODE
+			self.archive.addfile(info)
+		return False
+
+	@staticmethod
+	def _compression(arcname: str) -> int:
+		suffix = PurePosixPath(arcname).suffix.lower()
+		return zipfile.ZIP_STORED if suffix in STORED_SUFFIXES else zipfile.ZIP_DEFLATED
 
 	def add_bytes(self, arcname: str, data: bytes) -> None:
+		if self._first(arcname, hashlib.sha256(data).hexdigest() if len(data) >= DEDUPE_MIN else None):
+			self._write_bytes(arcname, data)
+
+	def _write_bytes(self, arcname: str, data: bytes) -> None:
 		if self.fmt == "zip":
 			info = zipfile.ZipInfo(arcname, time.localtime()[:6])
-			info.external_attr, info.compress_type = (0o100000 | FILE_MODE) << 16, zipfile.ZIP_DEFLATED
+			info.external_attr, info.compress_type = (0o100000 | FILE_MODE) << 16, self._compression(arcname)
 			self.archive.writestr(info, data)
 		else:
 			info = tarfile.TarInfo(arcname)
@@ -138,10 +203,19 @@ class ArchiveWriter:
 			self.archive.addfile(info, io.BytesIO(data))
 
 	def add_file(self, arcname: str, source: str) -> None:
+		digest = None
+		if os.path.getsize(source) >= DEDUPE_MIN:
+			with open(source, "rb") as src:
+				digest = hashlib.file_digest(src, "sha256").hexdigest()
+		if not self._first(arcname, digest):
+			return
 		with open(source, "rb") as src:
 			if self.fmt == "zip":
 				info = zipfile.ZipInfo.from_file(source, arcname)
-				info.external_attr, info.compress_type = (0o100000 | FILE_MODE) << 16, zipfile.ZIP_DEFLATED
+				info.external_attr, info.compress_type = (
+					(0o100000 | FILE_MODE) << 16,
+					self._compression(arcname),
+				)
 				with self.archive.open(info, "w", force_zip64=True) as dst:
 					shutil.copyfileobj(src, dst, 1 << 20)
 			else:

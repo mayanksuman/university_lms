@@ -39,13 +39,15 @@
   },
   {
    "fieldname": "reference_doctype",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
+   "options": "DocType",
    "label": "Submission Type",
    "reqd": 1
   },
   {
    "fieldname": "reference_name",
-   "fieldtype": "Data",
+   "fieldtype": "Dynamic Link",
+   "options": "reference_doctype",
    "label": "Submission",
    "reqd": 1,
    "search_index": 1

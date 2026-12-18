@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms import batch_archive, gradebook
+from lms.lms import batch_archive, batch_record, gradebook
 from lms.lms.submission_archive import ArchiveWriter
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -276,7 +276,10 @@ class TestFreeze(GradebookTestCase):
 	def freeze(self, user=None):
 		with patch.object(frappe, "enqueue") as enqueue:
 			result = self.call(
-				user or self.instructor, "freeze_batch", fmt="zip", ods=base64.b64encode(b"ods").decode()
+				user or self.instructor,
+				"freeze_batch",
+				fmt="zip",
+				workbook=base64.b64encode(b"xlsx").decode(),
 			)
 		return result, enqueue
 
@@ -376,16 +379,16 @@ class TestFreeze(GradebookTestCase):
 
 
 class TestArchive(GradebookTestCase):
-	def build(self, fmt):
+	def build(self, fmt="zst"):
 		gradebook._grading(self.batch, create=True).save()
 		with patch.object(batch_archive, "_notify"), patch.object(frappe.db, "commit"):
 			batch_archive.build_batch_archive(
-				self.batch, fmt, base64.b64encode(b"ODS!").decode(), self.instructor
+				self.batch, fmt, base64.b64encode(b"XLSX!").decode(), self.instructor
 			)
 		grading = frappe.get_doc("LMS Batch Grading", self.batch)
 		self.assertEqual(grading.archive_status, "Ready", grading.archive_error)
 		path = gradebook.archive_path(grading.archive)
-		self.addCleanup(os.remove, path)
+		self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
 		return path
 
 	def entries(self, path):
@@ -398,32 +401,156 @@ class TestArchive(GradebookTestCase):
 		with tarfile.open(path, "r:zst") as tf:
 			return {m.name.split("/", 1)[1]: (tf.extractfile(m).read(), m.mode) for m in tf.getmembers()}
 
+	def test_people_sheet_lists_learners_and_tas(self):
+		frappe.set_user(self.instructor)
+		try:
+			sheets = {sheet["name"]: sheet["rows"] for sheet in batch_record.get_archive_sheets(self.batch)}
+		finally:
+			frappe.set_user("Administrator")
+		people = {row[2]: row[0] for row in sheets["People"][1:]}
+		self.assertEqual(people.get("Tara Assist"), "TA")
+		self.assertEqual(people.get(frappe.db.get_value("User", self.student, "full_name")), "Learner")
+
 	def test_archive_holds_every_attempt_and_code(self):
-		self.submit_quiz(self.student, (0, 0, 0))
-		self.submit_quiz(self.student, (5, 5, 0))
+		attempts = [self.submit_quiz(self.student, marks).name for marks in ((0, 0, 0), (5, 5, 0))]
 		sub = self._create_programming_exercise_submission(self.student)
 		frappe.db.set_value(sub.doctype, sub.name, "full_code", 0)
 		frappe.db.set_value("User", self.student, "roll_number", "21CS042")
 		for fmt in ("zip", "zst"):
 			with self.subTest(fmt=fmt):
-				entries = self.entries(self.build(fmt))
-				self.assertEqual(entries["gradebook.ods"][0], b"ODS!")
-				quiz = f"quizzes/{self.quiz.name}/21CS042_{self.quiz.name}_attempt-1.md"
-				self.assertNotIn("**counted**", entries[quiz][0].decode())
-				second = entries[quiz.replace("attempt-1", "attempt-2")][0].decode()
-				self.assertIn("Attempt: 2 of 2, **counted** (best attempt)", second)
-				self.assertIn("## Question 1 (Question), 5 / 5, Correct", second)
-				self.assertIn("`````text\n2 ```` # not a heading\n`````", second)
-				code = entries[f"programming/{self.exercise.name}/21CS042_{self.exercise.name}.py"][
-					0
-				].decode()
-				self.assertTrue(code.startswith('with open("stdin"'))
-				self.assertTrue(code.endswith("print(inputs[0] + 1)"))
-				md = entries[f"programming/{self.exercise.name}/21CS042_{self.exercise.name}.md"][0].decode()
-				self.assertIn("Pass/Fail only", md)
-				self.assertNotIn("print(inputs", md)
-				self.assertFalse(any(mode & 0o111 for _data, mode in entries.values()))
-				self.assertFalse(any(name.startswith(self.student2) for name in entries))
+				self.check_layout(self.entries(self.build(fmt)), attempts, sub)
+
+	def check_layout(self, entries, attempts, sub):
+		self.assertEqual(entries[f"{self.batch}.xlsx"][0], b"XLSX!")
+		# A folder per assessment, by title: what was handed in, instruction/, evaluation/.
+		quiz = f"{self.quiz.title}/21CS042_{self.quiz.name}_attempt-1.md"
+		answers = entries[quiz][0].decode()
+		self.assertIn("`````text\n2 ```` # not a heading\n`````", answers)
+		self.assertNotIn("Correct", answers)  # the marks are its evaluation
+		first, second = (
+			entries[f"{self.quiz.title}/evaluation/21CS042_{name}.md"][0].decode() for name in attempts
+		)
+		self.assertNotIn("**counted**", first)
+		self.assertIn("Attempt: 2 of 2, **counted** (best attempt)", second)
+		self.assertIn("## Question 1 (Question), 5 / 5, Correct", second)
+		self.assertIn("## Question 1", entries[f"{self.quiz.title}/instruction/instruction.md"][0].decode())
+		folder = self.exercise.title
+		code = entries[f"{folder}/21CS042_{self.exercise.name}.py"][0].decode()
+		self.assertTrue(code.startswith('with open("stdin"'))
+		self.assertTrue(code.endswith("print(inputs[0] + 1)"))
+		md = entries[f"{folder}/evaluation/21CS042_{sub.name}.md"][0].decode()
+		self.assertIn("Pass/Fail only", md)
+		self.assertNotIn("print(inputs", md)
+		self.assertIn("## Test cases", entries[f"{folder}/instruction/instruction.md"][0].decode())
+		self.assertFalse(any(mode & 0o111 for _data, mode in entries.values()))
+		self.assertFalse(any(name.startswith(self.student2) for name in entries))
+
+	def test_assignment_folder_has_instruction_and_evaluation(self):
+		"""The assignment's folder: the typed answer, instruction/ (instructions, rubric,
+		reference file, groups CSV) and evaluation/ (marks, rubric picks, comments)."""
+		from lms.tests.test_rubric import rubric
+
+		frappe.db.set_value("User", self.student, "roll_number", "21CS042")
+		ref = frappe.get_doc(
+			{"doctype": "File", "file_name": "data.csv", "content": b"x,y\n1,2\n", "is_private": 1}
+		).insert(ignore_permissions=True)
+		self.addCleanup(ref.delete, ignore_permissions=True)
+		fields = {
+			"question": "<p>Write about rivers.</p>",
+			"use_rubric": 1,
+			"group_work": 1,
+			"reference_files": frappe.as_json([{"file_url": ref.file_url, "file_name": "data.csv"}]),
+			**{k: frappe.as_json(v) for k, v in rubric(("depth", [("thin", 0), ("deep", 10)])).items()},
+		}
+		before = frappe.db.get_value("LMS Assignment", self.assignment.name, list(fields), as_dict=True)
+		frappe.db.set_value("LMS Assignment", self.assignment.name, fields)
+		self.addCleanup(frappe.db.set_value, "LMS Assignment", self.assignment.name, before)
+		sub = self.submit_assignment(self.student, "Pass", 7)
+		scores = [
+			{
+				"criterion": "depth",
+				"criterion_question": "Question depth",
+				"level_label": "deep",
+				"marks": 7,
+				"comment": "Good | sharp",
+			}
+		]
+		frappe.db.set_value(
+			sub.doctype,
+			sub.name,
+			{"comments": "<p>Well argued.</p>", "rubric_scores": frappe.as_json(scores)},
+		)
+
+		entries = self.entries(self.build())
+		folder = self.assignment.title
+		self.assertIn("My answer", entries[f"{folder}/21CS042_{self.assignment.name}_answer.md"][0].decode())
+		evaluation = entries[f"{folder}/evaluation/21CS042_{sub.name}.md"][0].decode()
+		self.assertIn("- Status: Pass", evaluation)
+		self.assertIn("- Marks: 7 / 10", evaluation)
+		self.assertIn("| Question depth | deep | 7 | Good \\| sharp |", evaluation)
+		self.assertIn("## Comments\n\nWell argued.", evaluation)
+		instruction = f"{folder}/instruction/"
+		self.assertIn("Write about rivers.", entries[instruction + "instruction.md"][0].decode())
+		self.assertIn("| deep | 10 | deep work |", entries[instruction + "rubric.md"][0].decode())
+		self.assertEqual(entries[instruction + "reference/data.csv"][0], b"x,y\n1,2\n")
+		self.assertTrue(entries[instruction + "groups.csv"][0].decode().startswith("roll_number"))
+
+	def test_assignment_kit_instruction_has_base_and_test_kits(self):
+		kits = {}
+		for field, name in (("kit_source", "base.tar.gz"), ("test_kit", "tests.zip")):
+			f = frappe.get_doc(
+				{"doctype": "File", "file_name": name, "content": name.encode(), "is_private": 1}
+			).insert(ignore_permissions=True)
+			self.addCleanup(f.delete, ignore_permissions=True)
+			kits[field] = f.file_url
+		frappe.db.set_value("LMS Assignment", self.assignment.name, {"type": "Assignment Kit", **kits})
+		errors = []
+		files = dict(
+			batch_archive.instruction_files("LMS Assignment", self.assignment.name, self.batch, errors)
+		)
+		self.assertEqual(errors, [])
+		self.assertTrue(files["base_kit.tar.gz"].endswith(".tar.gz"))  # its path on disk
+		with open(files["test_kit.zip"], "rb") as f:
+			self.assertEqual(f.read(), b"tests.zip")
+		self.assertNotIn("groups.csv", files)  # not group work
+
+	def test_ready_archive_is_emailed_and_kept_24_hours(self):
+		from frappe.utils import add_to_date, get_datetime, now_datetime
+
+		with patch.object(frappe, "sendmail") as sendmail:
+			path = self.build("zip")
+		grading = frappe.get_doc("LMS Batch Grading", self.batch)
+		left = get_datetime(grading.archive_expires_on) - now_datetime()
+		self.assertTrue(23.9 * 3600 < left.total_seconds() <= 24 * 3600)
+		mail = sendmail.call_args.kwargs
+		self.assertEqual(mail["recipients"], self.instructor)
+		self.assertIn("24 hours", mail["subject"])
+		self.assertIn("download_batch_archive?batch=", mail["args"]["download_url"])
+		body = frappe.render_template(f"lms/templates/emails/{mail['template']}.html", mail["args"])
+		self.assertIn("available for 24 hours, until", body)
+		self.assertIn(mail["args"]["download_url"], body)
+
+		frappe.set_user(self.instructor)
+		try:
+			with patch("frappe.utils.response.send_private_file") as send:
+				gradebook.download_batch_archive(self.batch)  # within the 24 hours
+			send.assert_called_once()
+			frappe.db.set_value(
+				"LMS Batch Grading", self.batch, "archive_expires_on", add_to_date(now_datetime(), minutes=-1)
+			)
+			with self.assertRaises(frappe.DoesNotExistError):
+				gradebook.download_batch_archive(self.batch)
+		finally:
+			frappe.set_user("Administrator")
+		gradebook.delete_expired_archives()
+		self.assertFalse(os.path.exists(path))
+		self.assertEqual(frappe.db.get_value("LMS Batch Grading", self.batch, "archive_status"), "Deleted")
+
+	def test_an_archive_within_its_24_hours_is_kept(self):
+		path = self.build("zip")
+		gradebook.delete_expired_archives()
+		self.assertTrue(os.path.exists(path))
+		self.assertEqual(frappe.db.get_value("LMS Batch Grading", self.batch, "archive_status"), "Ready")
 
 	def test_failure_leaves_nothing_behind(self):
 		gradebook._grading(self.batch, create=True).save()
@@ -450,7 +577,7 @@ class TestArchive(GradebookTestCase):
 			patch.object(batch_archive, "_stored_source", return_value=b"x" * 100),
 			self.assertRaises(frappe.ValidationError) as caught,
 		):
-			batch_archive._check_disk_space("/tmp/archive.zip", [(None, [sub])])
+			batch_archive._check_disk_space("/tmp/archive.tar.zst", [(None, [sub])])
 		self.assertIn("Not enough disk space", str(caught.exception))
 
 
@@ -470,13 +597,51 @@ class TestArchiveWriter(BaseTestUtils):
 				peak = tracemalloc.get_traced_memory()[1]
 				tracemalloc.stop()
 				self.assertLess(peak, 8 << 20, f"{fmt} held the file in memory")
+				self.assertEqual([mode for _data, mode in self.read(path).values()], [0o644, 0o644])
+
+	@staticmethod
+	def read(path):
+		"""{name: (bytes, mode)}; a zip's _duplicates.txt is read like any file."""
+		if path.endswith(".zip"):
+			with zipfile.ZipFile(path) as zf:
+				return {i.filename: (zf.read(i), (i.external_attr >> 16) & 0o777) for i in zf.infolist()}
+		with tarfile.open(path, "r:zst") as tf:
+			return {m.name: (tf.extractfile(m).read(), m.mode) for m in tf.getmembers()}
+
+	def test_a_repeated_file_is_held_once(self):
+		"""The same bytes under three names: one copy; a .tar.zst links the others, a zip lists them."""
+		with tempfile.TemporaryDirectory() as tmp:
+			source = os.path.join(tmp, "kit.zip")
+			data = os.urandom(1 << 20)
+			with open(source, "wb") as f:
+				f.write(data)
+			for fmt in ("zip", "zst"):
+				path = os.path.join(tmp, f"out.{fmt}")
+				with ArchiveWriter(path, fmt) as archive:
+					archive.add_file("r/a/kit.zip", source)
+					archive.add_bytes("r/b/kit.zip", data)
+					archive.add_file("r/c/kit.zip", source)
+					archive.add_bytes("r/small1", b"x")
+					archive.add_bytes("r/small2", b"x")  # too small to be worth it
+				self.assertLess(os.path.getsize(path), 1.2 * len(data), fmt)
 				if fmt == "zip":
 					with zipfile.ZipFile(path) as zf:
-						modes = [(i.external_attr >> 16) & 0o777 for i in zf.infolist()]
+						self.assertEqual(
+							zf.namelist(), ["r/a/kit.zip", "r/small1", "r/small2", "r/_duplicates.txt"]
+						)
+						self.assertEqual(zf.getinfo("r/a/kit.zip").compress_type, zipfile.ZIP_STORED)
+						self.assertEqual(zf.getinfo("r/small1").compress_type, zipfile.ZIP_DEFLATED)
+						note = zf.read("r/_duplicates.txt").decode()
+						self.assertIn("r/b/kit.zip -> r/a/kit.zip\nr/c/kit.zip -> r/a/kit.zip\n", note)
 				else:
 					with tarfile.open(path, "r:zst") as tf:
-						modes = [m.mode for m in tf.getmembers()]
-				self.assertEqual(modes, [0o644, 0o644])
+						members = {m.name: m for m in tf.getmembers()}
+						self.assertTrue(members["r/a/kit.zip"].isfile() and members["r/small2"].isfile())
+						self.assertTrue(members["r/b/kit.zip"].islnk() and members["r/c/kit.zip"].islnk())
+						self.assertEqual(members["r/c/kit.zip"].linkname, "r/a/kit.zip")
+						tf.extractall(os.path.join(tmp, "out"), filter="data")
+					with open(os.path.join(tmp, "out", "r", "b", "kit.zip"), "rb") as f:
+						self.assertEqual(f.read(), data)
 
 	def test_zip64_beyond_65535_entries(self):
 		with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:

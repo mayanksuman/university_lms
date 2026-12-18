@@ -14,6 +14,7 @@ from frappe.query_builder import Bracket
 from frappe.utils import add_days, cint, format_datetime, get_time, getdate, nowdate
 from pypika.terms import LiteralValue
 
+from lms.lms.batch_deletion import frozen_delete, is_frozen, on_batch_trash  # fork
 from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.people import PeopleTable
 from lms.lms.permissions import (
@@ -92,6 +93,7 @@ class LMSBatch(Document):
 	def on_trash(self):
 		"""Child tables (instructors, courses, timetable, legends) go with the batch itself."""
 		self.validate_no_payments()
+		on_batch_trash(self.name)  # fork: the fork's rows first; a frozen batch's everything
 		frappe.db.delete("LMS Batch Enrollment", {"batch": self.name})
 		frappe.db.delete("LMS Batch Feedback", {"batch": self.name})
 		delete_discussions("LMS Batch", self.name)
@@ -768,13 +770,22 @@ def has_permission(doc, ptype="read", user=None):
 	if "Moderator" in roles:
 		return True
 
+	from lms.lms.frozen_view import hides  # fork: a frozen batch is its staff's only
+
+	if hides(doc.name, user):
+		return False
+
 	if ptype not in ("read", "select", "print"):
 		# A new batch has no People yet; creation stays governed by the DocPerm grant.
 		# Graders and conductors read the batch; only editors change it.
 		if doc.is_new():
 			return True
 		if ptype == "delete":
-			return owns("LMS Batch", doc.name, user=user)
+			if is_frozen(doc.name):  # fork: its instructors delete a frozen batch (batch_deletion.py)
+				return frozen_delete(doc.name, user, roles)
+			# fork: instructors hold the delete right for that alone; a running batch stays upstream's
+			deleters = {"System Manager", "Batch Evaluator"}
+			return owns("LMS Batch", doc.name, user=user) and bool(deleters & set(roles))
 		return can_instruct_batch(doc.name, user=user)
 
 	if can_author_batch(doc.name, user=user):
@@ -811,4 +822,7 @@ def get_permission_query_conditions(user=None):
 	condition = Bracket(
 		(batch.published == 1) | batch.name.isin(enrolled) | authored_batch_condition(batch.name, user)
 	)
-	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	from lms.lms.frozen_view import query_condition  # fork: a frozen batch is its staff's only
+
+	sql = condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	return " and ".join(part for part in (sql, query_condition(user)) if part)

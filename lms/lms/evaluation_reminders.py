@@ -15,7 +15,7 @@ each evaluator one email with every reminder due for them in it, whatever the ba
 evaluators due the same reminders share one. When any of those is reminder 3 or later,
 the instructors of those reminders' batches, all of them, get the same email. Reminders stop for good the
 first time a check finds nothing ungraded. Only an active batch (started, not past
-its end date) is reminded about. The job runs daily (at midnight), so a reminder
+its end date, not frozen) is reminded about. The job runs daily (at midnight), so a reminder
 goes out at the first run after it is due, and each evaluator gets one email a day. Settings and state live in `LMS Batch Assessment Setting`,
 one row per assessment in a batch (lms.lms.batch_assessment); this job writes only
 the state.
@@ -153,7 +153,9 @@ def _candidates(now: datetime) -> list:
 
 
 def active_batches(batches, now: datetime) -> set[str]:
-	"""Those of `batches` that have started and are not past their end date."""
+	"""Those of `batches` that have started, are not past their end date and are not frozen."""
+	from lms.lms.submission_batch import frozen_batches
+
 	if not batches:
 		return set()
 	today = get_datetime(now).date()
@@ -163,7 +165,7 @@ def active_batches(batches, now: datetime) -> set[str]:
 			{"name": ["in", list(batches)], "start_date": ["<=", today], "end_date": [">=", today]},
 			pluck="name",
 		)
-	)
+	) - frozen_batches()
 
 
 def _reached(now: datetime, due: datetime) -> bool:

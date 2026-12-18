@@ -12,7 +12,7 @@ import os
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, cint, flt, now_datetime
+from frappe.utils import add_to_date, cint, flt, get_datetime, now_datetime
 
 from lms.lms.permissions import can_instruct_batch
 
@@ -35,7 +35,7 @@ DEFAULT_GRADES = [
 	("F", 0, 1),
 ]
 ARCHIVE_FOLDER = ("private", "files", "batch_archives")
-ARCHIVE_KEEP_MINUTES = 30
+ARCHIVE_KEEP_HOURS = 24  # from when it is built; the email says so (batch_archive.py)
 
 
 # --- Access ------------------------------------------------------------------
@@ -277,6 +277,10 @@ def get_my_marks(batch: str) -> dict:
 		"LMS Batch Enrollment", {"batch": batch, "member": member}
 	):
 		frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
+	from lms.lms.frozen_view import hides
+
+	if hides(batch):  # the batch is over (frozen_view.py)
+		frappe.throw(_("This batch has closed."), frappe.PermissionError)
 	from lms.lms.result_release import held_in_batch
 
 	setup = _setup(batch)
@@ -458,6 +462,7 @@ def _grading_dict(batch: str, grading) -> dict:
 		"frozen_on",
 		"archive_status",
 		"archive_error",
+		"archive_expires_on",
 	)
 	out = {field: (grading.get(field) if grading else None) for field in fields}
 	out.update(
@@ -575,9 +580,10 @@ def incomplete_students(batch: str) -> int:
 
 
 @frappe.whitelist(methods=["POST"])
-def freeze_batch(batch: str, fmt: str = "zip", ods: str | None = None) -> dict:
-	"""Lock the batch for good and queue its archive. `ods` is the finalized gradebook, base64, built in
-	the browser. A frozen batch never unfreezes; this only rebuilds an archive that failed or was deleted."""
+def freeze_batch(batch: str, fmt: str = "zip", workbook: str | None = None) -> dict:
+	"""Lock the batch for good and queue its archive. `workbook` is the batch's Excel workbook, base64,
+	built in the browser: the finalized gradebook and the batch's record (batch_record.py). A frozen
+	batch never unfreezes; this only rebuilds an archive that failed or was deleted."""
 	_check_instructor(batch)
 	if fmt not in ("zip", "zst"):
 		frappe.throw(_("Choose zip or zst."))
@@ -588,9 +594,9 @@ def freeze_batch(batch: str, fmt: str = "zip", ods: str | None = None) -> dict:
 		frappe.throw(_("This batch is already frozen."))
 	if not grading.frozen and incomplete_students(batch):
 		frappe.throw(_("Every student's work must be graded before the batch is frozen."))
-	spreadsheet = base64.b64decode(ods or "", validate=True) if ods else b""
+	spreadsheet = base64.b64decode(workbook or "", validate=True) if workbook else b""
 	if not spreadsheet:
-		frappe.throw(_("The gradebook spreadsheet is missing."))
+		frappe.throw(_("The batch's workbook is missing."))
 
 	grading.frozen = 1
 	if not grading.frozen_on:
@@ -603,7 +609,7 @@ def freeze_batch(batch: str, fmt: str = "zip", ods: str | None = None) -> dict:
 		timeout=cint(frappe.conf.get("lms_batch_archive_timeout")) or 4 * 3600,
 		batch=batch,
 		fmt=fmt,
-		ods=base64.b64encode(spreadsheet).decode(),
+		workbook=base64.b64encode(spreadsheet).decode(),
 		user=frappe.session.user,
 		enqueue_after_commit=True,
 	)
@@ -614,33 +620,42 @@ def archive_path(name: str) -> str:
 	return frappe.get_site_path(*ARCHIVE_FOLDER, name)
 
 
-@frappe.whitelist(methods=["POST"])
+@frappe.whitelist(methods=["GET", "POST"])  # GET: the link in the archive-ready email
 def download_batch_archive(batch: str):
 	"""Send the archive. Served by Frappe's private-file response, so nginx streams it in production."""
 	from frappe.utils.response import send_private_file
 
-	_check_instructor(batch)
+	from lms.lms.permissions import _is_unrestricted
+
+	# The batch's instructors, Moderators and admins: who may also delete the frozen batch.
+	if not (_is_unrestricted(frappe.session.user) or isinstance(batch, str) and can_instruct_batch(batch)):
+		frappe.throw(_("Only the batch's instructors can do this."), frappe.PermissionError)
 	grading = _grading(batch)
 	if not grading or grading.archive_status != "Ready" or not grading.archive:
 		frappe.throw(_("The archive isn't ready."), frappe.DoesNotExistError)
+	if grading.archive_expires_on and get_datetime(grading.archive_expires_on) <= now_datetime():
+		frappe.throw(
+			_("The archive was available for {0} hours and has expired. Build it again.").format(
+				ARCHIVE_KEEP_HOURS
+			),
+			frappe.DoesNotExistError,
+		)
 	if not os.path.exists(archive_path(grading.archive)):
 		frappe.throw(_("The archive file is missing. Freeze the batch again to rebuild it."))
-	frappe.db.set_value(GRADING, batch, "archive_downloaded_on", now_datetime())
 	return send_private_file("/".join(ARCHIVE_FOLDER[1:] + (grading.archive,)))
 
 
-def delete_downloaded_archives() -> None:
-	"""Scheduled: an archive goes ARCHIVE_KEEP_MINUTES after its last download started.
-
-	shortcut: counts from the download's start, not its end; on Linux a download already
-	streaming keeps the deleted file open, so it still completes."""
-	cutoff = add_to_date(now_datetime(), minutes=-ARCHIVE_KEEP_MINUTES)
+def delete_expired_archives() -> None:
+	"""Scheduled: an archive goes ARCHIVE_KEEP_HOURS after it was built (archive_expires_on).
+	On Linux a download already streaming keeps the deleted file open, so it still completes."""
 	for row in frappe.get_all(
 		GRADING,
-		{"archive_status": "Ready", "archive_downloaded_on": ["<", cutoff]},
+		{"archive_status": "Ready", "archive_expires_on": ["<=", now_datetime()]},
 		["name", "archive"],
 	):
 		path = archive_path(row.archive or "")
 		if row.archive and os.path.exists(path):
 			os.remove(path)
-		frappe.db.set_value(GRADING, row.name, {"archive_status": "Deleted", "archive": None})
+		frappe.db.set_value(
+			GRADING, row.name, {"archive_status": "Deleted", "archive": None, "archive_expires_on": None}
+		)

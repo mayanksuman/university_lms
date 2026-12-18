@@ -248,6 +248,7 @@ import {
 } from 'frappe-ui'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import dayjs from '@/utils/dayjs'
 import ScaleSummary from '@/pages/Batches/components/ScaleSummary.vue'
 import {
 	METHODS,
@@ -262,7 +263,7 @@ const props = defineProps<{
 	finals: number[]
 	incomplete: number
 	loaded: boolean
-	buildOds: () => Promise<ArrayBuffer>
+	buildWorkbook: () => Promise<ArrayBuffer>
 	/** get_gradebook_setup's copy of get_grading: no second request on open. */
 	initial?: any
 }>()
@@ -364,11 +365,11 @@ function toBase64(buffer: ArrayBuffer): string {
 async function freeze() {
 	freezing.value = true
 	try {
-		const ods = toBase64(await props.buildOds())
+		const workbook = toBase64(await props.buildWorkbook())
 		await call('lms.lms.gradebook.freeze_batch', {
 			batch: props.batch,
 			fmt: archiveFormat.value,
-			ods,
+			workbook,
 		})
 		showFreeze.value = false
 		emit('frozen')
@@ -389,14 +390,16 @@ const archiveText = computed(() => {
 			return __('Building the archive…')
 		case 'Ready':
 			return __(
-				'The archive is ready. It is deleted 30 minutes after a download; you can build it again.'
+				'The archive is ready until {0}; it is deleted then, and you can build it again. The link was emailed to you.'
+			).format(
+				dayjs(g.value.archive_expires_on).format('ddd D MMM YYYY, h:mm A')
 			)
 		case 'Failed':
 			return __('The archive could not be built: {0}').format(
 				g.value.archive_error || ''
 			)
 		case 'Deleted':
-			return __('The archive was deleted after its download.')
+			return __('The archive was deleted 24 hours after it was built.')
 		default:
 			return ''
 	}

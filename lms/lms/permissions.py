@@ -1119,6 +1119,9 @@ def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_memb
 	instructor = frappe.qb.DocType("Course Instructor")
 	if _taught("LMS Batch", user).where(instructor.parent.isin(batches)).run(pluck=True):
 		return True
+	from lms.lms.submission_batch import frozen_batches  # fork: a frozen batch is its instructors' only
+
+	batches = [b for b in batches if b not in frozen_batches()]
 	if set(batches) & set(_role_parents("LMS Batch", GRADER, user).run(pluck=True)):
 		return True
 	if not include_members:
@@ -1792,6 +1795,11 @@ def _batch_condition(doctype: str, assessment, user: str, *, include_members: bo
 			.where(enrollment.member == LiteralValue(frappe.db.escape(user)))
 		)
 		reach = reach | la.parent.isin(member_batches)
+	from lms.lms.frozen_view import frozen_batch_query  # fork: a frozen batch is its instructors' only
+
+	reach = la.parent.isin(_taught("LMS Batch", user)) | (
+		Bracket(reach) & la.parent.notin(frozen_batch_query())
+	)
 
 	subquery = (
 		frappe.qb.from_(la)

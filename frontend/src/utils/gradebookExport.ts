@@ -678,10 +678,17 @@ export function exportFilename(
 }
 
 /** The ODS or XLSX file's bytes. */
+/** A sheet of plain values, after the gradebook's own (the frozen batch's record). */
+export interface ExtraSheet {
+	name: string
+	rows: (string | number | null)[][]
+}
+
 export async function workbookBytes(
 	input: ExportInput,
 	flavor: Flavor,
-	finalNotes: Record<string, string> = {}
+	finalNotes: Record<string, string> = {},
+	extra: ExtraSheet[] = []
 ): Promise<ArrayBuffer> {
 	const XLSX = await import('xlsx')
 	const wb = XLSX.utils.book_new()
@@ -701,6 +708,12 @@ export async function workbookBytes(
 			name
 		)
 	}
+	for (const sheet of extra)
+		XLSX.utils.book_append_sheet(
+			wb,
+			XLSX.utils.aoa_to_sheet(sheet.rows),
+			sheet.name
+		)
 	const bytes = XLSX.write(wb, {
 		bookType: flavor,
 		type: 'array',
@@ -936,10 +949,13 @@ export async function checkFinals(
  */
 export async function checkedFile(
 	input: ExportInput,
-	format: Format
+	format: Format,
+	extra: ExtraSheet[] = []
 ): Promise<{ file: ArrayBuffer | string; mismatches: FinalMismatch[] }> {
 	let file: ArrayBuffer | string =
-		format === 'csv' ? buildCsv(input) : await workbookBytes(input, format)
+		format === 'csv'
+			? buildCsv(input)
+			: await workbookBytes(input, format, {}, extra)
 	const mismatches = await checkFinals(input, format, file)
 	if (mismatches.length && format !== 'csv') {
 		const notes = Object.fromEntries(
@@ -952,9 +968,22 @@ export async function checkedFile(
 				),
 			])
 		)
-		file = await workbookBytes(input, format, notes)
+		file = await workbookBytes(input, format, notes, extra)
 	}
 	return { file, mismatches }
+}
+
+/**
+ * The frozen batch's workbook (Excel): the gradebook's sheets, with their formulas, then
+ * the batch's record the server reads (lms.lms.batch_record.get_archive_sheets): People,
+ * Enrollment, Classes, Attendance and the batch analytics.
+ */
+export async function archiveWorkbook(
+	input: ExportInput,
+	record: ExtraSheet[]
+): Promise<{ file: ArrayBuffer; mismatches: FinalMismatch[] }> {
+	const { file, mismatches } = await checkedFile(input, 'xlsx', record)
+	return { file: file as ArrayBuffer, mismatches }
 }
 
 /** Download the file; returns the students whose final differs, for the instructor. */

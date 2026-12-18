@@ -223,7 +223,7 @@
 				:finals="completeFinals"
 				:incomplete="incompleteCount"
 				:loaded="loaded"
-				:build-ods="buildOds"
+				:build-workbook="buildWorkbook"
 				:initial="setup.data.grading"
 				@grading="grading = $event"
 				@frozen="setup.reload()"
@@ -319,7 +319,8 @@ import {
 import { describe as describeStats, type Stats } from '@/utils/gradebookStats'
 import { gradeOf, type Grade } from '@/utils/gradeScales'
 import {
-	checkedFile,
+	archiveWorkbook,
+	type ExtraSheet,
 	downloadGradebook,
 	type FinalMismatch,
 	type ExportGrading,
@@ -650,9 +651,16 @@ const downloadOptions = computed(() =>
 		onClick: () => download(format),
 	}))
 )
-async function buildOds(): Promise<ArrayBuffer> {
-	const { file, mismatches: found } = await checkedFile(exportInput(), 'ods')
+async function buildWorkbook(): Promise<ArrayBuffer> {
+	const record: ExtraSheet[] = await call(
+		'lms.lms.batch_record.get_archive_sheets',
+		{ batch: batchName.value }
+	)
+	const { file, mismatches: found } = await archiveWorkbook(
+		exportInput(),
+		record
+	)
 	report(found)
-	return file as ArrayBuffer
+	return file
 }
 </script>

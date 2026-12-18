@@ -190,11 +190,16 @@ CHILD_ROW_MOVE_GATE = "lms.lms.permissions.refuse_moving_child_rows_out_of_conte
 
 doc_events = {
 	"*": {
+		"validate": "lms.lms.frozen_view.guard",  # fork: nothing of a frozen batch changes
 		"on_change": [
 			"lms.lms.doctype.lms_badge.lms_badge.process_badges",
 			"lms.lms.flow.publish_flow_change",
 		],
-		"on_trash": "lms.lms.flow.publish_flow_change",
+		"on_trash": [
+			"lms.lms.flow.publish_flow_change",
+			"lms.lms.frozen_view.guard",  # fork: frozen_view.py
+			"lms.lms.batch_deletion.on_trash",  # fork: batch_deletion.py
+		],
 	},
 	"Discussion Reply": {
 		"after_insert": "lms.lms.utils.handle_notifications",
@@ -265,7 +270,7 @@ doc_events = {
 # ---------------
 scheduler_events = {
 	"all": [
-		"lms.lms.gradebook.delete_downloaded_archives",
+		"lms.lms.gradebook.delete_expired_archives",
 		"lms.lms.doctype.lms_live_class.lms_live_class.retry_pending_invites",
 	],
 	# Off-peak: unpack Assignment Kit submissions for review (lms/lms/archive_review.py).

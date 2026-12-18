@@ -2465,8 +2465,11 @@ def get_neighbour_lesson(course: str, chapter: int, lesson: int) -> dict:
 
 def can_view_batch(batch: str) -> bool:
 	"""Who reads a batch: anyone once it is published, its students, and its staff."""
+	from lms.lms.frozen_view import hides  # fork: a frozen batch is its staff's only
 	from lms.lms.permissions import can_author_batch
 
+	if hides(batch):
+		return False
 	if frappe.db.get_value("LMS Batch", batch, "published"):
 		return True
 	if frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}):
@@ -3225,6 +3228,7 @@ def can_access_topic(doctype: str, docname: str) -> bool:
 		if not is_student and not can_author_course(course):
 			return False
 	elif doctype == "LMS Batch":
+		from lms.lms.frozen_view import hides  # fork
 		from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
 
 		is_student = frappe.db.exists(
@@ -3232,6 +3236,8 @@ def can_access_topic(doctype: str, docname: str) -> bool:
 		)
 		is_admin = evaluator_role_reads_batch(docname) or can_author_batch(docname)
 		if not is_student and not is_admin:
+			return False
+		if hides(docname):  # fork: a frozen batch is its instructors' only (frozen_view.py)
 			return False
 	else:
 		# Only lessons and batches carry discussions.
@@ -4293,6 +4299,10 @@ def update_batch_filters(filters: dict) -> None:
 		filters.update({"name": ["in", created_batches or [""]]})
 		del filters["created"]
 
+	from lms.lms.frozen_view import hide_in_filters  # fork: a frozen batch is its staff's only
+
+	hide_in_filters(filters)
+
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
@@ -4518,8 +4528,7 @@ def validate_batch_access(batch: str):
 	if has_moderator_role():
 		return
 
-	if has_evaluator_role():
-		return
+	# fork: the TA role alone reaches no batch; its Graders reply through can_author_batch
 
 	from lms.lms.permissions import can_author_batch
 

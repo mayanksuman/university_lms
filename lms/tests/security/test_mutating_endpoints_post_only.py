@@ -187,6 +187,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.ai.api.speech_providers",
 	"lms.lms.ai.api.spoken_names",
 	"lms.lms.ai.api.transcription_available",
+	# The archive-ready email's link; sends the file, stores nothing.
+	"lms.lms.gradebook.download_batch_archive",
 	"lms.lms.home.admin_home",
 	"lms.lms.home.discover_home",
 	"lms.lms.home.my_learning_home",
