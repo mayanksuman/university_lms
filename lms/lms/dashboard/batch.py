@@ -185,10 +185,14 @@ def get_batch_assessment_stats(batch: str) -> dict:
 	AssignmentSubmission = frappe.qb.DocType("LMS Assignment Submission")
 	quizzes = _batch_members_only(frappe.qb.from_(QuizSubmission), QuizSubmission, context.name).where(
 		_isin(QuizSubmission.quiz, context.quizzes)
+		& (QuizSubmission.batch == context.name)  # fork: its batch's
 	)
 	assignments = _batch_members_only(
 		frappe.qb.from_(AssignmentSubmission), AssignmentSubmission, context.name
-	).where(_isin(AssignmentSubmission.assignment, context.assignments))
+	).where(
+		_isin(AssignmentSubmission.assignment, context.assignments)
+		& (AssignmentSubmission.batch == context.name)  # fork: its batch's (submission_batch.py)
+	)
 	own_quizzes = (
 		frappe.qb.from_(Quiz)
 		.select(Quiz.name, Quiz.title)
@@ -498,7 +502,9 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	assessments = _student_assessments(context, member)
 	course_assessments = _student_course_assessments(context, lessons, member)
 	quiz_attempts = _quiz_attempts(
-		[row for row in (*assessments, *course_assessments) if row["type"] == "quiz"], member
+		[row for row in (*assessments, *course_assessments) if row["type"] == "quiz"],
+		member,
+		context.name,  # fork: this batch's attempts (submission_batch.py)
 	)
 	evaluation = _student_evaluation(context.name, member)
 	feedback = frappe.db.get_value(
@@ -679,7 +685,11 @@ def _student_assessments(context: frappe._dict, member: str) -> list[dict]:
 	quizzes = (
 		frappe.qb.from_(Quiz)
 		.left_join(QuizSubmission)
-		.on((QuizSubmission.quiz == Quiz.name) & (QuizSubmission.member == member))
+		.on(
+			(QuizSubmission.quiz == Quiz.name)
+			& (QuizSubmission.member == member)
+			& (QuizSubmission.batch == context.name)  # fork: its batch's (submission_batch.py)
+		)
 		.select(
 			Quiz.name,
 			Quiz.title,
@@ -703,7 +713,11 @@ def _student_assessments(context: frappe._dict, member: str) -> list[dict]:
 	assignments = (
 		frappe.qb.from_(Assignment)
 		.left_join(AssignmentSubmission)
-		.on((AssignmentSubmission.assignment == Assignment.name) & (AssignmentSubmission.member == member))
+		.on(
+			(AssignmentSubmission.assignment == Assignment.name)
+			& (AssignmentSubmission.member == member)
+			& (AssignmentSubmission.batch == context.name)  # fork
+		)
 		.select(
 			Assignment.name,
 			Assignment.title,
@@ -717,7 +731,11 @@ def _student_assessments(context: frappe._dict, member: str) -> list[dict]:
 	exercises = (
 		frappe.qb.from_(Exercise)
 		.left_join(ExerciseSubmission)
-		.on((ExerciseSubmission.exercise == Exercise.name) & (ExerciseSubmission.member == member))
+		.on(
+			(ExerciseSubmission.exercise == Exercise.name)
+			& (ExerciseSubmission.member == member)
+			& (ExerciseSubmission.batch == context.name)  # fork
+		)
 		.select(
 			Exercise.name, Exercise.title, ExerciseSubmission.status, ExerciseSubmission.creation.as_("at")
 		)
@@ -1283,7 +1301,8 @@ def _member_passes(context: frappe._dict, roster):
 		part = (
 			frappe.qb.from_(table)
 			.select(table.member, assessment.as_("assessment"))
-			.where(condition & table.member.isin(roster))
+			# fork: passes in this batch (submission_batch.py)
+			.where(condition & table.member.isin(roster) & (table.batch == context.name))
 		)
 		passed = part if passed is None else passed.union_all(part)
 	passed = passed.as_("passed")
@@ -1475,6 +1494,7 @@ def _batch_review_backlog(context: frappe._dict, checkpoints: list) -> list[int]
 	Submission = frappe.qb.DocType("LMS Assignment Submission")
 	query = _batch_members_only(frappe.qb.from_(Submission), Submission, context.name).where(
 		_isin(Submission.assignment, context.assignments)
+		& (Submission.batch == context.name)  # fork: its batch's (submission_batch.py)
 	)
 	return _review_backlog_counts(query, Submission, checkpoints)
 

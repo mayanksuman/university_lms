@@ -51,6 +51,7 @@
 							:search-params="{
 								query: 'lms.lms.batch_assessment.search_graders',
 							}"
+							:filters="{ batch }"
 							:transform="graderOptions"
 							:extra-options="chosenOptions"
 							:label="__('Evaluators')"

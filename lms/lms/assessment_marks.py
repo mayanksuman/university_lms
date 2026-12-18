@@ -98,7 +98,7 @@ def apply_assignment_marks(doc) -> None:
 	works as before: a grader sets Pass / Fail by hand, and only graders may set
 	obtained_marks. Not Applicable can't be set any more.
 	"""
-	ensure_not_frozen("LMS Assignment", doc.assignment, doc.member)
+	ensure_not_frozen("LMS Assignment", doc.assignment, doc.member, doc.batch)
 	if doc.get("assignment_group"):
 		from lms.lms.group_work import apply_group_marks
 
@@ -140,7 +140,7 @@ def apply_exercise_marks(doc) -> None:
 	"""LMS Programming Exercise Submission validate. Who may save the row at all is
 	validate_grading_source's job: the server's own run, or a reviewer. With
 	max_marks > 0 the status follows the marks, as on every server run."""
-	ensure_not_frozen("LMS Programming Exercise", doc.exercise, doc.member)
+	ensure_not_frozen("LMS Programming Exercise", doc.exercise, doc.member, doc.batch)
 	exercise = (
 		frappe.db.get_value(
 			"LMS Programming Exercise", doc.exercise, ["max_marks", "passing_percentage"], as_dict=True

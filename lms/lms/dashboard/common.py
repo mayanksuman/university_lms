@@ -180,9 +180,10 @@ def _lesson_assessment_results(lessons: list[str], member: str) -> dict:
 	return by_lesson
 
 
-def _quiz_attempts(quizzes: list[dict], member: str) -> list[dict]:
+def _quiz_attempts(quizzes: list[dict], member: str, batch: str | None = None) -> list[dict]:
 	"""Every attempt the member made at the quizzes, oldest first, each numbered within its quiz
-	and carrying how many attempts the quiz had in all."""
+	and carrying how many attempts the quiz had in all. With `batch` (fork, submission_batch.py):
+	that batch's attempts and those made in no batch, never another batch's."""
 	titles = {quiz["name"]: quiz["title"] for quiz in quizzes}
 	QuizSubmission = frappe.qb.DocType("LMS Quiz Submission")
 	rows = (
@@ -194,6 +195,11 @@ def _quiz_attempts(quizzes: list[dict], member: str) -> list[dict]:
 			QuizSubmission.creation,
 		)
 		.where((QuizSubmission.member == member) & QuizSubmission.quiz.isin(list(titles) or [""]))
+		.where(
+			(QuizSubmission.batch == batch) | QuizSubmission.batch.isnull()
+			if batch
+			else QuizSubmission.name.isnotnull()
+		)
 		.orderby(QuizSubmission.creation)
 		.run(as_dict=True)
 	)

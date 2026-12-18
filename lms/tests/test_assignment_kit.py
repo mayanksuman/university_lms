@@ -288,6 +288,21 @@ class TestKitBuild(KitCase):
 			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
 				kit.download_kit(doc.name)
 
+	def test_the_downloaded_kit_names_the_learners_batch(self):
+		doc = self.new_kit()
+		self.assertIsNone(self._downloaded_batch(doc.name))
+		batch = batch_with(doc.name, [self.student.name], "Kit Batch", self.instructor.name)
+		self.assertEqual(self._downloaded_batch(doc.name), batch)
+
+	def _downloaded_batch(self, assignment):
+		frappe.set_user(self.student.name)
+		kit.download_kit(assignment)
+		frappe.set_user("Administrator")
+		files = kit._zip_files(frappe.local.response.filecontent)
+		digest = hashlib.sha256(files[kit.CONFIG]).hexdigest()
+		self.assertEqual(files[kit.CONFIG_SUM].decode().strip(), digest)
+		return json.loads(files[kit.CONFIG])["batch"]
+
 	def test_the_kit_still_downloads_after_the_deadline(self):
 		# Part of the brief, like an assignment's reference files.
 		doc = self.new_kit()
@@ -403,6 +418,34 @@ class TestKitReview(KitCase):
 		frappe.set_user(self.student.name)
 		with self.assertRaises(frappe.PermissionError):
 			review.get_same_files(doc.name)
+
+	def test_same_files_are_the_readers_batches_only(self):
+		from lms.lms.people import GRADER
+
+		self._create_evaluator(self.instructor.name)
+		doc = self.new_kit()
+		for user in (self.student, self.other):
+			batch = self._create_batch(
+				self.course.name,
+				instructor=self.instructor.name,
+				title=f"Kit batch {user.last_name} {doc.name}",
+				evaluator=self.instructor.name,
+			)
+			batch.reload()
+			batch.append("assessment", {"assessment_type": "LMS Assignment", "assessment_name": doc.name})
+			if user is self.student:  # the TA grades the student's batch only
+				batch.append("people", {"member": self.evaluator.name, "role": GRADER})
+			batch.flags.ignore_validate = True
+			batch.save()
+			self._create_batch_enrollment(user.name, batch.name)
+		for user in (self.student, self.other):
+			self.submit(
+				doc, user.name, {"instructions.ipynb": notebook("x = 42"), "output/results.csv": b"same"}
+			)
+		frappe.set_user(self.instructor.name)
+		self.assertTrue(review.get_same_files(doc.name)["matches"])  # both batches are theirs
+		frappe.set_user(self.evaluator.name)
+		self.assertEqual(review.get_same_files(doc.name)["matches"], [])  # the other batch's file isn't
 
 	def test_an_unedited_instruction_file_is_no_copy(self):
 		doc = self.new_kit()
@@ -525,6 +568,8 @@ class TestAutomaticGrading(KitCase):
 			shown["tests"], [{"name": "a", "outcome": "passed"}, {"name": "b", "outcome": "failed"}]
 		)
 		self.assertNotIn("hidden 42", json.dumps(shown))
+		with patch("lms.lms.result_release.is_held", return_value=True):
+			self.assertIsNone(grading.get_test_results(submission.name))
 
 	def test_a_person_can_override_and_keeps_marks_on_a_rerun(self):
 		doc = self.automatic()

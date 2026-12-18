@@ -124,12 +124,13 @@
 				</Button>
 			</div>
 		</div>
-		<Quiz
-			v-if="showQuiz"
-			:quizName="currentQuiz"
-			:inVideo="true"
-			:backToVideo="resumeVideo"
-		/>
+		<AskBatch v-if="showQuiz" doctype="LMS Quiz" :name="currentQuiz">
+			<Quiz
+				:quizName="currentQuiz"
+				:inVideo="true"
+				:backToVideo="resumeVideo"
+			/>
+		</AskBatch>
 		<div v-if="!readOnly">
 			<Button class="text-p-base-medium" @click="showQuizModal = true">
 				{{ __('Add Quiz to Video') }}
@@ -164,6 +165,7 @@ import { ref, onMounted, computed, watch, onBeforeUnmount } from 'vue'
 import { Button, Dialog, Dropdown } from 'frappe-ui'
 import { formatSeconds, formatTimestamp } from '@/utils/format'
 import Play from '@/components/Icons/Play.vue'
+import AskBatch from '@/components/Assessment/AskBatch.vue'
 import Quiz from '@/components/Quiz.vue'
 import QuizInVideo from '@/components/Modals/QuizInVideo.vue'
 import { safeUrl } from '@/utils/safeUrl'

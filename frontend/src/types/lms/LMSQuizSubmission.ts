@@ -21,6 +21,8 @@ export interface LMSQuizSubmission {
 	member?: string
 	/**	Member Name : Data	*/
 	member_name?: string
+	/**	Batch : Link - LMS Batch - The batch the submission was made in, set when it is created.	*/
+	batch?: string
 	/**	Course : Link - LMS Course	*/
 	course?: string
 	/**	Score Out Of : Int	*/

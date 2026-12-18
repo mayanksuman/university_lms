@@ -173,8 +173,8 @@ def remove_unused_images() -> None:
 # --- Starting runs -----------------------------------------------------------------
 
 
-def is_due(assignment: str, member: str) -> bool:
-	window = window_for(ASSIGNMENT, assignment, member)
+def is_due(assignment: str, member: str, batch: str | None) -> bool:
+	window = window_for(ASSIGNMENT, assignment, member, batch=batch)  # the submission's batch
 	end = window.get("schedule_end") if window else None
 	return bool(end) and now_datetime() > get_datetime(end) + TESTS_AFTER
 
@@ -197,9 +197,9 @@ def _start_due(assignment: str) -> None:
 				"assignment_attachment": ["is", "set"],
 				"auto_status": ["is", "not set"],
 			},
-			["name", "member"],
+			["name", "member", "batch"],
 		)
-		if is_due(assignment, row.member)
+		if is_due(assignment, row.member, row.batch)
 	]
 	if due and image_ready(assignment):
 		for name in due:
@@ -409,9 +409,9 @@ def rerun_tests(submission: str | None = None, assignment: str | None = None) ->
 		rows = frappe.get_all(
 			SUBMISSION,
 			{"assignment": assignment, "assignment_attachment": ["is", "set"]},
-			["name", "assignment", "member"],
+			["name", "assignment", "member", "batch"],
 		)
-	due = [row.name for row in rows if is_due(row.assignment, row.member)]
+	due = [row.name for row in rows if is_due(row.assignment, row.member, row.batch)]
 	if not due:
 		return 0
 	assignment = rows[0].assignment
@@ -436,6 +436,10 @@ def get_test_results(submission: str) -> dict | None:
 		lead = frappe.db.get_value("LMS Assignment Group", doc.assignment_group, "submission")
 		work = frappe.get_doc(SUBMISSION, lead) if lead else doc
 	if doc.status not in GRADED or work.auto_status != "Done":
+		return None
+	from lms.lms.result_release import is_held
+
+	if doc.member == frappe.session.user and is_held(ASSIGNMENT, doc.assignment, doc.member, doc.batch):
 		return None
 	report = frappe.parse_json(work.auto_report or "{}") or {}
 	return {

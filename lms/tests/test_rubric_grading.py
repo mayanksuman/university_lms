@@ -30,7 +30,11 @@ class TestRubricGrading(BaseTestUtils):
 		cls._place_in_lesson(course.name, "LMS Assignment", cls.assignment.name)
 		cls._create_enrollment(cls.student.name, course.name)
 		cls.batch = batch_with(
-			cls.assignment.name, [cls.student.name], "Rubric Grading Batch", "Administrator"
+			cls.assignment.name,
+			[cls.student.name],
+			"Rubric Grading Batch",
+			"Administrator",
+			graders=[cls.ta_a.name, cls.ta_b.name],
 		)
 
 	def setUp(self):

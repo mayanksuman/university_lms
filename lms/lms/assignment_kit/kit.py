@@ -516,6 +516,22 @@ def is_stale(config: dict | None) -> bool:
 	)
 
 
+def with_batch(content: bytes, assignment: str) -> bytes:
+	"""A built kit, its config naming the batch the caller takes the assignment in. submit.py
+	reports it, and the server takes the archive only for that batch (submission_grace.py)."""
+	from lms.lms.submission_batch import told_batch
+
+	batch = told_batch(ASSIGNMENT, assignment, frappe.session.user)
+	config_path, sum_path = f"{assignment}/{CONFIG}", f"{assignment}/{CONFIG_SUM}"
+	out = io.BytesIO()
+	with zipfile.ZipFile(io.BytesIO(content)) as kit, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+		config = json.dumps({**json.loads(kit.read(config_path)), "batch": batch}, indent=2)
+		changed = {config_path: config, sum_path: hashlib.sha256(config.encode()).hexdigest() + "\n"}
+		for item in kit.infolist():
+			zf.writestr(item, changed.get(item.filename) or kit.read(item))
+	return out.getvalue()
+
+
 @frappe.whitelist()
 def download_kit(assignment: str) -> None:
 	"""The kit, for anyone who can open the assignment, before and after the deadline: it
@@ -542,6 +558,7 @@ def download_kit(assignment: str) -> None:
 		)
 	from lms.lms.group_work import with_contribution
 
+	content = with_batch(content, doc.name)
 	content = with_contribution(content, doc.name)  # group work: the captain's, with contribution.csv
 	frappe.local.response.update(filename=f"{doc.name}.zip", filecontent=content, type="download")
 

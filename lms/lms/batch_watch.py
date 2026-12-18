@@ -58,7 +58,10 @@ def _assessments(batch: str) -> list:
 		order_by="idx",
 	)
 	for row in rows:
-		row.title = frappe.db.get_value(row.assessment_type, row.assessment_name, "title") or row.assessment_name
+		row.batch = batch  # its submissions are read in this batch (submission_batch.py)
+		row.title = (
+			frappe.db.get_value(row.assessment_type, row.assessment_name, "title") or row.assessment_name
+		)
 		row.setting = frappe.db.get_value(
 			ROW,
 			{"batch": batch, "assessment_type": row.assessment_type, "assessment_name": row.assessment_name},
@@ -83,7 +86,11 @@ def missed_work(assessments: list, members: list, now=None) -> dict:
 			continue
 		doctype, field = SUBMISSION[row.assessment_type]
 		done = set(
-			frappe.get_all(doctype, {field: row.assessment_name, "member": ["in", members]}, pluck="member")
+			frappe.get_all(
+				doctype,
+				{field: row.assessment_name, "member": ["in", members], "batch": row.batch},
+				pluck="member",
+			)
 		)
 		for member in members:
 			if member not in done:
@@ -172,7 +179,7 @@ def graded_scores(assessments: list, members: list) -> dict:
 		if row.assessment_type == "LMS Quiz":
 			rows = frappe.get_all(
 				doctype,
-				{field: row.assessment_name, "member": ["in", members]},
+				{field: row.assessment_name, "member": ["in", members], "batch": row.batch},
 				["name", "member", "percentage", "evaluated_on", "creation"],
 			)
 			unmarked = _unmarked_quiz_attempts([r.name for r in rows if not r.evaluated_on])
@@ -186,7 +193,12 @@ def graded_scores(assessments: list, members: list) -> dict:
 		graded = ("Pass", "Fail") if row.assessment_type == "LMS Assignment" else ("Passed", "Failed")
 		for r in frappe.get_all(
 			doctype,
-			{field: row.assessment_name, "member": ["in", members], "status": ["in", graded]},
+			{
+				field: row.assessment_name,
+				"member": ["in", members],
+				"status": ["in", graded],
+				"batch": row.batch,
+			},
 			["member", "obtained_marks", "creation"],
 		):
 			add(r.member, key, r.creation, flt(r.obtained_marks) * 100 / maximum)
@@ -231,7 +243,9 @@ def risk_signs(batch: str, context=None) -> dict:
 		if held and minimum and attended.get(member, 0) * 100 < minimum * held:
 			signs.append({"kind": "attendance", "attended": attended.get(member, 0), "held": held})
 		if member in inactive:
-			signs.append({"kind": "inactive", "days": INACTIVE_AFTER_DAYS, "last_active": last_active.get(member)})
+			signs.append(
+				{"kind": "inactive", "days": INACTIVE_AFTER_DAYS, "last_active": last_active.get(member)}
+			)
 		run = falling(scores.get(member, []))
 		if run:
 			signs.append({"kind": "falling", "scores": run})
@@ -264,7 +278,7 @@ def grading_backlog(batch: str, assessments: list | None = None) -> list[dict]:
 	members = learners(batch)
 	out = []
 	for row in assessments if assessments is not None else _assessments(batch):
-		count = len(ungraded_submissions(row.assessment_type, row.assessment_name, members))
+		count = len(ungraded_submissions(row.assessment_type, row.assessment_name, members, batch))
 		if not count:
 			continue
 		out.append(
@@ -346,9 +360,13 @@ def report_html(title: str, watch: dict) -> str:
 		)
 		parts.append(
 			"<table cellpadding='4'><tr><th align='left'>{}</th><th align='left'>{}</th>"
-			"<th align='right'>{}</th></tr>{}</table>".format(_("Assessment"), _("Evaluators"), _("Ungraded"), rows)
+			"<th align='right'>{}</th></tr>{}</table>".format(
+				_("Assessment"), _("Evaluators"), _("Ungraded"), rows
+			)
 		)
-		parts.append(f"<p>{esc(_('Marks on these stay hidden from the batch until every submission is graded.'))}</p>")
+		parts.append(
+			f"<p>{esc(_('Marks on these stay hidden from the batch until every submission is graded.'))}</p>"
+		)
 	else:
 		parts.append(f"<p>{esc(_('Nothing: every submission is graded.'))}</p>")
 	return "".join(parts)
@@ -366,7 +384,9 @@ def nudge_html(name: str, title: str, signs: list) -> str:
 
 
 def _instructors(batch: str) -> list[str]:
-	return frappe.get_all("Course Instructor", {"parent": batch, "parenttype": "LMS Batch"}, pluck="instructor")
+	return frappe.get_all(
+		"Course Instructor", {"parent": batch, "parenttype": "LMS Batch"}, pluck="instructor"
+	)
 
 
 def running_batches(today=None) -> list:

@@ -439,7 +439,7 @@ export const routes = [
 		name: 'ProgrammingExerciseSubmission',
 		component: () =>
 			import(
-				'@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'
+				'@/pages/ProgrammingExercises/ExerciseSubmissionPage.vue'
 			),
 		props: true,
 	},

@@ -11,6 +11,7 @@
   "column_break_3",
   "member",
   "member_name",
+  "batch",
   "section_break_dkpn",
   "score",
   "score_out_of",
@@ -46,6 +47,7 @@
    "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Score",
+   "permlevel": 1,
    "precision": "2",
    "reqd": 1
   },
@@ -65,6 +67,16 @@
    "fieldtype": "Data",
    "label": "Member Name",
    "read_only": 1
+  },
+  {
+   "description": "The batch the submission was made in, set when it is created.",
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Batch",
+   "options": "LMS Batch",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "column_break_3",
@@ -106,6 +118,7 @@
    "fieldtype": "Int",
    "label": "Percentage",
    "non_negative": 1,
+   "permlevel": 1,
    "reqd": 1
   },
   {

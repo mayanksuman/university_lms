@@ -318,9 +318,12 @@ class TestFreeze(GradebookTestCase):
 		self.submit_assignment(self.student, "Pass", 9)
 		self.submit_assignment(self.student2, "Pass", 9)
 		self.freeze()
+		# The work's own batch decides (submission_batch.py): the frozen batch's work is
+		# refused, the same student's work in no batch (or another batch) isn't.
 		with self.assertRaises(frappe.ValidationError):
-			gradebook.ensure_not_frozen("LMS Assignment", self.assignment.name, self.student)
-		gradebook.ensure_not_frozen("LMS Assignment", self.assignment.name, self.outsider)
+			gradebook.ensure_not_frozen("LMS Assignment", self.assignment.name, self.student, self.batch)
+		gradebook.ensure_not_frozen("LMS Assignment", self.assignment.name, self.student, None)
+		gradebook.ensure_not_frozen("LMS Assignment", self.assignment.name, self.outsider, None)
 
 	def test_download_is_for_instructors_only(self):
 		for user in (self.ta, self.student, self.outsider):

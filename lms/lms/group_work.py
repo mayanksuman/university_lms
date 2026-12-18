@@ -96,9 +96,21 @@ def is_group_work(assignment: str) -> bool:
 
 
 def group_of(assignment: str, user: str):
-	"""The user's group for the assignment, or None."""
+	"""The user's group for the assignment in their current batch, or None: a group from
+	an earlier batch is never theirs again (lms/lms/submission_batch.py)."""
+	from lms.lms.submission_batch import current_batch
+
+	batch = current_batch(ASSIGNMENT, assignment, user)
+	if not batch:
+		return None
 	names = frappe.get_all(
-		GROUP, filters=[[GROUP, "assignment", "=", assignment], [MEMBER, "member", "=", user]], pluck="name"
+		GROUP,
+		filters=[
+			[GROUP, "assignment", "=", assignment],
+			[GROUP, "batch", "=", batch],
+			[MEMBER, "member", "=", user],
+		],
+		pluck="name",
 	)
 	return frappe.get_doc(GROUP, names[0]) if names else None
 
@@ -284,7 +296,9 @@ def upload_groups_csv(batch: str, assignment: str, content: str) -> dict:
 def _ensure_member_submissions(group) -> None:
 	"""Every member of a group that has submitted has a submission in it, owned by them."""
 	for row in group.members:
-		name = frappe.db.get_value(SUBMISSION, {"assignment": group.assignment, "member": row.member})
+		name = frappe.db.get_value(
+			SUBMISSION, {"assignment": group.assignment, "member": row.member, "batch": group.batch}
+		)
 		if name:
 			if frappe.db.get_value(SUBMISSION, name, "assignment_group") != group.name:
 				frappe.db.set_value(SUBMISSION, name, "assignment_group", group.name)
@@ -295,6 +309,7 @@ def _ensure_member_submissions(group) -> None:
 			{
 				"assignment": group.assignment,
 				"member": row.member,
+				"batch": group.batch,
 				"assignment_group": group.name,
 				"answer": "",
 			}
@@ -338,7 +353,10 @@ def _check_contributions(group, contributions: dict, where: str | None = None) -
 
 
 def _captain_group(assignment: str):
+	from lms.lms.submission_batch import told_batch
+
 	user = frappe.session.user
+	told_batch(ASSIGNMENT, assignment, user)
 	group = group_of(assignment, user)
 	if not group:
 		frappe.throw(_("You haven't been put in a group yet. Ask your instructor."), frappe.PermissionError)
@@ -362,12 +380,17 @@ def _hand_in(group, contributions: dict, content: dict, flags: dict | None = Non
 	user = frappe.session.user
 	# Once, here: saving the captain's submission ends their deadline exemption, and
 	# the saves below skip the window (validate_batch_window), judged by the captain's.
-	check_batch_window(ASSIGNMENT, group.assignment, user)
+	check_batch_window(ASSIGNMENT, group.assignment, user, group.batch)
 	doc = (
 		frappe.get_doc(SUBMISSION, group.submission)
 		if group.submission
 		else frappe.new_doc(SUBMISSION).update(
-			{"assignment": group.assignment, "member": user, "assignment_group": group.name}
+			{
+				"assignment": group.assignment,
+				"member": user,
+				"batch": group.batch,
+				"assignment_group": group.name,
+			}
 		)
 	)
 	doc.update(content)
@@ -424,11 +447,13 @@ def get_group_work(assignment: str) -> dict:
 	) or frappe._dict()
 	own = frappe.db.get_value(
 		SUBMISSION,
-		{"assignment": assignment, "member": user},
+		{"assignment": assignment, "member": user, "batch": group.batch},
 		["name", "status", "obtained_marks", "max_marks", "comments"],
 		as_dict=True,
 	)
-	released = bool(own and own.status in ("Pass", "Fail") and not is_held(ASSIGNMENT, assignment, user))
+	released = bool(
+		own and own.status in ("Pass", "Fail") and not is_held(ASSIGNMENT, assignment, user, group.batch)
+	)
 	row = _row(group, user)
 	rolls = dict(
 		frappe.get_all(

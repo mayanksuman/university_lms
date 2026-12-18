@@ -22,6 +22,7 @@ from frappe.utils import cint, get_datetime, now_datetime
 from lms.lms.batch_assessment import QUIZ, SUBMISSIONS, TYPES, batches_using, window_for
 from lms.lms.permissions import can_instruct_batch
 from lms.lms.schedule_utils import get_schedule_block_reason
+from lms.lms.submission_batch import CURRENT, batch_filter, resolve
 
 EXEMPTION = "LMS Deadline Exemption"
 OPEN_FOR = timedelta(minutes=30)
@@ -35,15 +36,15 @@ def _now(now=None):
 	return get_datetime(now or frappe.flags.schedule_now or now_datetime())
 
 
-def _submitted(doctype: str, name: str, member: str) -> bool:
+def _submitted(doctype: str, name: str, member: str, batch: str | None) -> bool:
 	submission, field = SUBMISSION_OF[doctype]
-	return bool(frappe.db.exists(submission, {field: name, "member": member}))
+	return bool(frappe.db.exists(submission, {field: name, "member": member} | batch_filter(batch)))
 
 
-def _latest(doctype: str, name: str, member: str):
+def _latest(doctype: str, name: str, member: str, batch: str):
 	rows = frappe.get_all(
 		EXEMPTION,
-		{"assessment_type": doctype, "assessment_name": name, "member": member},
+		{"assessment_type": doctype, "assessment_name": name, "member": member, "batch": batch},
 		["name", "expires_on", "started_on"],
 		order_by="creation desc",
 		limit=1,
@@ -61,18 +62,22 @@ def _ends(row, doctype: str, name: str):
 	return end
 
 
-def open_until(doctype: str, name: str, member: str, now=None):
-	"""When the learner's open exemption ends, or None if none is open."""
+def open_until(doctype: str, name: str, member: str, now=None, batch=CURRENT):
+	"""When the learner's open exemption in `batch` (default: their current one) ends,
+	or None if none is open."""
 	if doctype not in TYPES or not member:
 		return None
-	row = _latest(doctype, name, member)
+	batch = resolve(doctype, name, member, batch)
+	if not batch:
+		return None
+	row = _latest(doctype, name, member, batch)
 	if not row:
 		return None
 	now = _now(now)
 	if doctype == QUIZ and not row.started_on and now > get_datetime(row.expires_on):
 		return None  # never opened in time
 	end = _ends(row, doctype, name)
-	if now > end or _submitted(doctype, name, member):
+	if now > end or _submitted(doctype, name, member, batch):
 		return None
 	if doctype == QUIZ and not row.started_on and member == frappe.session.user:
 		# The learner's first look at the quiz starts it.
@@ -83,9 +88,22 @@ def open_until(doctype: str, name: str, member: str, now=None):
 	return end
 
 
-def exempts(doctype: str, name: str, member: str, now=None) -> bool:
+def reopened(doctype: str, name: str, member: str, batch: str, now=None) -> bool:
+	"""Whether an exemption in `batch` would take the learner's submission now. Unlike
+	open_until it never starts a quiz's time, so it can be asked while picking a batch."""
+	row = _latest(doctype, name, member, batch) if doctype in TYPES and member and batch else None
+	if not row:
+		return False
+	now = _now(now)
+	end = (
+		get_datetime(row.expires_on) if doctype == QUIZ and not row.started_on else _ends(row, doctype, name)
+	)
+	return now <= end and not _submitted(doctype, name, member, batch)
+
+
+def exempts(doctype: str, name: str, member: str, now=None, batch=CURRENT) -> bool:
 	"""window_for's hook: an open exemption leaves the learner's window open."""
-	return open_until(doctype, name, member, now) is not None
+	return open_until(doctype, name, member, now, batch) is not None
 
 
 # --- For the batch's instructors ---------------------------------------------------
@@ -110,19 +128,19 @@ def _assessments(batch: str) -> list[tuple[str, str]]:
 	return list(dict.fromkeys((row.assessment_type, row.assessment_name) for row in rows))
 
 
-def _closed(doctype: str, name: str, member: str) -> bool:
-	window = window_for(doctype, name, member)
+def _closed(doctype: str, name: str, member: str, batch: str) -> bool:
+	window = window_for(doctype, name, member, batch=batch)
 	return bool(window) and (
 		get_schedule_block_reason(1, window.schedule_start, window.schedule_end) == "ended"
 	)
 
 
-def _state(doctype: str, name: str, member: str) -> dict:
-	end = open_until(doctype, name, member)
-	submitted = _submitted(doctype, name, member)
+def _state(doctype: str, name: str, member: str, batch: str) -> dict:
+	end = open_until(doctype, name, member, batch=batch)
+	submitted = _submitted(doctype, name, member, batch)
 	return {
 		"open_until": str(end) if end else None,
-		"can_grant": not end and not submitted and _closed(doctype, name, member),
+		"can_grant": not end and not submitted and _closed(doctype, name, member, batch),
 	}
 
 
@@ -132,7 +150,8 @@ def get_deadline_exemptions(batch: str, member: str) -> dict:
 	the student by an exemption (until when), and whether one can be given now."""
 	_check(batch, member)
 	return {
-		f"{KEYS[doctype]}:{name}": _state(doctype, name, member) for doctype, name in _assessments(batch)
+		f"{KEYS[doctype]}:{name}": _state(doctype, name, member, batch)
+		for doctype, name in _assessments(batch)
 	}
 
 
@@ -144,11 +163,11 @@ def grant_deadline_exemption(batch: str, member: str, assessment_type: str, asse
 		frappe.throw(_("That assessment is not part of this batch."))
 	if batch not in batches_using(assessment_type, assessment_name, member):
 		frappe.throw(_("{0} is not in this batch.").format(member))
-	if _submitted(assessment_type, assessment_name, member):
+	if _submitted(assessment_type, assessment_name, member, batch):
 		frappe.throw(_("They have already submitted it."))
-	if open_until(assessment_type, assessment_name, member):
+	if open_until(assessment_type, assessment_name, member, batch=batch):
 		frappe.throw(_("It is already open for them."))
-	if not _closed(assessment_type, assessment_name, member):
+	if not _closed(assessment_type, assessment_name, member, batch):
 		frappe.throw(_("Its deadline hasn't passed for them."))
 	frappe.get_doc(
 		{

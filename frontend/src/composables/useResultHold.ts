@@ -7,6 +7,7 @@
 // the answer loads, or if it fails, the marks stay hidden.
 import { computed, shallowRef, watch } from 'vue'
 import { createResource } from 'frappe-ui'
+import { submissionBatch } from '@/composables/useSubmissionBatch'
 
 export type HeldAssessment =
 	'LMS Quiz' | 'LMS Assignment' | 'LMS Programming Exercise'
@@ -51,7 +52,11 @@ export function useResultHold({
 		if (!applies.value) return
 		hold.value ??= createResource({
 			url: 'lms.lms.result_release.get_result_hold',
-			makeParams: () => ({ assessment_type: type, assessment_name: name() }),
+			makeParams: () => ({
+				assessment_type: type,
+				assessment_name: name(),
+				batch: submissionBatch(),
+			}),
 		})
 		hold.value.reload()
 	}

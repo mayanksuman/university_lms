@@ -19,17 +19,20 @@ from lms.lms.grading_lock import enforce_grading_lock, notify_grading, send_grad
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import ADMIN_SITE_ROLES, can_grade
 from lms.lms.permissions import can_access_assessment
+from lms.lms.result_release import OwnGrade
 from lms.lms.rubric import guard_rubric_scores
 from lms.lms.schedule_utils import assert_within_schedule
+from lms.lms.submission_batch import DuplicateSubmissionError, assign_batch, batch_filter
 from lms.lms.utils import PRIVILEGED_ROLES, get_attachable_files, get_lms_route, validate_attachable_file
 
 # The files an Audio assignment's player can play, as frontend/src/utils/audio.ts lists them.
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg", ".m4a", ".aac", ".oga", ".opus", ".weba")
 
 
-class LMSAssignmentSubmission(Document):
+class LMSAssignmentSubmission(OwnGrade, Document):  # fork: lms/lms/result_release.py
 	def validate(self):
 		self.enforce_member_ownership()
+		assign_batch(self)  # fork: lms/lms/submission_batch.py
 		self.enforce_assignment_access()
 		refuse_learner_grading(self)  # fork: lms/lms/assessment_marks.py
 		self.enforce_grading_permission()
@@ -154,16 +157,23 @@ class LMSAssignmentSubmission(Document):
 		complete_lessons_after_grading(self.member, "LMS Assignment", self.assignment)
 
 	def validate_duplicates(self):
-		if frappe.db.exists(
+		if frappe.db.get_value(
 			"LMS Assignment Submission",
-			{"assignment": self.assignment, "member": self.member, "name": ["!=", self.name]},
+			# fork: one per batch, a new one checked by a locking read (lms/lms/submission_batch.py)
+			{"assignment": self.assignment, "member": self.member, "name": ["!=", self.name]}
+			| batch_filter(self.batch),
+			"name",
+			for_update=self.is_new(),
 		):
 			title = (
 				frappe.db.get_value("Course Lesson", self.lesson, "title")
 				if self.lesson
 				else frappe.db.get_value("LMS Assignment", self.assignment, "title")
 			)
-			frappe.throw(_("A submission for {0} by {1} already exists.").format(title, self.member_name))
+			frappe.throw(
+				_("A submission for {0} by {1} already exists.").format(title, self.member_name),
+				DuplicateSubmissionError,
+			)
 
 	def validate_url(self):
 		# fork: a group member's own submission holds no work (group_work.py)

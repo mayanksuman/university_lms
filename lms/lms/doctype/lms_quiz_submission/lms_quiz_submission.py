@@ -11,14 +11,16 @@ from frappe.utils import cint
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.quiz_evaluation import stamp_quiz_evaluation
 from lms.lms.quiz_marks import format_marks, round_marks
-from lms.lms.result_release import hold_or_send
+from lms.lms.result_release import OwnGrade, hold_or_send
+from lms.lms.submission_batch import assign_batch
 
 
-class LMSQuizSubmission(Document):
+class LMSQuizSubmission(OwnGrade, Document):  # fork: lms/lms/result_release.py
 	def before_insert(self):
 		self.lock_member_attempts()
 
 	def validate(self):
+		assign_batch(self)  # fork: lms/lms/submission_batch.py
 		# Graded submissions must stay saveable after the quiz's questions change.
 		if self.is_new():
 			self.validate_result_questions()
@@ -72,6 +74,8 @@ class LMSQuizSubmission(Document):
 			frappe.qb.from_(submission)
 			.select(Count("*"))
 			.where((submission.member == self.member) & (submission.quiz == self.quiz))
+			# fork: a batch's attempts (lms/lms/submission_batch.py)
+			.where(submission.batch == self.batch if self.batch else submission.batch.isnull())
 			.for_update()
 			.run()[0][0]
 		)

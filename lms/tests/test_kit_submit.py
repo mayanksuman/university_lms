@@ -311,6 +311,29 @@ class TestSubmitPy(unittest.TestCase):
 		self.assertEqual(submit.missing_imports("absent.ipynb"), [])
 
 
+class TestUpload(unittest.TestCase):
+	def test_every_step_reports_the_batch_the_kit_was_downloaded_for(self):
+		with tempfile.NamedTemporaryFile() as archive:
+			archive.write(b"work")
+			archive.flush()
+			digest = submit.get_file_hash(archive.name)
+			for config, batch in (({"batch": "b-1"}, "b-1"), ({}, "")):
+				site = Mock()
+				site.call.side_effect = lambda method, **_kwargs: (
+					{"ticket": "t", "unchanged": False, "sha256": digest, "file_url": "/private/files/w"}
+				)
+				with self.subTest(batch=batch), contextlib.redirect_stdout(io.StringIO()):
+					with patch.object(submit, "TICKET_FILE", os.devnull):
+						submit.upload_submission(site, {"lms_assignment": "a-1", **config}, archive.name)
+				sent = {
+					call.args[0].rsplit(".", 1)[1]: call.kwargs.get("batch")
+					for call in site.call.call_args_list[:3]
+				}
+				self.assertEqual(
+					sent, dict.fromkeys(("commit_archive", "upload_compressed_file", "attach_archive"), batch)
+				)
+
+
 class TestContributionCsv(unittest.TestCase):
 	"""Group work: submit.py checks contribution.csv before anything is packed."""
 

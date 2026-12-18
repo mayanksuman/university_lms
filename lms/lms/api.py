@@ -446,10 +446,11 @@ def get_own_assignment_submission(assignment: str):
 	if not isinstance(assignment, str):
 		frappe.throw(_("Assignment must be a string."))
 
+	from lms.lms.submission_batch import mine
+
+	# fork: the submission of the user's current batch (lms/lms/submission_batch.py)
 	return frappe.db.get_value(
-		"LMS Assignment Submission",
-		{"assignment": assignment, "member": frappe.session.user},
-		"name",
+		"LMS Assignment Submission", mine("LMS Assignment", assignment, frappe.session.user), "name"
 	)
 
 
@@ -3372,7 +3373,10 @@ def _score_test_case(case, produced, author: bool) -> dict:
 @frappe.whitelist(methods=["POST"])
 def create_programming_exercise_submission(exercise: str, submission: str, code: str):
 	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"])
-	if submission == "new":
+	from lms.lms.submission_batch import in_current_batch
+
+	# fork: work from an earlier batch stays there; the current batch gets its own (submission_batch.py)
+	if submission == "new" or not in_current_batch("LMS Programming Exercise Submission", submission):
 		return make_new_exercise_submission(exercise, code)
 	update_exercise_submission(submission, code)
 	# The page takes the reply as the submission's name for its next save.
@@ -3418,12 +3422,16 @@ def make_new_exercise_submission(exercise: str, code: str):
 
 
 def update_exercise_submission(submission: str, code: str):
-	member, exercise = frappe.db.get_value(
-		"LMS Programming Exercise Submission", submission, ["member", "exercise"]
-	) or (None, None)
+	member, exercise, batch = frappe.db.get_value(
+		"LMS Programming Exercise Submission", submission, ["member", "exercise", "batch"]
+	) or (None, None, None)
 	if member != frappe.session.user:
 		frappe.throw(_("You do not have permission to update this submission."), frappe.PermissionError)
-	ensure_not_frozen("LMS Programming Exercise", exercise, member)
+	ensure_not_frozen("LMS Programming Exercise", exercise, member, batch)
+	from lms.lms.batch_assessment import check_batch_window
+
+	# fork: a re-submission keeps to its batch's window, as a first one does (validate skipped below)
+	check_batch_window("LMS Programming Exercise", exercise, member, batch)
 
 	# Run against the submission's own exercise, never one named in the request.
 	rows, stored_code, hidden_outputs = run_submitted_code(exercise, code)
@@ -4624,16 +4632,15 @@ def get_course_assessment_progress(course: str, member: str):
 
 
 def get_course_quiz_progress(course: str, member: str):
+	from lms.lms.submission_batch import mine  # fork
+
 	quizzes = get_assessment_from_lesson(course, "quiz")
 	attempts = []
 
 	for quiz in quizzes:
 		submissions = frappe.get_all(
 			"LMS Quiz Submission",
-			{
-				"quiz": quiz,
-				"member": member,
-			},
+			mine("LMS Quiz", quiz, member),  # fork: submission_batch.py
 			["name", "score", "percentage", "quiz", "quiz_title"],
 			order_by="creation desc",
 			limit=1,
@@ -4654,16 +4661,15 @@ def get_course_quiz_progress(course: str, member: str):
 
 
 def get_course_assignment_progress(course: str, member: str):
+	from lms.lms.submission_batch import mine  # fork
+
 	assignments = get_assessment_from_lesson(course, "assignment")
 	submissions = []
 
 	for assignment in assignments:
 		assignment_subs = frappe.get_all(
 			"LMS Assignment Submission",
-			{
-				"assignment": assignment,
-				"member": member,
-			},
+			mine("LMS Assignment", assignment, member),  # fork: submission_batch.py
 			["name", "status", "assignment", "assignment_title"],
 			order_by="creation desc",
 			limit=1,

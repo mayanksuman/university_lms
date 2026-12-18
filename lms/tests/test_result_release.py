@@ -1,7 +1,9 @@
 import frappe
+from frappe import client
 from frappe.utils import now_datetime
 
 from lms.lms import result_release
+from lms.lms.utils import get_assessments
 from lms.tests.test_gradebook import GradebookTestCase
 
 
@@ -58,6 +60,64 @@ class TestResultRelease(GradebookTestCase):
 		self.assertFalse(self.held(self.student, "LMS Assignment", self.assignment.name))
 		# The outsider is in no batch using it, so nothing holds theirs either.
 		self.assertFalse(self.held(self.outsider, "LMS Assignment", self.assignment.name))
+
+	def own(self, user, fn, *args, **kwargs):
+		frappe.set_user(user)
+		try:
+			return fn(*args, **kwargs)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_the_server_keeps_a_held_assignment_grade_back(self):
+		doc = self.submit_assignment(self.student, "Pass", 8)
+		frappe.db.set_value(
+			doc.doctype, doc.name, {"comments": "Good", "evaluator": self.instructor, "owner": self.student}
+		)
+		other = self.submit_assignment(self.student2, "Not Graded")
+		mine = self.own(self.student, client.get, doc.doctype, doc.name)
+		self.assertEqual((mine["status"], mine["answer"]), ("Awaiting results", "My answer"))
+		for field in ("obtained_marks", "comments", "evaluator"):
+			self.assertFalse(mine.get(field), field)
+		# No filter tells it either.
+		for filters in ({"status": "Pass"}, {"obtained_marks": [">", 7]}, {"name": doc.name}):
+			self.assertEqual(self.own(self.student, client.get_list, doc.doctype, filters=filters), [])
+		rows = self.own(self.student, get_assessments, self.batch)
+		row = next(r for r in rows if r.assessment_type == "LMS Assignment")
+		self.assertEqual((row.status, row.submission), ("Awaiting results", {"name": doc.name}))
+		marks = self.call(self.student, "get_my_marks")["marks"][self.rows["LMS Assignment"]]
+		self.assertEqual((marks["obtained"], marks["passed"]), (None, None))
+		# One who also teaches elsewhere is a learner here all the same.
+		frappe.get_doc("User", self.student).add_roles("Batch Evaluator")
+		self.assertFalse(self.own(self.student, client.get, doc.doctype, doc.name)["obtained_marks"])
+		self.assertEqual(self.own(self.student, client.get_list, doc.doctype, filters={"name": doc.name}), [])
+		# Staff see it; and once the batch is graded, so does its learner.
+		self.assertEqual(self.own(self.instructor, client.get, doc.doctype, doc.name)["obtained_marks"], 8)
+		frappe.db.set_value(other.doctype, other.name, "status", "Fail")
+		mine = self.own(self.student, client.get, doc.doctype, doc.name)
+		self.assertEqual((mine["status"], mine["obtained_marks"], mine["comments"]), ("Pass", 8, "Good"))
+		self.assertEqual(
+			len(self.own(self.student, client.get_list, doc.doctype, filters={"status": "Pass"})), 1
+		)
+
+	def test_the_server_keeps_held_quiz_scores_back(self):
+		mine = self.submit_quiz(self.student2).name
+		frappe.db.set_value("LMS Quiz Submission", mine, "owner", self.student2)
+		other = self.submit_quiz(self.student).name
+
+		def attempts():
+			return self.own(self.student2, result_release.get_my_quiz_attempts, self.quiz.name)
+
+		def read():
+			return self.own(self.student2, client.get, "LMS Quiz Submission", mine)
+
+		self.assertEqual((read()["score"], attempts()[0]["score"]), (10, 10))
+		row = frappe.get_all("LMS Quiz Result", {"parent": other}, pluck="name", limit=1)[0]
+		frappe.db.set_value("LMS Quiz Result", row, "question_type", "Open Ended")
+		self.assertFalse(read()["score"] or read()["percentage"])  # Frappe sends an empty number as 0
+		self.assertEqual((len(attempts()), attempts()[0]["score"]), (1, None))
+		self.assertEqual(self.own(self.student2, client.get_list, "LMS Quiz Submission"), [])
+		with self.assertRaises(frappe.PermissionError):
+			self.own(self.student2, client.get_list, "LMS Quiz Submission", filters={"score": [">", 1]})
 
 	def test_guests_are_refused(self):
 		with self.assertRaises(frappe.PermissionError):

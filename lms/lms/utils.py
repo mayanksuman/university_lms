@@ -2655,7 +2655,10 @@ def can_view_quiz_answers(quiz: str, show_answers=None, student_view: bool = Fal
 	if show_answers:
 		return True
 
-	return bool(frappe.db.exists("LMS Quiz Submission", {"quiz": quiz, "member": frappe.session.user}))
+	from lms.lms.submission_batch import mine
+
+	# fork: an attempt in the learner's current batch (submission_batch.py)
+	return bool(frappe.db.exists("LMS Quiz Submission", mine("LMS Quiz", quiz, frappe.session.user)))
 
 
 @frappe.whitelist()
@@ -2694,6 +2697,10 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 	student_view = student_view in MODES
 	privileged = not student_view and bool(PRIVILEGED_ROLES & set(frappe.get_roles()))
 	withhold_questions = bool(reason) and not privileged
+	if not privileged:  # fork: refused before it starts, not when it is handed in
+		from lms.lms.submission_batch import told_batch
+
+		told_batch("LMS Quiz", quiz, frappe.session.user)
 
 	# Kept when the questions are withheld: the attempt history needs it to show
 	# instructor-graded scores as pending.
@@ -2831,26 +2838,26 @@ def get_assessments(batch: str) -> list:
 
 	for assessment in assessments:
 		if assessment.assessment_type == "LMS Assignment":
-			assessment = get_assignment_details(assessment, member)
+			assessment = get_assignment_details(assessment, member, batch)
 
 		elif assessment.assessment_type == "LMS Quiz":
-			assessment = get_quiz_details(assessment, member)
+			assessment = get_quiz_details(assessment, member, batch)
 
 		elif assessment.assessment_type == "LMS Programming Exercise":
-			assessment = get_exercise_details(assessment, member)
+			assessment = get_exercise_details(assessment, member, batch)
 
 	return assessments
 
 
-def get_assignment_details(assessment: dict, member: str) -> dict:
+def get_assignment_details(assessment: dict, member: str, batch: str | None = None) -> dict:
 	assessment.title = frappe.db.get_value("LMS Assignment", assessment.assessment_name, "title")
 
+	from lms.lms.submission_batch import CURRENT, mine
+
+	# fork: the submission of `batch` (default: the member's current one), submission_batch.py
 	existing_submission = frappe.db.exists(
-		{
-			"doctype": "LMS Assignment Submission",
-			"member": member,
-			"assignment": assessment.assessment_name,
-		}
+		"LMS Assignment Submission",
+		mine("LMS Assignment", assessment.assessment_name, member, batch or CURRENT),
 	)
 	assessment.completed = False
 	if existing_submission:
@@ -2869,11 +2876,16 @@ def get_assignment_details(assessment: dict, member: str) -> dict:
 	assessment.edit_url = f"/assignments/edit/{assessment.assessment_name}"
 	submission_name = existing_submission if existing_submission else "new"
 	assessment.url = get_lms_route(f"assignment-submission/{assessment.assessment_name}/{submission_name}")
+	from lms.lms.result_release import hide_held_status
+
+	hide_held_status(assessment, "LMS Assignment", member, batch)  # fork: result_release.py
 
 	return assessment
 
 
-def get_quiz_details(assessment: dict, member: str) -> dict:
+def get_quiz_details(assessment: dict, member: str, batch: str | None = None) -> dict:
+	from lms.lms.submission_batch import CURRENT, mine  # fork
+
 	assessment_details = frappe.db.get_value(
 		"LMS Quiz", assessment.assessment_name, ["title", "passing_percentage"], as_dict=1
 	)
@@ -2881,10 +2893,7 @@ def get_quiz_details(assessment: dict, member: str) -> dict:
 
 	existing_submission = frappe.get_all(
 		"LMS Quiz Submission",
-		{
-			"member": member,
-			"quiz": assessment.assessment_name,
-		},
+		mine("LMS Quiz", assessment.assessment_name, member, batch or CURRENT),  # fork: submission_batch.py
 		["name", "score", "percentage"],
 		order_by="percentage desc",
 	)
@@ -2903,13 +2912,19 @@ def get_quiz_details(assessment: dict, member: str) -> dict:
 		assessment.url = f"/quiz-submission/{existing_submission[0].name}"
 	else:
 		assessment.url = f"/quiz/{assessment.assessment_name}"
+	from lms.lms.result_release import hide_held_status
+
+	hide_held_status(assessment, "LMS Quiz", member, batch)  # fork: result_release.py
 
 	return assessment
 
 
-def get_exercise_details(assessment: dict, member: str) -> dict:
+def get_exercise_details(assessment: dict, member: str, batch: str | None = None) -> dict:
 	assessment.title = frappe.db.get_value("LMS Programming Exercise", assessment.assessment_name, "title")
-	filters = {"member": member, "exercise": assessment.assessment_name}
+	from lms.lms.submission_batch import CURRENT, mine
+
+	# fork: the submission of `batch` (default: the member's current one), submission_batch.py
+	filters = mine("LMS Programming Exercise", assessment.assessment_name, member, batch or CURRENT)
 
 	if frappe.db.exists("LMS Programming Exercise Submission", filters):
 		assessment.submission = frappe.db.get_value(
@@ -3001,6 +3016,7 @@ def get_assignment_pass_stats(batch: str) -> list:
 		.on(
 			(Submission.assignment == Assessment.assessment_name)
 			& (Submission.member == BatchEnrollment.member)
+			& (Submission.batch == Assessment.parent)  # fork: this batch's (submission_batch.py)
 		)
 		.where((Assessment.parent == batch) & (Assessment.assessment_type == "LMS Assignment"))
 		.groupby(Assessment.assessment_name, Assignment.title)
@@ -3029,7 +3045,11 @@ def get_quiz_pass_stats(batch: str) -> list:
 		.left_join(BatchEnrollment)
 		.on((BatchEnrollment.batch == Assessment.parent) & learner_condition(BatchEnrollment))
 		.left_join(Submission)
-		.on((Submission.quiz == Assessment.assessment_name) & (Submission.member == BatchEnrollment.member))
+		.on(
+			(Submission.quiz == Assessment.assessment_name)
+			& (Submission.member == BatchEnrollment.member)
+			& (Submission.batch == Assessment.parent)  # fork: this batch's (submission_batch.py)
+		)
 		.where((Assessment.parent == batch) & (Assessment.assessment_type == "LMS Quiz"))
 		.groupby(Assessment.assessment_name, Quiz.title)
 		.select(
@@ -3076,7 +3096,7 @@ def calculate_student_progress(batch: str, details: dict):
 	)
 
 	calculate_course_progress(batch_courses, details)
-	calculate_assessment_progress(assessments, details)
+	calculate_assessment_progress(assessments, details, batch)
 
 	if len(batch_courses) + len(assessments):
 		details.progress = flt(
@@ -3109,14 +3129,14 @@ def calculate_course_progress(batch_courses: list, details: dict):
 	)
 
 
-def calculate_assessment_progress(assessments: list, details: dict):
+def calculate_assessment_progress(assessments: list, details: dict, batch: str | None = None):
 	assessments_completed = 0
 	details.assessments = []
 
 	for assessment in assessments:
 		title = frappe.db.get_value(assessment.assessment_type, assessment.assessment_name, "title")
 		assessment_info = has_submitted_assessment(
-			assessment.assessment_name, assessment.assessment_type, details.name
+			assessment.assessment_name, assessment.assessment_type, details.name, batch
 		)
 		assessment_info.title = title
 		details.assessments.append(assessment_info)
@@ -3129,14 +3149,17 @@ def calculate_assessment_progress(assessments: list, details: dict):
 	)
 
 
-def has_submitted_assessment(assessment: str, assessment_type: str, member: str = None):
+def has_submitted_assessment(
+	assessment: str, assessment_type: str, member: str = None, batch: str | None = None
+):
 	if not member:
 		member = frappe.session.user
 
 	doctype, docfield, fields, not_attempted = get_assessment_meta(assessment_type)
-	filters = {}
-	filters[docfield] = assessment
-	filters["member"] = member
+	# fork: the submission of `batch` (default: the member's current one), submission_batch.py
+	from lms.lms.submission_batch import CURRENT, mine
+
+	filters = mine(assessment_type, assessment, member, batch or CURRENT)
 
 	attempt = frappe.db.exists(doctype, filters)
 	if attempt:

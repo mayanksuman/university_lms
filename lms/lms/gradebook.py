@@ -87,11 +87,12 @@ def _assessments(batch: str) -> list:
 	]
 
 
-def best_quiz_attempts(quiz: str, members: list) -> dict:
-	"""member -> their best attempt (by score / score_out_of, latest on a tie), the one that counts."""
+def best_quiz_attempts(quiz: str, members: list, batch: str) -> dict:
+	"""member -> their best attempt in `batch` (by score / score_out_of, latest on a tie),
+	the one that counts."""
 	rows = frappe.get_all(
 		"LMS Quiz Submission",
-		{"quiz": quiz, "member": ["in", members or [""]]},
+		{"quiz": quiz, "member": ["in", members or [""]], "batch": batch},
 		["name", "member", "score", "score_out_of", "evaluated_on", "creation"],
 		order_by="creation",
 	)
@@ -103,8 +104,10 @@ def best_quiz_attempts(quiz: str, members: list) -> dict:
 	return {member: row for member, (_ratio, row) in best.items()}
 
 
-def assessment_marks(assessment_type: str, assessment_name: str, members: list) -> dict:
-	"""member -> {state, obtained, maximum, passed} for one assessment. Raw: nothing is calculated."""
+def assessment_marks(assessment_type: str, assessment_name: str, members: list, batch: str) -> dict:
+	"""member -> {state, obtained, maximum, passed} for one assessment in `batch`: by
+	(assessment, batch, member), so work from another batch never counts. Raw: nothing
+	is calculated."""
 	if assessment_type == EXTERNAL:
 		return _external_marks(assessment_name, members)
 	if assessment_type not in SUBMISSIONS:
@@ -113,7 +116,7 @@ def assessment_marks(assessment_type: str, assessment_name: str, members: list) 
 	out = {}
 	if assessment_type == "LMS Quiz":
 		maximum = flt(frappe.db.get_value("LMS Quiz", assessment_name, "total_marks"))
-		best = best_quiz_attempts(assessment_name, members)
+		best = best_quiz_attempts(assessment_name, members, batch)
 		open_ended = set(
 			frappe.get_all(
 				"LMS Quiz Result",
@@ -142,7 +145,7 @@ def assessment_marks(assessment_type: str, assessment_name: str, members: list) 
 		)
 		rows = frappe.get_all(
 			doctype,
-			{field: assessment_name, "member": ["in", members or [""]]},
+			{field: assessment_name, "member": ["in", members or [""]], "batch": batch},
 			["member", "status", "obtained_marks"],
 			order_by="modified",
 		)
@@ -263,7 +266,7 @@ def get_assessment_marks(batch: str, row: str) -> list:
 	_check_instructor(batch)
 	row = _assessment_row(batch, row)
 	students = _students(batch)
-	marks = assessment_marks(row.assessment_type, row.assessment_name, list(students))
+	marks = assessment_marks(row.assessment_type, row.assessment_name, list(students), batch)
 	return [{"student": students[member], **entry} for member, entry in marks.items()]
 
 
@@ -280,14 +283,16 @@ def get_my_marks(batch: str) -> dict:
 	members = list(_students(batch))
 	marks = {}
 	for assessment in setup["assessments"]:
-		every = assessment_marks(assessment["type"], assessment["name"], members)
+		every = assessment_marks(assessment["type"], assessment["name"], members, batch)
 		# Whether the class has reached an item depends on others; only the yes / no leaves.
 		assessment["in_play"] = in_play(batch, assessment["type"], assessment["name"], every)
 		# Marks wait until the batch's submissions are all graded (result_release.py).
 		assessment["held"] = assessment["type"] in SUBMISSIONS and held_in_batch(
 			assessment["type"], assessment["name"], batch
 		)
-		marks[assessment["row"]] = every[member]
+		marks[assessment["row"]] = every[member] | (
+			{"obtained": None, "passed": None} if assessment["held"] else {}
+		)
 	setup["marks"] = marks
 	return setup
 
@@ -518,22 +523,15 @@ def save_grading(
 # --- Freeze ------------------------------------------------------------------
 
 
-def ensure_not_frozen(assessment_type: str, assessment_name: str, member: str) -> None:
-	"""Refuse a submission or a grading change by a frozen batch's student to one of its assessments."""
-	frozen = frappe.get_all(GRADING, {"frozen": 1}, pluck="batch")
-	if not frozen or not member:
-		return
-	batches = frappe.get_all(
-		"LMS Assessment",
-		{
-			"parent": ["in", frozen],
-			"parenttype": "LMS Batch",
-			"assessment_type": assessment_type,
-			"assessment_name": assessment_name,
-		},
-		pluck="parent",
-	)
-	if batches and frappe.db.exists("LMS Batch Enrollment", {"batch": ["in", batches], "member": member}):
+def ensure_not_frozen(
+	assessment_type: str, assessment_name: str, member: str, batch: str | None = None
+) -> None:
+	"""Refuse a submission or a grading change to work made in a frozen batch. The work's
+	own batch decides (lms/lms/submission_batch.py): a repeater's new batch is open even
+	though their earlier one is frozen."""
+	from lms.lms.submission_batch import is_frozen
+
+	if is_frozen(batch):
 		frappe.throw(_("This batch is frozen: its submissions and marks can't change."))
 
 
@@ -569,7 +567,7 @@ def incomplete_students(batch: str) -> int:
 	members = list(_students(batch))
 	waiting = set()
 	for item in grading.group_items if grading else []:
-		marks = assessment_marks(item.assessment_type, item.assessment_name, members)
+		marks = assessment_marks(item.assessment_type, item.assessment_name, members, batch)
 		if not in_play(batch, item.assessment_type, item.assessment_name, marks):
 			return len(members)
 		waiting |= {m for m, entry in marks.items() if entry["state"] == "not_graded"}

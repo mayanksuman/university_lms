@@ -14,7 +14,7 @@ const resourceState = vi.hoisted(() => ({
 	quizError: null as any,
 	// Per-option verdict check_answer returns: 1 correct, 2 partial, 0 wrong.
 	checkAnswer: [] as unknown[],
-	// What frappe.client.get_list answers for the learner's attempts.
+	// What lms.lms.result_release.get_my_quiz_attempts answers for the learner's attempts.
 	attempts: null as unknown[] | null,
 	resources: new Set<any>(),
 }))
@@ -61,7 +61,7 @@ vi.mock('frappe-ui', async () => {
 				options.onSuccess?.(raw)
 			}
 
-			if (options.url === 'frappe.client.get_list' && resourceState.attempts) {
+			if (options.url === 'lms.lms.result_release.get_my_quiz_attempts' && resourceState.attempts) {
 				const raw = structuredClone(resourceState.attempts)
 				const transformed = options.transform?.(raw)
 				resource.data = transformed == null ? raw : transformed
@@ -814,9 +814,7 @@ describe('Quiz closed while submitting', () => {
 describe('Quiz submission history', () => {
 	const attemptReads = () =>
 		resourceState.request.mock.calls.filter(
-			([url, params]) =>
-				url === 'frappe.client.get_list' &&
-				params?.doctype === 'LMS Quiz Submission',
+			([url]) => url === 'lms.lms.result_release.get_my_quiz_attempts',
 		)
 
 	it('loads past attempts for a quiz with unlimited attempts that shows its history', async () => {
@@ -831,18 +829,18 @@ describe('Quiz submission history', () => {
 		await flushPromises()
 		expect(attemptReads()).toHaveLength(0)
 	})
-	it('asks for every attempt, not only the first page', async () => {
+	it('asks for the attempts at this quiz, which the server never pages', async () => {
 		resourceState.response.quiz.show_submission_history = 1
 		mountQuiz()
 		await flushPromises()
-		expect(attemptReads()[0][1].limit_page_length).toBe(0)
+		expect(attemptReads()[0][1]).toEqual({ quiz: resourceState.response.quiz.name })
 	})
 	it("aborts the old quiz's attempts request when the lesson switches quizzes", async () => {
 		resourceState.response.quiz.show_submission_history = 1
 		const wrapper = mountQuiz()
 		await flushPromises()
 		const attemptsResource = [...resourceState.resources].find(
-			(resource) => resource.url === 'frappe.client.get_list',
+			(resource) => resource.url === 'lms.lms.result_release.get_my_quiz_attempts',
 		)
 		await wrapper.setProps({ quizName: 'QUIZ-2' })
 		expect(attemptsResource.abort).toHaveBeenCalled()
