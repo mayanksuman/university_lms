@@ -2466,8 +2466,11 @@ def get_neighbour_lesson(course: str, chapter: int, lesson: int) -> dict:
 
 def can_view_batch(batch: str) -> bool:
 	"""Who reads a batch: anyone once it is published, its students, and its staff."""
+	from lms.lms.frozen_view import hides  # fork: a frozen batch is its staff's only
 	from lms.lms.permissions import can_author_batch
 
+	if hides(batch):
+		return False
 	if frappe.db.get_value("LMS Batch", batch, "published"):
 		return True
 	if frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}):
@@ -4293,6 +4296,10 @@ def update_batch_filters(filters: dict) -> None:
 		)
 		filters.update({"name": ["in", created_batches or [""]]})
 		del filters["created"]
+
+	from lms.lms.frozen_view import hide_in_filters  # fork: a frozen batch is its staff's only
+
+	hide_in_filters(filters)
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method

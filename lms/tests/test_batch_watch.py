@@ -151,6 +151,15 @@ class TestBatchWatch(GradebookTestCase):
 		frappe.db.set_value("LMS Batch", self.batch, "weekly_report", 0)
 		self.assertNotIn(self.batch, [b.name for b in batch_watch.running_batches()])
 
+	def test_a_frozen_batch_gets_no_report(self):
+		if not frappe.db.exists("LMS Batch Grading", self.batch):
+			frappe.get_doc({"doctype": "LMS Batch Grading", "batch": self.batch}).insert(ignore_permissions=True)
+		frappe.db.set_value("LMS Batch Grading", self.batch, "frozen", 1)
+		try:
+			self.assertNotIn(self.batch, [b.name for b in batch_watch.running_batches()])
+		finally:
+			frappe.db.set_value("LMS Batch Grading", self.batch, "frozen", 0)
+
 	def test_staff_only_preview(self):
 		frappe.set_user(self.student)
 		try:

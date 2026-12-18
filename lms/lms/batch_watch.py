@@ -390,12 +390,19 @@ def _instructors(batch: str) -> list[str]:
 
 
 def running_batches(today=None) -> list:
+	from lms.lms.submission_batch import frozen_batches
+
 	today = getdate(today)
-	return frappe.get_all(
-		"LMS Batch",
-		{"start_date": ["<=", today], "end_date": [">=", today], "weekly_report": 1},
-		["name", "title", "nudge_students_at_risk"],
-	)
+	frozen = frozen_batches()
+	return [
+		batch
+		for batch in frappe.get_all(
+			"LMS Batch",
+			{"start_date": ["<=", today], "end_date": [">=", today], "weekly_report": 1},
+			["name", "title", "nudge_students_at_risk"],
+		)
+		if batch.name not in frozen
+	]
 
 
 def send_weekly_reports() -> None:

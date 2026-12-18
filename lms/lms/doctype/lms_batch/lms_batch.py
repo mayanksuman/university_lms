@@ -771,6 +771,11 @@ def has_permission(doc, ptype="read", user=None):
 	if "Moderator" in roles:
 		return True
 
+	from lms.lms.frozen_view import hides  # fork: a frozen batch is its staff's only
+
+	if hides(doc.name, user):
+		return False
+
 	if ptype not in ("read", "select", "print"):
 		# A new batch has no People yet; creation stays governed by the DocPerm grant.
 		# Graders and conductors read the batch; only editors change it.
@@ -814,4 +819,7 @@ def get_permission_query_conditions(user=None):
 	condition = Bracket(
 		(batch.published == 1) | batch.name.isin(enrolled) | authored_batch_condition(batch.name, user)
 	)
-	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	from lms.lms.frozen_view import query_condition  # fork: a frozen batch is its staff's only
+
+	sql = condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	return " and ".join(part for part in (sql, query_condition(user)) if part)

@@ -277,6 +277,10 @@ def get_my_marks(batch: str) -> dict:
 		"LMS Batch Enrollment", {"batch": batch, "member": member}
 	):
 		frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
+	from lms.lms.frozen_view import hides
+
+	if hides(batch):  # the batch is over (frozen_view.py)
+		frappe.throw(_("This batch has closed."), frappe.PermissionError)
 	from lms.lms.result_release import held_in_batch
 
 	setup = _setup(batch)

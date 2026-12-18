@@ -301,7 +301,7 @@ READ_PTYPES = {"read", "select", "print", "report"}
 
 def narrow_permission(doc, user: str, ptype: str | None = None) -> bool:
 	"""The batch half of a submission's doc permission, after upstream's: a TA sees only
-	work they have a role in. Its member always. Work made in a batch: that batch's
+	work they have a role in. Its member, unless it was made in a frozen batch. Work made in a batch: that batch's
 	instructors; its Graders while it isn't frozen -- each of them, whoever the batch names
 	as the assessment's evaluators (that only says whose job it is) -- who read all of it
 	and change only what needs grading (no `ptype`: a change). Work made in no batch: a TA
@@ -310,8 +310,10 @@ def narrow_permission(doc, user: str, ptype: str | None = None) -> bool:
 		return True
 	_assessment, field = SUBMISSIONS[doc.doctype]
 	stored = frappe.db.get_value(doc.doctype, doc.name, ["batch", "member", field], as_dict=True)
-	if not stored or stored.member == user:
+	if not stored:
 		return True
+	if stored.member == user:  # their own, unless its batch is over (frozen_view.py)
+		return not is_frozen(stored.batch)
 	if stored.batch:
 		instructs, grades = _staff_batches(user)
 		if stored.batch in instructs:
@@ -334,9 +336,8 @@ def narrow_query(doctype: str, user: str) -> str:
 		return f"{table}.`batch` in ({', '.join(frappe.db.escape(b) for b in sorted(batches))})"
 
 	unbatched = f"ifnull({table}.`batch`, '') = ''"
-	# A learner's own lists (their quiz attempts, an exercise's submission in a lesson)
-	# leave out work from frozen batches: a repeater's earlier work never shows on the new
-	# term's pages. Opened by its name it still reads (narrow_permission).
+	# A learner's own work from frozen batches is gone with the batch (frozen_view.py): a
+	# repeater's earlier work never shows on the new term's pages, nor opens by its name.
 	frozen = frozen_batches()
 	own = f"{table}.`member` = {frappe.db.escape(user)}"
 	if frozen:
