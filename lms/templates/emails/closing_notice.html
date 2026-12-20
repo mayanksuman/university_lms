@@ -1,0 +1,10 @@
+<p>{{ _("Hello {0},").format(recipient_name) }}</p>
+<p>{{ intro }}</p>
+<ul>
+	{% for item in items %}
+	<li>
+		<a href="{{ item.url }}">{{ item.title }}</a> ({{ item.batch_title }})<br>
+		{% if item.opens %}{{ _("Open from {0} to {1}").format(item.opens, item.closes) }}{% else %}{{ _("Open until {0}").format(item.closes) }}{% endif %}
+	</li>
+	{% endfor %}
+</ul>
