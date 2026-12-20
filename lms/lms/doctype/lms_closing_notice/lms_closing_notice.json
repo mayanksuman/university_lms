@@ -1,0 +1,74 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-20 12:00:00.000000",
+ "description": "Learners of a batch were told that a graded assessment closes within two days (lms.lms.closing_notice). One row per batch, assessment and close time, so nobody is told twice about the same close.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "batch",
+  "assessment_type",
+  "assessment_name",
+  "closes",
+  "learners"
+ ],
+ "fields": [
+  {
+   "fieldname": "batch",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Batch",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "assessment_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Assessment Type",
+   "reqd": 1
+  },
+  {
+   "fieldname": "assessment_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Assessment",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "closes",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Closes",
+   "reqd": 1
+  },
+  {
+   "fieldname": "learners",
+   "fieldtype": "Int",
+   "label": "Learners Told"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-20 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Closing Notice",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
