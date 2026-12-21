@@ -13,7 +13,7 @@ from lms.lms.assignment_attachment import (
 	remove_replaced_attachment,
 	validate_attachment_type,
 )
-from lms.lms.batch_assessment import batches_using, validate_batch_window
+from lms.lms.batch_assessment import batches_using, validate_windows
 from lms.lms.evaluator_annotations import guard_evaluator_annotations
 from lms.lms.grading_lock import enforce_grading_lock, notify_grading, send_grading_notice
 from lms.lms.html_sanitizer import sanitize_rich_text
@@ -41,8 +41,7 @@ class LMSAssignmentSubmission(OwnGrade, Document):  # fork: lms/lms/result_relea
 		guard_rubric_scores(self)
 		self.sanitize_rich_text_fields()
 		enforce_grading_lock(self)
-		self.validate_schedule_window()
-		validate_batch_window(self)
+		validate_windows(self)  # fork: both windows; a refusal drops its upload (batch_assessment.py)
 		self.validate_duplicates()
 		self.validate_url()
 		self.validate_audio_attachment()

@@ -154,6 +154,47 @@ def needs_evaluator(doctype: str, name: str) -> bool:
 # --- Hooks in upstream controllers and endpoints ----------------------------------
 
 
+def validate_windows(doc) -> None:
+	"""Assignment submission validate: upstream's own window, then the batch's. A
+	submission refused there leaves the file the learner uploaded for it attached to
+	nothing: it is deleted once the request has rolled back."""
+	try:
+		doc.validate_schedule_window()
+		validate_batch_window(doc)
+	except frappe.ValidationError:
+		_drop_upload_after_rollback(doc)
+		raise
+
+
+def _drop_upload_after_rollback(doc) -> None:
+	url = doc.get("assignment_attachment")
+	before = doc.get_doc_before_save()
+	if not url or (before and before.get("assignment_attachment") == url):
+		return  # nothing new uploaded with this save
+	owner = frappe.session.user
+	# A job of its own: the rollback undid this request's work, and a commit inside a
+	# rollback callback would drop the callbacks queued after it.
+	frappe.db.after_rollback.add(
+		lambda: frappe.enqueue(
+			"lms.lms.batch_assessment.drop_refused_upload",
+			file_url=url,
+			owner=owner,
+			now=frappe.in_test,
+		)
+	)
+
+
+def drop_refused_upload(file_url: str, owner: str) -> None:
+	"""Delete `owner`'s records of the file at `file_url` that serve no document."""
+	for file in frappe.get_all(
+		"File", {"file_url": file_url, "owner": owner}, ["name", "attached_to_doctype", "attached_to_name"]
+	):
+		if file.attached_to_name and frappe.db.exists(file.attached_to_doctype, file.attached_to_name):
+			continue  # serves a document: not this refused upload
+		# nosemgrep: lms-unjustified-ignore-permissions - the learner's own upload; the refused submission was its only use
+		frappe.delete_doc("File", file.name, ignore_permissions=True)
+
+
 def validate_batch_window(doc) -> None:
 	"""Assignment and programming exercise submission validate: a learner of a batch
 	submits only inside its window, which overrides the assessment's own (upstream's

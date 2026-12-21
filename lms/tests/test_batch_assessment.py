@@ -21,6 +21,7 @@ from lms.lms.utils import get_assignment, get_quiz_with_questions
 from lms.patches.v2_0.batch_assessment_evaluators_to_list import execute as evaluators_to_list
 from lms.patches.v2_0.move_assignment_settings_to_batches import execute as move_to_batches
 from lms.tests.batch_assessment_helpers import batch_with, set_batch_assessment
+from lms.tests.test_assignment_attachment import pdf_bytes
 
 SUBMISSION = "LMS Assignment Submission"
 
@@ -206,6 +207,25 @@ class TestBatchAssessment(BaseTestUtils):
 		frappe.set_user(self.instructor)
 		self.assertEqual(get_assignment(self.assignment)["enable_scheduling"], 0)
 		self.assertEqual(get_assignment(self.assignment, submission=theirs)["enable_scheduling"], 0)
+
+	def test_a_submission_refused_after_the_close_drops_its_upload(self):
+		ended = add_days(now_datetime(), -1)
+		set_batch_assessment(
+			self.batch_a, self.assignment, schedule_start=add_days(ended, -7), schedule_end=ended
+		)
+		frappe.set_user(self.student_a)
+		# nosemgrep: lms-unjustified-ignore-permissions - stands in for upload_file, which owns the row the same way
+		upload = frappe.get_doc(
+			{"doctype": "File", "file_name": "late.pdf", "is_private": 1, "content": pdf_bytes()}
+		).insert(ignore_permissions=True)
+		doc = frappe.new_doc(SUBMISSION)
+		doc.update({"assignment": self.assignment, "member": self.student_a, "assignment_attachment": upload.file_url})
+		with self.assertRaisesRegex(frappe.ValidationError, "has ended"):
+			doc.insert()
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.exists("File", upload.name))  # until the request rolls back
+		frappe.db.run_after_transaction_callbacks(frappe.db.after_rollback)
+		self.assertFalse(frappe.db.exists("File", upload.name))
 
 	def test_a_grader_sees_the_window_of_the_submissions_learner(self):
 		mine = self._submit(self.student_a)
