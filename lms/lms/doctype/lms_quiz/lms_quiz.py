@@ -34,6 +34,7 @@ with warnings.catch_warnings():
 	from fuzzywuzzy import fuzz
 
 from lms.lms.assessment_course import validate_quiz_course
+from lms.lms.deadlock_retry import retry_on_deadlock
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
 	save_progress,
@@ -199,6 +200,7 @@ def _validate_quiz_results(results):
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_deadlock  # fork: lms/lms/deadlock_retry.py
 def submit_quiz(
 	quiz: str,
 	results: str | None = None,
