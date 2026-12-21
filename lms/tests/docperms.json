@@ -913,11 +913,17 @@
 			"report",
 			"export"
 		],
+		"Batch Evaluator#1": [
+			"read"
+		],
 		"Course Creator#0": [
 			"read",
 			"share",
 			"report",
 			"export"
+		],
+		"Course Creator#1": [
+			"read"
 		],
 		"LMS Student#0#if_owner": [
 			"read",
@@ -930,6 +936,9 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#1": [
+			"read"
 		]
 	},
 	"LMS Settings": {

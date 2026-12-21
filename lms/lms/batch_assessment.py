@@ -240,6 +240,10 @@ def apply_batch_window(
 		schedule_start=window.schedule_start if window else None,
 		schedule_end=window.schedule_end if window else None,
 	)
+	if doctype == QUIZ:  # a learner checks nothing live; review comes once, after the last attempt
+		from lms.lms.quiz_review import apply
+
+		apply(data, name)
 	return data
 
 

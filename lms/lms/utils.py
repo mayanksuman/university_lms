@@ -2654,10 +2654,10 @@ def can_view_quiz_answers(quiz: str, show_answers=None, student_view: bool = Fal
 	if show_answers:
 		return True
 
-	from lms.lms.submission_batch import mine
+	from lms.lms.quiz_review import attempt_opens_answers
 
-	# fork: an attempt in the learner's current batch (submission_batch.py)
-	return bool(frappe.db.exists("LMS Quiz Submission", mine("LMS Quiz", quiz, frappe.session.user)))
+	# fork: a spent attempt opens nothing on a graded quiz; as upstream on one no batch lists (quiz_review.py)
+	return attempt_opens_answers(quiz)
 
 
 @frappe.whitelist()
