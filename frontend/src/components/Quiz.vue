@@ -601,7 +601,7 @@
 						>
 							{{
 								__(
-									"Your submission has been successfully saved. The instructor will review and grade it shortly, and you'll be notified of your final result."
+									"Your submission has been saved. Open-ended answers are graded by your instructor, so your marks aren't final yet. They'll appear once grading is done."
 								)
 							}}
 						</p>
@@ -780,6 +780,10 @@
 								</ol>
 							</div>
 						</template>
+						<QuizReview
+							v-if="quizSubmission.data.review?.length"
+							:questions="quizSubmission.data.review"
+						/>
 						<p v-if="endedNote" class="text-p-base text-ink-gray-7">
 							{{ endedNote }}
 						</p>
@@ -1186,6 +1190,7 @@ import RichTextEditor from '@/components/RichTextEditor.vue'
 import router from '@/router'
 import { studentViewMode } from '@/composables/useStudentView'
 import QuizActivityLog from '@/components/Quiz/QuizActivityLog.vue'
+import QuizReview from '@/components/Quiz/QuizReview.vue' // fork: lms/lms/quiz_review.py
 import ProctoringMonitor from '@/components/ProctoringMonitor.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'

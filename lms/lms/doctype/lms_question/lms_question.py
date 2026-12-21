@@ -218,6 +218,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	and explanations are answer-key material gated by can_view_quiz_answers.
 	"""
 	from lms.lms.batch_assessment import apply_batch_window
+	from lms.lms.quiz_review import review_media_open
 	from lms.lms.schedule_utils import get_schedule_block_reason
 	from lms.lms.utils import PRIVILEGED_ROLES, can_view_quiz_answers
 
@@ -241,7 +242,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	):
 		return False
 
-	if explanation_only and not can_view_quiz_answers(quiz, row.show_answers):
+	if explanation_only and not (can_view_quiz_answers(quiz, row.show_answers) or review_media_open(quiz)):
 		return False
 
 	return True

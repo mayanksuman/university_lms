@@ -35,7 +35,8 @@
    "fieldname": "is_correct",
    "fieldtype": "Check",
    "in_list_view": 1,
-   "label": "Is Correct"
+   "label": "Is Correct",
+   "permlevel": 1
   },
   {
    "fieldname": "section_break_fztv",
@@ -62,6 +63,7 @@
    "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Marks",
+   "permlevel": 1,
    "precision": "2"
   },
   {

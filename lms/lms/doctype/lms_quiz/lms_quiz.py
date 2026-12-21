@@ -48,6 +48,7 @@ from lms.lms.doctype.lms_question.lms_question import (
 )
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.quiz_marks import partial_choice_marks, round_marks, round_quiz_marks
+from lms.lms.quiz_review import checks_live, review_after
 from lms.lms.quiz_shuffle import save_attempt_order
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
 from lms.lms.utils import (
@@ -145,8 +146,7 @@ class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
 						"If you want open ended questions then make sure each question in the quiz is of open ended type."
 					)
 				)
-			else:
-				self.show_answers = 0
+			# fork: "Show answers" stays on: the last attempt's review shows the answers, without marks (quiz_review.py)
 
 	def autoname(self):
 		if not self.name:
@@ -289,6 +289,7 @@ def submit_quiz(
 		**_answer_counts(data["results"], _attempt_size(quiz_details)),
 		# Which questions were right is part of the answers, so it follows the quiz's setting.
 		"answers": _answer_list(data["results"]) if quiz_details.show_answers and not is_open_ended else [],
+		"review": review_after(submission),  # fork: once, after the last attempt (lms/lms/quiz_review.py)
 	}
 
 
@@ -863,7 +864,7 @@ def check_answer(quiz: str, question: str, question_type: str, answers: str):
 	if not frappe.db.exists("LMS Quiz Question", {"parent": quiz, "question": question}):
 		frappe.throw(_("Question not found in this quiz."), frappe.PermissionError)
 
-	if not is_admin and not frappe.db.get_value("LMS Quiz", quiz, "show_answers"):
+	if not is_admin and not checks_live(quiz):  # fork: none for learners of a graded quiz (quiz_review.py)
 		frappe.throw(
 			_("Live answer checking is not enabled for this quiz."),
 			frappe.PermissionError,
