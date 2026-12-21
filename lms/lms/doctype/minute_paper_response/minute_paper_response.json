@@ -21,7 +21,8 @@
  "fields": [
   {
    "fieldname": "live_class",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
+   "options": "LMS Live Class",
    "label": "Live Class",
    "reqd": 1,
    "search_index": 1,

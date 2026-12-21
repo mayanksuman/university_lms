@@ -23,6 +23,7 @@ from frappe.utils import (
 )
 from pypika.terms import LiteralValue
 
+from lms.lms.batch_deletion import frozen_delete, is_frozen, on_batch_trash  # fork
 from lms.lms.people import PeopleTable
 from lms.lms.permissions import (
 	CONFERENCING_ACCOUNT_FIELDS,
@@ -99,6 +100,7 @@ class LMSBatch(Document):
 	def on_trash(self):
 		"""Child tables (instructors, courses, timetable, legends) go with the batch itself."""
 		self.validate_no_payments()
+		on_batch_trash(self.name)  # fork: the fork's rows first; a frozen batch's everything
 		frappe.db.delete("LMS Batch Enrollment", {"batch": self.name})
 		frappe.db.delete("LMS Batch Feedback", {"batch": self.name})
 		delete_discussions("LMS Batch", self.name)
@@ -782,7 +784,11 @@ def has_permission(doc, ptype="read", user=None):
 		if doc.is_new():
 			return True
 		if ptype == "delete":
-			return owns("LMS Batch", doc.name, user=user)
+			if is_frozen(doc.name):  # fork: its instructors delete a frozen batch (batch_deletion.py)
+				return frozen_delete(doc.name, user, roles)
+			# fork: instructors hold the delete right for that alone; a running batch stays upstream's
+			deleters = {"System Manager", "Batch Evaluator"}
+			return owns("LMS Batch", doc.name, user=user) and bool(deleters & set(roles))
 		return can_instruct_batch(doc.name, user=user)
 
 	if can_author_batch(doc.name, user=user):

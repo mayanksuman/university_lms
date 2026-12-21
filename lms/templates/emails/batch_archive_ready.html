@@ -1,0 +1,7 @@
+<p>{{ _("Hello {0},").format(recipient_name) }}</p>
+<p>{{ _("The archive of the frozen batch {0} is ready ({1}).").format(batch_title, size) }}</p>
+<p><a href="{{ download_url }}">{{ _("Download the archive") }}</a></p>
+<p><strong>{{ _("It is available for {0} hours, until {1}.").format(hours, expires) }}</strong>
+{{ _("It is then deleted. To get it later, open the batch's gradebook and choose Build the archive again.") }}</p>
+<p>{{ _("The link works while you are signed in as one of the batch's instructors.") }}
+<a href="{{ batch_url }}">{{ _("Open the batch's gradebook") }}</a></p>

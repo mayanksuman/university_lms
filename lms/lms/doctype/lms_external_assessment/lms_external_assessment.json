@@ -13,7 +13,8 @@
  "fields": [
   {
    "fieldname": "batch",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
+   "options": "LMS Batch",
    "label": "Batch",
    "reqd": 1,
    "in_list_view": 1,

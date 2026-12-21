@@ -91,6 +91,16 @@ def _offline_class(live_class: str) -> frappe._dict:
 	return row
 
 
+def _offline_class_to_change(live_class: str) -> frappe._dict:
+	"""_offline_class, for a change: refused in a frozen batch. Ticking a student absent and
+	closing QR marking write past the documents' validate, where frozen_view.guard sits."""
+	from lms.lms.frozen_view import refuse_change
+
+	row = _offline_class(live_class)
+	refuse_change(row.batch_name)
+	return row
+
+
 def ticks_locked(row) -> bool:
 	"""While QR marks can still land (attendance open, or up to 5 minutes after it
 	closes), hand ticks wait: one participant row per student holds without a lock."""
@@ -200,7 +210,7 @@ def save_offline_attendance(
 	members = json.loads(members) if isinstance(members, str) else members
 	if not isinstance(members, list) or not all(isinstance(member, str) for member in members):
 		frappe.throw(_("Members must be a list of users."))
-	row = _offline_class(live_class)
+	row = _offline_class_to_change(live_class)
 	if ticks_locked(row):
 		frappe.throw(_("Attendance is being marked by QR code. Tick students 5 minutes after it closes."))
 	enrolled = set(frappe.get_all("LMS Batch Enrollment", {"batch": row.batch_name}, pluck="member"))
@@ -233,7 +243,9 @@ def get_my_attendance(batch: str) -> dict:
 	attended, missed or upcoming, as the staff's student sheet shows it. It reads only
 	frappe.session.user and takes no member, so no student can ask for anyone else's."""
 	member = frappe.session.user
-	if not frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member}):
+	from lms.lms.frozen_view import hides
+
+	if not frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member}) or hides(batch):
 		frappe.throw(_("Only this batch's students can see their attendance."), frappe.PermissionError)
 	context = _batch_dashboard_context(batch, check_access=False)
 	classes = _student_classes(context, member)

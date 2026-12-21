@@ -3229,6 +3229,7 @@ def can_access_topic(doctype: str, docname: str) -> bool:
 		if not is_student and not can_author_course(course):
 			return False
 	elif doctype == "LMS Batch":
+		from lms.lms.frozen_view import hides  # fork
 		from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
 
 		is_student = frappe.db.exists(
@@ -3236,6 +3237,8 @@ def can_access_topic(doctype: str, docname: str) -> bool:
 		)
 		is_admin = evaluator_role_reads_batch(docname) or can_author_batch(docname)
 		if not is_student and not is_admin:
+			return False
+		if hides(docname):  # fork: a frozen batch is its instructors' only (frozen_view.py)
 			return False
 	else:
 		# Only lessons and batches carry discussions.
@@ -4526,8 +4529,7 @@ def validate_batch_access(batch: str):
 	if has_moderator_role():
 		return
 
-	if has_evaluator_role():
-		return
+	# fork: the TA role alone reaches no batch; its Graders reply through can_author_batch
 
 	from lms.lms.permissions import can_author_batch
 

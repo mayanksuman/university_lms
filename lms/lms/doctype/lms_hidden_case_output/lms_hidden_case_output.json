@@ -11,7 +11,8 @@
  "fields": [
   {
    "fieldname": "submission",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
+   "options": "LMS Programming Exercise Submission",
    "in_list_view": 1,
    "label": "Submission",
    "reqd": 1,

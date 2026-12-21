@@ -32,6 +32,7 @@ from lms.lms.doctype.minute_paper_response.minute_paper_response import response
 from lms.lms.offline_class import (
 	FINALISE_AFTER,
 	_offline_class,
+	_offline_class_to_change,
 	add_participant,
 	attendance_rows,
 	log_attendance,
@@ -117,7 +118,7 @@ def finalise(row):
 
 @frappe.whitelist(methods=["POST"])
 def attendance_start(live_class: str, minute_paper: int | str = 1) -> dict:
-	row = _offline_class(live_class)
+	row = _offline_class_to_change(live_class)
 	if str(row.date) != nowdate():
 		frappe.throw(_("Attendance can be started only on the class's date."))
 	if is_open(row):
@@ -139,7 +140,7 @@ def attendance_start(live_class: str, minute_paper: int | str = 1) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def attendance_close(live_class: str) -> dict:
-	row = _offline_class(live_class)
+	row = _offline_class_to_change(live_class)
 	if is_open(row):
 		frappe.db.set_value(
 			"LMS Live Class", live_class, "attendance_closes_at", now_datetime(), update_modified=False
