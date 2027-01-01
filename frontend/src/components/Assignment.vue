@@ -194,7 +194,9 @@
 						<div
 							v-if="
 								currentSubmission != 'new' &&
-								!['Pass', 'Fail'].includes(submissionDoc?.status ?? '') &&
+								!['Pass', 'Fail', 'Awaiting results'].includes(
+									submissionDoc?.status ?? ''
+								) &&
 								isOwnSubmission
 							"
 							class="flex items-start gap-x-2"
@@ -232,6 +234,9 @@
 							></div>
 						</div>
 
+						<ResultHeldNotice
+							v-if="submissionDoc?.status == 'Awaiting results'"
+						/>
 						<SubmissionMarks
 							v-if="!canGradeSubmission"
 							:submission="submissionDoc"
@@ -360,6 +365,7 @@ import GradedRubric from '@/components/GradedRubric.vue'
 import RubricGrading from '@/components/RubricGrading.vue'
 import RubricPreview from '@/components/RubricPreview.vue'
 import { activeRubric } from '@/utils/rubric'
+import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
@@ -380,7 +386,7 @@ import type { ScheduledAssessment } from '@/composables/useAssessmentSchedule'
 import { markLessonProgress } from '@/utils/markLessonProgress'
 import type { SessionUser } from '@/types'
 
-type SubmissionStatus = 'Not Graded' | 'Pass' | 'Fail'
+type SubmissionStatus = 'Not Graded' | 'Pass' | 'Fail' | 'Awaiting results'
 
 interface AssignmentDetails extends ScheduledAssessment {
 	title: string
@@ -730,6 +736,8 @@ const statusTheme = computed(() => {
 		return 'amber'
 	} else if (submissionDoc.value.status == 'Pass') {
 		return 'green'
+	} else if (submissionDoc.value.status == 'Awaiting results') {
+		return 'gray'
 	} else if (submissionDoc.value.status == 'Not Graded') {
 		return 'blue'
 	} else {

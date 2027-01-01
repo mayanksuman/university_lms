@@ -5,7 +5,6 @@ from collections.abc import Iterable
 
 import frappe
 from frappe import _
-from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
 from frappe.utils import validate_url
 
@@ -27,6 +26,7 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import complete_lessons_after_grading
+from lms.lms.result_release import hide_held_grade, send_or_hold
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import get_lms_route
 
@@ -287,7 +287,8 @@ class LMSAssignmentSubmission(Document):
 				"link": get_lms_route(f"assignment-submission/{self.assignment}/{self.name}"),
 			}
 		)
-		make_notification_logs(notification, [self.member])
+		graded = self.get_doc_before_save().status == "Not Graded" and self.status in ("Pass", "Fail")
+		send_or_hold(self, notification, now_graded=graded)
 
 
 # email-ids: learners may read and file submissions through REST again once no user ID is an email.
@@ -326,6 +327,7 @@ def get_submission(name: str) -> dict:
 	)
 	# email-ids: reviewers may get `member` again once no user ID is an email.
 	member = submission.pop("member")
+	hide_held_grade(submission, member)
 	scope = {
 		"assignment": submission.assignment,
 		"course": submission.pop("course"),

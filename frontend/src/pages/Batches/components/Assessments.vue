@@ -233,7 +233,7 @@ const listOptions = computed(() => ({
 const getStatusTheme = (status) => {
 	if (status === 'Pass' || status === 'Passed') {
 		return 'green'
-	} else if (status === 'Not Graded') {
+	} else if (['Not Graded', 'Awaiting results'].includes(status)) {
 		return 'amber'
 	} else {
 		return 'red'

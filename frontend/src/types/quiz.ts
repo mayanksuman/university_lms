@@ -86,6 +86,8 @@ export type QuizAttempt = {
 	score: number
 	score_out_of: number
 	percentage: number
+	/** The scores wait for the rest of the batch to be graded. */
+	held?: boolean
 	passing_percentage: number
 }
 

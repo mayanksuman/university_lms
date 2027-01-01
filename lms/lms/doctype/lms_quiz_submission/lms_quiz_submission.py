@@ -5,7 +5,6 @@ from typing import Any
 
 import frappe
 from frappe import _
-from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
 from frappe.query_builder.functions import Count
 from frappe.utils import cint, now_datetime
@@ -23,6 +22,7 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import complete_lessons_after_grading
 from lms.lms.quizzes.marks import format_marks, round_marks
+from lms.lms.result_release import hide_held_scores, send_or_hold
 from lms.lms.users.public import without_user_ids
 from lms.lms.utils import get_lms_route
 
@@ -239,7 +239,9 @@ class LMSQuizSubmission(Document):
 				}
 			)
 
-			make_notification_logs(notification, [self.member])
+			before = self.get_doc_before_save()
+			graded = bool(before and not before.evaluated_on and self.evaluated_on)
+			send_or_hold(self, notification, now_graded=graded)
 
 
 def delete_attempts(quizzes: list[str], member: str, course: str) -> None:
@@ -302,12 +304,13 @@ def can_grade_own_submission(submission: str) -> bool:
 @frappe.read_only()
 def get_own_attempts(quiz: str) -> list[dict]:
 	"""The caller's attempts at `quiz`, newest first."""
-	return frappe.get_all(
+	attempts = frappe.get_all(
 		"LMS Quiz Submission",
 		{"quiz": quiz, "member": frappe.session.user},
-		["name", "creation", "score", "score_out_of", "percentage", "passing_percentage"],
+		["name", "creation", "score", "score_out_of", "percentage", "passing_percentage", "batch"],
 		order_by="creation desc",
 	)
+	return hide_held_scores(quiz, attempts)
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:

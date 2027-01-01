@@ -177,17 +177,26 @@ def window_closed(batch: str, doctype: str, name: str) -> bool:
 	return bool(end) and now_datetime() > get_datetime(end)
 
 
-def build_gradebook(batch: str, learners: dict[str, str]) -> dict:
+def waits_for_others(marks: Marks, member: str) -> bool:
+	"""Whether someone else's submission is still to be graded (lms/lms/result_release.py)."""
+	return any(mark["state"] == "not_graded" and user != member for user, mark in marks.by_member.items())
+
+
+def build_gradebook(batch: str, learners: dict[str, str], viewer: str | None = None) -> dict:
 	"""The groups, and each assessment with the marks of `learners` (user -> key in the answer).
 
 	An assessment is in play once anyone in the batch is graded on it or its window has closed:
-	from then on, work not submitted counts 0."""
+	from then on, work not submitted counts 0. For a learner (`viewer`) one whose results are
+	held is still to come."""
 	grading = grading_of(batch)
 	groups = {(item.assessment_type, item.assessment_name): item.grade_group for item in grading.group_items}
 	everyone = learners_of(batch)
 	assessments, marks = [], {}
 	for each in assessments_of(batch):
 		found = marks_in(batch, each.type, each.name, everyone)
+		held = bool(viewer) and waits_for_others(found, viewer)
+		if held:
+			found = Marks(found.maximum, {})
 		assessments.append(
 			{
 				**each,
@@ -195,8 +204,11 @@ def build_gradebook(batch: str, learners: dict[str, str]) -> dict:
 				"group": groups.get((each.type, each.name)),
 				"max_marks": found.maximum,
 				"pass_fail": each.type != QUIZ and not found.maximum,
-				"in_play": any(mark["state"] == "graded" for mark in found.by_member.values())
-				or window_closed(batch, each.type, each.name),
+				"in_play": not held
+				and (
+					any(mark["state"] == "graded" for mark in found.by_member.values())
+					or window_closed(batch, each.type, each.name)
+				),
 			}
 		)
 		marks[each.row] = {
@@ -248,7 +260,7 @@ def get_my_marks(batch: str) -> dict:
 	user = frappe.session.user
 	if user not in learners_of(batch):
 		frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
-	return build_gradebook(batch, {user: "me"})
+	return build_gradebook(batch, {user: "me"}, viewer=user)
 
 
 @frappe.whitelist(methods=["GET"])

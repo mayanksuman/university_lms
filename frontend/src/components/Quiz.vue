@@ -214,7 +214,9 @@
 				"
 				class="mt-10"
 			>
+				<ResultHeldNotice v-if="attempts.data[0].held" />
 				<QuizAttempts
+					v-else
 					:attempts="attempts.data"
 					:pass-mark="quiz.data.passing_percentage"
 					:graded-later="!!quiz.data.is_open_ended"
@@ -279,6 +281,7 @@ import { sendSubmitBeacon } from '@/utils/quizBeacon'
 import { useQuizContent } from '@/composables/useQuizContent'
 import { useQuizSubmission } from '@/composables/useQuizSubmission'
 import type { SubmissionReason } from '@/composables/useQuizSubmission'
+import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
 import { useQuizHistory } from '@/composables/useQuizHistory'
 import { useQuizProctoring } from '@/composables/useQuizProctoring'
 import { useQuizAttempt } from '@/composables/useQuizAttempt'

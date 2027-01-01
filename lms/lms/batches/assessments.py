@@ -5,6 +5,7 @@ from frappe import _
 
 from lms.lms.access.batch import can_change_batch_assessments, is_batch_staff
 from lms.lms.learner_methods import allow_learners
+from lms.lms.result_release import hide_held_statuses
 from lms.lms.utils import get_lms_route
 
 if TYPE_CHECKING:
@@ -40,6 +41,8 @@ def get_assessments(batch: str) -> list[dict]:
 		elif assessment.assessment_type == "LMS Programming Exercise":
 			assessment = get_exercise_details(assessment, member)
 
+	if is_enrolled:
+		hide_held_statuses(batch, assessments)
 	return assessments
 
 
