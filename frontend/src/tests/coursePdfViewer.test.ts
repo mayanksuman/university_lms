@@ -28,8 +28,11 @@ describe('courseFromLocation', () => {
 		expect(courseFromLocation('/lms/courses/caf%C3%A9/learn/1-1')).toBe('café')
 	})
 
-	it('is empty outside a course’s lessons', () => {
-		expect(courseFromLocation('/lms/courses/intro-to-x')).toBe('')
+	it('reads the course of its own page, where lessons are edited', () => {
+		expect(courseFromLocation('/lms/courses/intro-to-x')).toBe('intro-to-x')
+	})
+
+	it('is empty outside a course', () => {
 		expect(courseFromLocation('/lms/quizzes')).toBe('')
 	})
 })

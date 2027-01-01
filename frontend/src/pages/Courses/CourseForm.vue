@@ -12,6 +12,17 @@
 			/>
 		</SettingsGroup>
 
+		<!-- fork: the institution's own code for the course -->
+		<SettingsGroup :title="__('Details')" icon="lucide-hash">
+			<SettingField
+				:modelValue="form.resource.doc.course_code"
+				:label="__('Course code')"
+				:summary="__('Optional. The code your institution uses for it.')"
+				placeholder="CS101"
+				@update:modelValue="(value) => setField('course_code', value)"
+			/>
+		</SettingsGroup>
+
 		<!-- A course built with AI adds how it teaches and what passing means, after Access. -->
 		<CoursePublishSettings>
 			<slot />

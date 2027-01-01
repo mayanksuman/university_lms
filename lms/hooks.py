@@ -239,9 +239,13 @@ doc_events = {
 	"LMS Course": {
 		"validate": CHILD_ROW_MOVE_GATE,
 		"before_rename": "lms.lms.utils.refuse_shared_name",
+		"on_trash": "lms.lms.course_packages.delete_course_components",
 		"on_update": "lms.lms.telemetry.course_saved",
 	},
-	"Course Chapter": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.chapter_created"},
+	"Course Chapter": {
+		"validate": [CHILD_ROW_MOVE_GATE, "lms.lms.course_packages.validate_chapter_component"],
+		"after_insert": "lms.lms.telemetry.chapter_created",
+	},
 	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
 		"after_insert": "lms.lms.telemetry.lesson_created",
@@ -391,6 +395,7 @@ lms_markdown_macro_renderers = {
 }
 
 page_renderer = [
+	"lms.lms.course_packages.CoursePackageRenderer",
 	"lms.page_renderers.SCORMRenderer",
 ]
 

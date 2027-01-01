@@ -122,6 +122,8 @@ export interface OutlineChapter {
 	name: string
 	title: string
 	idx: number
+	/** Fork: its course component (lms/lms/course_packages.py). */
+	component?: string | null
 	is_scorm_package?: 0 | 1
 	scorm_package?: { file_name: string; file_size: number } | null
 	/** Authors only: the package's extraction state, and why it failed. */

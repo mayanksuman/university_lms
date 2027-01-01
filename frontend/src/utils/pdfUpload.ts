@@ -17,6 +17,13 @@ import {
 	loadInlinePdfSetting,
 } from '@/utils/coursePdfViewer'
 import translationPlugin from '../translation'
+import { useFrappe } from '@/data'
+import {
+	COMPONENTS_METHOD,
+	isPackageUrl,
+	packageFileUrl,
+} from '@/utils/packageLinks'
+import type { CourseComponent } from '@/utils/courseComponents'
 
 // What the block saves for a PDF, on top of Upload's own fields.
 interface PdfStart {
@@ -111,7 +118,10 @@ export class PdfUpload extends Upload {
 
 	// LMS's viewer or the browser's own: the context can force it (tests, other
 	// hosts); otherwise WebKit always needs it, and a course can opt in.
-	inlineViewer(): boolean | undefined {
+	inlineViewer(fileUrl?: string): boolean | undefined {
+		// A course component's PDF links to its package's files, which only LMS's
+		// viewer can follow.
+		if (isPackageUrl(fileUrl)) return true
 		const forced = this.config.inlinePdf
 		if (typeof forced === 'boolean') return forced || usesWebkitPdfViewer()
 		if (usesWebkitPdfViewer()) return true
@@ -124,7 +134,7 @@ export class PdfUpload extends Upload {
 			return
 		}
 		this.wrapper.className = 'not-prose my-5'
-		const inline = this.inlineViewer()
+		const inline = this.inlineViewer(file.file_url)
 		if (inline === undefined) {
 			// The course's setting is not known yet: render once it is.
 			this.wrapper.replaceChildren()
@@ -180,6 +190,69 @@ export class PdfUpload extends Upload {
 		registerDirectives(this.app)
 		this.app.use(translationPlugin)
 		this.viewer = this.app.mount(host) as unknown as PdfViewerApi
+	}
+
+	// Editor only: besides uploading, a PDF from one of the course's components.
+	renderFileUploader(): void {
+		super.renderFileUploader()
+		if (!this.readOnly && this.course) void this.addComponentPicker()
+	}
+
+	async addComponentPicker(): Promise<void> {
+		const get = <T>(method: string, params: object): Promise<T | null> =>
+			useFrappe()
+				.call.get<{ message: T }>(method, params)
+				.then((r) => r.message)
+				.catch(() => null)
+		const components = await get<CourseComponent[]>(COMPONENTS_METHOD, {
+			course: this.course,
+		})
+		const groups = await Promise.all(
+			(components || [])
+				.filter((component) => component.can_open)
+				.map(async (component) => {
+					const tree = await get<{ files: { path: string }[] }>(
+						'lms.lms.course_packages.get_package_tree',
+						{ component: component.name }
+					)
+					const pdfs = (tree?.files || [])
+						.map((file) => file.path)
+						.filter((path) => path.toLowerCase().endsWith('.pdf'))
+					return { component, pdfs }
+				})
+		)
+		const offered = groups.filter((group) => group.pdfs.length)
+		if (!this.wrapper || this.data.file_url || !offered.length) return
+
+		const label = document.createElement('label')
+		label.className = 'mt-2 flex items-center gap-2 text-p-sm text-ink-gray-7'
+		label.append(__('or a PDF from a component'))
+		const select = document.createElement('select')
+		select.className =
+			'h-7 max-w-xs rounded border border-outline-gray-2 bg-surface-base px-2 text-p-sm text-ink-gray-8'
+		select.append(new Option(__('Choose…'), ''))
+		for (const { component, pdfs } of offered) {
+			const group = document.createElement('optgroup')
+			group.label = component.title
+			for (const path of pdfs) {
+				const main = path === component.main_file ? ` (${__('main')})` : ''
+				group.append(
+					new Option(`${path}${main}`, packageFileUrl(component.name, path))
+				)
+			}
+			select.append(group)
+		}
+		select.addEventListener('change', () => {
+			if (!select.value) return
+			this.data.file_url = select.value
+			this.data.file_type = 'PDF'
+			this.uploader?.unmount()
+			this.uploader = null
+			this.wrapper.replaceChildren()
+			this.renderFile(this.data as UploadedFile)
+		})
+		label.append(select)
+		this.wrapper.append(label)
 	}
 
 	save(): PdfData {

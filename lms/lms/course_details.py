@@ -34,6 +34,7 @@ class CourseDetails(TypedDict, total=False):
 	featured: int
 	disable_self_learning: int
 	published_on: str | None
+	course_code: str | None
 	category: str | None
 	status: str | None
 	paid_course: int
@@ -107,6 +108,7 @@ def get_course_fields() -> list[str]:
 		"featured",
 		"disable_self_learning",
 		"published_on",
+		"course_code",
 		"category",
 		"status",
 		"paid_course",

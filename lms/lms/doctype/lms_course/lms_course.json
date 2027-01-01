@@ -9,6 +9,7 @@
  "field_order": [
   "title",
   "category",
+  "course_code",
   "tags",
   "column_break_3",
   "video_link",
@@ -287,6 +288,11 @@
   {
    "fieldname": "column_break_htgn",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "course_code",
+   "fieldtype": "Data",
+   "label": "Course Code"
   },
   {
    "fieldname": "category",

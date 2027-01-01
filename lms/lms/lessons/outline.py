@@ -41,6 +41,7 @@ class OutlineChapter(TypedDict):
 	scorm_package: ScormFile | None
 	idx: int
 	lessons: list[OutlineLesson]
+	component: str | None  # fork: lms/lms/course_packages.py
 	scorm_status: NotRequired[str | None]
 	scorm_error: NotRequired[str | None]
 
@@ -217,6 +218,7 @@ def get_outline_chapter(course: str) -> list:
 			CourseChapter.name.as_("name"),
 			CourseChapter.title.as_("title"),
 			CourseChapter.is_scorm_package.as_("is_scorm_package"),
+			CourseChapter.component.as_("component"),  # fork
 			CourseChapter.scorm.as_("scorm"),
 		)
 		.where(ChapterReference.parent == course)
@@ -309,6 +311,7 @@ def build_outline(
 		chapter = frappe._dict(
 			name=c.name,
 			title=c.title,
+			component=c.component,  # fork
 			is_scorm_package=c.is_scorm_package,
 			scorm_package=None,
 			idx=c.idx,

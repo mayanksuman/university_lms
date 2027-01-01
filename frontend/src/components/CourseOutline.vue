@@ -5,15 +5,27 @@
 			icon
 			:rows="skeletonRows"
 		/>
+		<!-- Fork: one list per course component (useCourseComponents); one list without. -->
 		<Draggable
+			v-for="group in groups"
 			v-else
-			:list="outline.data"
+			:key="group.key"
+			:list="group.chapters"
 			:disabled="!allowEdit || chapterRenaming"
 			item-key="name"
 			group="chapters"
 			v-bind="outlineDragOptions"
-			@end="updateChapterOrder"
+			:data-component="group.key"
+			:class="{ 'min-h-8': !group.chapters.length }"
+			@end="(e: DraggableEvent) => onChapterDrop(e, updateChapterOrder)"
 		>
+			<template v-if="group.heading !== undefined" #header>
+				<ComponentHeading
+					:component="group.heading"
+					:chapters="group.chapters"
+					:withProgress="getProgress"
+				/>
+			</template>
 			<template #item="{ element: chapter }">
 				<div class="chapter-item">
 					<ChapterRow
@@ -53,6 +65,8 @@ import { useRoute, useRouter } from 'vue-router'
 import Draggable from 'vuedraggable'
 
 import ChapterRow from '@/components/ChapterRow.vue'
+import ComponentHeading from '@/components/CoursePackage/ComponentHeading.vue'
+import { useCourseComponents } from '@/composables/useCourseComponents'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import { studentViewMode } from '@/composables/useStudentView'
 import { openFormRoute } from '@/composables/useFormRoute'
@@ -118,6 +132,13 @@ const outline = reactive({
 	),
 	loading: outlineCall.isValidating,
 })
+
+// Fork: chapters grouped under the course's components.
+const { groups, onChapterDrop } = useCourseComponents(
+	() => props.courseName,
+	computed(() => outline.data),
+	() => props.allowEdit
+)
 
 const { call } = useFrappe()
 

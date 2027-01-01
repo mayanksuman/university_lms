@@ -103,6 +103,7 @@ class LMSCourse(Document):
 		category: DF.Link | None
 		chapters: DF.Table[ChapterReference]
 		check_questions: DF.Int
+		course_code: DF.Data | None
 		course_price: DF.Currency
 		currency: DF.Link | None
 		description: DF.TextEditor

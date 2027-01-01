@@ -14,6 +14,9 @@
 	     join, ahead of pricing and the rest. -->
 	<slot />
 
+	<!-- Fork: course components and their packages (lms/lms/course_packages.py) -->
+	<CourseComponentsSettings v-if="doc.name" :course="doc.name" />
+
 	<!-- Only a Moderator sets prices; the server refuses anyone else. -->
 	<SettingsGroup
 		v-if="canPublish"
@@ -125,7 +128,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, defineAsyncComponent, inject } from 'vue'
 import { useFrappeGetCall } from '@/data'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
@@ -140,6 +143,11 @@ import type { SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import { openExternal } from '@/utils/openExternal'
 import { membersWith } from '@/utils/people'
+
+// Fork: course components
+const CourseComponentsSettings = defineAsyncComponent(
+	() => import('@/components/CoursePackage/CourseComponentsSettings.vue')
+)
 
 /** The Access, Pricing and Certificate sections of the Settings tab. */
 const {

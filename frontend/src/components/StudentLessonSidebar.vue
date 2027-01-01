@@ -82,7 +82,13 @@
 		/>
 		<div v-else class="flex-1 overflow-y-auto px-2 py-3">
 			<ul class="list-none">
-				<li v-for="chapter in outline || []" :key="chapter.name">
+				<li v-for="chapter in groupedChapters" :key="chapter.name">
+					<!-- Fork: the chapter's course component, above its first chapter. -->
+					<ComponentHeading
+						v-if="groupStarts.has(chapter.name)"
+						v-bind="groupStarts.get(chapter.name)"
+						:withProgress="withProgress"
+					/>
 					<Disclosure
 						v-slot="{ open }"
 						:defaultOpen="chapterDefaultOpen(chapter)"
@@ -206,6 +212,8 @@ import { courseOutlineQuery } from '@/data/queries/courses'
 import { lessonQuery, splitLessonNumber } from '@/data/queries/lessons'
 import { vPrefetch } from '@/directives/prefetch'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
+import ComponentHeading from '@/components/CoursePackage/ComponentHeading.vue'
+import { useCourseComponents } from '@/composables/useCourseComponents'
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 import { completesByItsWork } from '@/utils/lessonKind'
@@ -258,6 +266,20 @@ const outlineCall = useFrappeQuery(
 )
 const outline = computed(() => outlineCall.data.value?.message)
 const outlineLoading = outlineCall.isValidating
+// Fork: chapters in the order of the course's components.
+const { groups } = useCourseComponents(() => props.courseName, outline)
+const groupedChapters = computed(() => groups.value.flatMap((g) => g.chapters))
+const groupStarts = computed(
+	() =>
+		new Map(
+			groups.value
+				.filter((g) => g.heading !== undefined && g.chapters.length)
+				.map((g) => [
+					g.chapters[0].name,
+					{ component: g.heading, chapters: g.chapters },
+				])
+		)
+)
 
 // Re-runs whenever either source updates so a completion event that
 // lands before outline.data finishes loading still gets applied (and a

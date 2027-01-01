@@ -44,6 +44,10 @@
 					:instructors="course.instructors"
 				/>
 			</div>
+			<!-- fork: the institution's own course code -->
+			<p v-if="course.course_code" class="truncate text-xs text-ink-gray-6">
+				{{ course.course_code }}
+			</p>
 			<p
 				v-if="course.short_introduction"
 				class="line-clamp-2 text-p-sm text-ink-gray-6"

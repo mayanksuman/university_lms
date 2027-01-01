@@ -4,7 +4,7 @@
 // Kept in its own module (with its own endpoint, lms/lms/pdf_viewer.py) rather
 // than threaded through get_lesson / Lesson.vue / LessonForm.vue, so this fork
 // does not edit those busy upstream files. The course comes from the URL: every
-// page that shows lesson content lives under /courses/:courseName/learn/.
+// page that shows or edits lesson content lives under /courses/:courseName.
 import { computed, reactive } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useFrappe } from '@/data'
@@ -21,7 +21,7 @@ const pending = new Map<string, Promise<boolean>>()
 export function courseFromLocation(
 	path: string = window.location.pathname
 ): string {
-	const match = path.match(/\/courses\/([^/]+)\/learn(?:\/|$)/)
+	const match = path.match(/\/courses\/([^/]+)/)
 	if (!match) return ''
 	try {
 		return decodeURIComponent(match[1])

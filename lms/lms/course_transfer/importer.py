@@ -62,6 +62,7 @@ def get_course_fields() -> list[str]:
 		"enforce_lesson_completion",
 		"use_inline_pdf_viewer",
 		"published_on",
+		"course_code",
 		"category",
 		"timezone",
 		"paid_course",
@@ -136,6 +137,7 @@ def create_chapter_docs(zip_file: zipfile.ZipFile, course_name: str) -> "dict[st
 				chapter_doc = frappe.new_doc("Course Chapter")
 				chapter_data.pop("lessons", None)
 				drop_scorm_fields(chapter_data)
+				chapter_data.pop("component", None)  # fork: a component of the source course
 				chapter_doc.update(chapter_data)
 				chapter_doc.course = course_name
 				# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
