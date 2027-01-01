@@ -51,6 +51,7 @@
 						v-safe-html:rich="assignmentDoc.question"
 						class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal"
 					></div>
+					<RubricPreview :assignment="assignmentDoc" />
 				</div>
 
 				<div class="flex min-w-0 flex-col">
@@ -236,6 +237,11 @@
 							:submission="submissionDoc"
 						/>
 
+						<GradedRubric
+							v-if="!canGradeSubmission"
+							:submission="submissionDoc"
+						/>
+
 						<div v-if="canGradeSubmission" class="space-y-4 pt-2">
 							<div class="text-sm-semibold text-ink-gray-9">
 								{{ __('Grading') }}
@@ -246,8 +252,15 @@
 								v-model:waiting="isGradeWaiting"
 								:submission="submissionDoc"
 							/>
+							<RubricGrading
+								v-if="submissionDoc && rubric"
+								:rubric="rubric"
+								:submission="submissionDoc"
+								:assignment="assignmentDoc"
+								:disabled="isGradeLocked || isGradeWaiting"
+							/>
 							<AssignmentMarksInput
-								v-if="submissionDoc && assignmentDoc.max_marks"
+								v-else-if="submissionDoc && assignmentDoc.max_marks"
 								:submission="submissionDoc"
 								:assignment="assignmentDoc"
 								:disabled="isGradeLocked || isGradeWaiting"
@@ -343,6 +356,10 @@ import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadProm
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
 import AssignmentMarksInput from '@/components/AssignmentMarksInput.vue'
 import GradingLockNotice from '@/components/GradingLockNotice.vue'
+import GradedRubric from '@/components/GradedRubric.vue'
+import RubricGrading from '@/components/RubricGrading.vue'
+import RubricPreview from '@/components/RubricPreview.vue'
+import { activeRubric } from '@/utils/rubric'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
@@ -371,6 +388,8 @@ interface AssignmentDetails extends ScheduledAssessment {
 	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video'
 	max_marks?: number
 	passing_percentage?: number
+	use_rubric?: number
+	rubric?: string | null
 }
 
 interface SubmissionDoc {
@@ -385,6 +404,7 @@ interface SubmissionDoc {
 	comments?: string | null
 	evaluator_annotations?: string | null
 	evaluator_name?: string | null
+	rubric_scores?: string | null
 	evaluated_on?: string | null
 	can_grade_own?: boolean
 }
@@ -450,6 +470,7 @@ const assignment = reactive(
 	)
 )
 const assignmentDoc = computed(() => assignment.data?.message ?? null)
+const rubric = computed(() => activeRubric(assignmentDoc.value))
 
 // After the assignment, and only for a real name: a card holding 'new' has none.
 const submission = reactive(
@@ -595,6 +616,7 @@ const saveChanges = async (): Promise<unknown> => {
 	const isGradeChanged =
 		submissionDoc.value?.status != saved?.status ||
 		submissionDoc.value?.obtained_marks != saved?.obtained_marks ||
+		submissionDoc.value?.rubric_scores != saved?.rubric_scores ||
 		(comments.value || '') != (saved?.comments || '')
 	if (isOwnSubmission.value && !(canGradeSubmission.value && isGradeChanged))
 		return
@@ -602,6 +624,7 @@ const saveChanges = async (): Promise<unknown> => {
 		name: currentSubmission.value,
 		status: submissionDoc.value?.status,
 		obtained_marks: submissionDoc.value?.obtained_marks,
+		rubric_scores: submissionDoc.value?.rubric_scores,
 		comments: comments.value,
 	})
 }

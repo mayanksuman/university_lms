@@ -23,6 +23,7 @@
   "column_break_oqqy",
   "status",
   "obtained_marks",
+  "rubric_scores",
   "max_marks",
   "question",
   "column_break_tbnv",
@@ -102,7 +103,13 @@
    "precision": "2"
   },
   {
-   "fetch_from": "assignment.max_marks",
+   "description": "The level picked on each criterion, copied from the rubric when graded.",
+   "fieldname": "rubric_scores",
+   "fieldtype": "JSON",
+   "label": "Rubric Scores",
+   "permlevel": 1
+  },
+  {
    "fieldname": "max_marks",
    "fieldtype": "Float",
    "label": "Max Marks",

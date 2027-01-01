@@ -1,5 +1,5 @@
 <template>
-	<FormShell :title="formTitle" size="lg" :message="refusal" @close="close">
+	<FormShell :title="formTitle" size="4xl" :message="refusal" @close="close">
 		<template #default>
 			<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 			<FormSkeleton v-if="isAssignmentPending" :switches="1" box="h-56" />
@@ -40,6 +40,7 @@
 					placeholder=" "
 				/>
 				<MarkingFields :doc="assignment" />
+				<RubricBuilder :assignment="assignment" />
 				<BooleanSwitch
 					v-model="assignment.enable_scheduling"
 					size="sm"
@@ -131,6 +132,7 @@ import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
+import RubricBuilder from '@/components/RubricBuilder.vue'
 import MarkingFields from '@/components/MarkingFields.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import Link from '@/components/Controls/Link.vue'
@@ -196,6 +198,8 @@ interface AssignmentFields {
 	course: string
 	max_marks?: number
 	passing_percentage?: number
+	use_rubric?: number
+	rubric?: unknown
 	enable_scheduling: number
 	schedule_start: string | null
 	schedule_end: string | null
@@ -254,6 +258,8 @@ watch(
 		assignment.course = doc.course || ''
 		assignment.max_marks = doc.max_marks
 		assignment.passing_percentage = doc.passing_percentage
+		assignment.use_rubric = doc.use_rubric
+		assignment.rubric = doc.rubric
 		assignment.enable_scheduling = doc.enable_scheduling ? 1 : 0
 		assignment.schedule_start = doc.schedule_start || null
 		assignment.schedule_end = doc.schedule_end || null

@@ -42,11 +42,13 @@ class LMSAssignment(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, 
 		max_marks: DF.Float
 		passing_percentage: DF.Int
 		question: DF.TextEditor
+		rubric: DF.JSON | None
 		schedule_end: DF.Datetime | None
 		schedule_start: DF.Datetime | None
 		show_answer: DF.Check
 		title: DF.Data
 		type: DF.Literal["Document", "PDF", "URL", "Image", "Text", "Audio"]
+		use_rubric: DF.Check
 	# end: auto-generated types
 
 	def autoname(self) -> None:

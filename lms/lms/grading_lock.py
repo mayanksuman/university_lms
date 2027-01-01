@@ -13,6 +13,7 @@ from frappe.utils import format_datetime, get_datetime, get_fullname, now_dateti
 from lms.lms.access.batch import can_edit_batch
 from lms.lms.access.course import can_edit_course
 from lms.lms.access.submission import require_grader
+from lms.lms.assessment_marks import MARK_FIELDS
 from lms.lms.batch_assessment import ASSIGNMENT, apply_batch_window, evaluators_in, own_window
 
 GRADED = ("Pass", "Fail")
@@ -21,7 +22,7 @@ GRADED = ("Pass", "Fail")
 def settle_grader(doc: Document) -> None:
 	"""From the submission's validate, once its grade fields changed and a grader changed them."""
 	stored = doc.get_doc_before_save()
-	if doc.changed(("status", "obtained_marks")) and (opens_on := grading_opens_on(doc)):
+	if doc.changed(MARK_FIELDS) and (opens_on := grading_opens_on(doc)):
 		frappe.throw(_("Grading opens when submissions close on {0}.").format(opens_on))
 	if stored and (grader := locked_by(stored)):
 		frappe.throw(

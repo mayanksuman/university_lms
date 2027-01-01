@@ -6,6 +6,10 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.quizzes.marks import format_marks, round_marks
+from lms.lms.rubric import active_rubric, score_rubric, validate_rubric
+
+# What an assignment's grade is made of: any of them changed is a new grade.
+MARK_FIELDS = ("status", "obtained_marks", "rubric_scores")
 
 
 def validate_marking(doc: Document) -> None:
@@ -13,6 +17,8 @@ def validate_marking(doc: Document) -> None:
 	doc.max_marks = round_marks(doc.max_marks)
 	if (doc.passing_percentage or 0) > 100:
 		frappe.throw(_("Passing percentage must be between 0 and 100."))
+	if doc.doctype == "LMS Assignment":
+		validate_rubric(doc)
 
 
 def get_marking(doctype: str, name: str) -> tuple[float, int]:
@@ -23,6 +29,13 @@ def get_marking(doctype: str, name: str) -> tuple[float, int]:
 def grade_assignment_by_marks(doc: Document) -> None:
 	"""A graded submission's status, from the marks its grader set."""
 	max_marks, passing_percentage = get_marking("LMS Assignment", doc.assignment)
+	rubric = active_rubric(doc.assignment) if doc.status != "Not Graded" else None
+	picks = score_rubric(rubric, doc.rubric_scores) if rubric else []
+	doc.rubric_scores = frappe.as_json(picks) if picks else None
+	if picks:
+		doc.obtained_marks = sum(pick["marks"] for pick in picks)
+	# A later change of the assignment's max marks changes no grade given.
+	doc.max_marks = max_marks
 	if not max_marks or doc.status == "Not Graded":
 		doc.obtained_marks = 0
 		return

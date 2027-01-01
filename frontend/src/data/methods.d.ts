@@ -144,7 +144,7 @@ declare module './sdk/types' {
 		'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_submission': { params: { name: string }; result: Record<string, any> }
 		'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_own_submission': { params: { assignment: string }; result: string | null }
 		'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.save_own_submission': { params: { assignment: string; answer?: string | null; assignment_attachment?: string | null }; result: string }
-		'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.grade_submission': { params: { name: string; status: string; comments?: string | null; obtained_marks?: number | null }; result: null }
+		'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.grade_submission': { params: { name: string; status: string; comments?: string | null; obtained_marks?: number | null; rubric_scores?: string | null }; result: null }
 		'lms.lms.doctype.lms_badge.lms_badge.assign_badge': { params: { badge_name: string }; result: string | null }
 		'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.enroll_in_batch': { params: { batch: string }; result: null }
 		'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.send_confirmation_email': { params: { doc: unknown | string }; result: null }
