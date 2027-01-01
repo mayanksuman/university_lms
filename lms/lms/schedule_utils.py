@@ -46,7 +46,7 @@ def get_schedule_block_reason(
 	if not enable_scheduling:
 		return None
 
-	now = now or now_datetime()
+	now = now or frappe.flags.schedule_now or now_datetime()  # fork: submission_grace.judged_at
 	if schedule_start and now < get_datetime(schedule_start):
 		return "not_started"
 	if schedule_end and now > get_datetime(schedule_end):

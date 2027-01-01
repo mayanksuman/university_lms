@@ -1,0 +1,12 @@
+# Started by lms-grading-runner.socket; exits after RUNNER_IDLE_MINUTES with no work.
+# Edit the paths, then put RUNNER_TOKEN=... (and any other settings) in the
+# EnvironmentFile, readable by its owner only.
+[Unit]
+Description=LMS grading runner
+Requires=lms-grading-runner.socket
+
+[Service]
+WorkingDirectory=%h/lms-grading-runner
+ExecStart=/usr/bin/python3 %h/lms-grading-runner/runner.py
+EnvironmentFile=%h/.config/lms-grading-runner.env
+Environment=RUNNER_IDLE_MINUTES=30

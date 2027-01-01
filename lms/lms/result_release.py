@@ -34,6 +34,8 @@ def is_held(batch: str | None, doctype: str, name: str, member: str) -> bool:
 
 def hide_held_grade(submission: dict, member: str) -> None:
 	"""A graded assignment submission as its member may see it."""
+	if submission["status"] == "Not Graded":  # a kit's manual part is graded, its tests are not
+		submission["rubric_scores"] = None if member == frappe.session.user else submission["rubric_scores"]
 	if (
 		member == frappe.session.user
 		and submission["status"] in ("Pass", "Fail")

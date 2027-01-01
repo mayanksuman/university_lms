@@ -155,7 +155,9 @@ override_doctype_class = {
 	"Discussion Reply": "lms.lms.discussions.threads.LMSDiscussionReply",
 }
 
-extend_doctype_class = {"File": ["lms.lms.access.files.RestrictedFile"]}
+extend_doctype_class = {
+	"File": ["lms.lms.submission_access.SubmissionFile", "lms.lms.access.files.RestrictedFile"]
+}
 
 # Document Events
 # ---------------
@@ -291,6 +293,13 @@ scheduler_events = {
 		"lms.lms.day1_email.send_day1_email",
 		"lms.lms.ai.voice.keep_pass_fresh",
 	],
+	# fork: Assignment Kits: unpack submissions off-peak, start test runs due, collect results
+	"cron": {
+		"0 2 * * *": ["lms.lms.archive_review.unpack_pending"],
+		"*/5 * * * *": ["lms.lms.assignment_kit.grading.start_due_runs"],
+		"40 * * * *": ["lms.lms.assignment_kit.grading.remove_unused_images"],
+		"* * * * *": ["lms.lms.assignment_kit.grading.poll_runner"],
+	},
 	"weekly": ["lms.lms.batch_watch.send_weekly_reports"],
 	"daily": [
 		"lms.lms.scorm.package.remove_superseded",
@@ -396,6 +405,7 @@ lms_markdown_macro_renderers = {
 
 page_renderer = [
 	"lms.lms.course_packages.CoursePackageRenderer",
+	"lms.lms.archive_review.SubmissionArchiveRenderer",
 	"lms.page_renderers.SCORMRenderer",
 ]
 

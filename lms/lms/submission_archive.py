@@ -1,4 +1,4 @@
-"""Fork: every submitted file of an assignment, in one archive."""
+"""Fork: reading and writing archives, and every submitted file of an assignment in one."""
 
 import io
 import re
@@ -6,14 +6,86 @@ import tarfile
 import zipfile
 from collections.abc import Iterator
 from pathlib import PurePosixPath
-from typing import Literal
+from typing import IO, Literal
 
 import frappe
+from compression import zstd
 from frappe import _
+from frappe.core.api.file import get_max_extract_members, get_max_extract_size
 
 from lms.lms.files import get_upload, read_file_bytes
 
 ArchiveFormat = Literal["zip", "zst"]
+
+
+def safe_path(name: str) -> str | None:
+	"""`name` as a relative archive path, or None if it is absolute, has a drive letter
+	or a '..' component (refused, not stripped)."""
+	name = name.replace("\\", "/")
+	if name.startswith("/") or re.match(r"[A-Za-z]:", name) or "\0" in name:
+		return None
+	parts = [p for p in name.split("/") if p not in ("", ".")]
+	return None if not parts or ".." in parts else "/".join(parts)
+
+
+def _zip_name(info: zipfile.ZipInfo) -> str:
+	# Many tools write UTF-8 names without the UTF-8 flag; zipfile decodes those as cp437.
+	if info.flag_bits & 0x800:
+		return info.filename
+	try:
+		return info.filename.encode("cp437").decode("utf-8")
+	except UnicodeError:
+		return info.filename
+
+
+def uncompress(content: bytes, file_name: str) -> list[tuple[str, bytes]]:
+	"""The regular files in a .zip, a tar (plain, .gz, .zst...) or a single-file .zst, as
+	(relative path, bytes). Unsafe paths, links and devices are skipped. Throws when the
+	content passes Frappe's unzip limits, counting real bytes, so a bomb stops early."""
+	max_size, max_members = get_max_extract_size(), get_max_extract_members()
+	files: list[tuple[str, bytes]] = []
+	total = 0
+	for name, stream in _members(content, file_name):
+		if not (path := safe_path(name)):
+			continue
+		if len(files) >= max_members:
+			frappe.throw(_("{0} contains more than {1} files.").format(file_name, max_members))
+		data = stream.read(max_size - total + 1)
+		total += len(data)
+		if total > max_size:
+			frappe.throw(_("{0} extracts to more than {1} MB.").format(file_name, max_size // 1048576))
+		files.append((path, data))
+	return files
+
+
+def _members(content: bytes, file_name: str) -> Iterator[tuple[str, IO[bytes]]]:
+	"""Each regular file's name and open stream, good until the next one is asked for."""
+	if zipfile.is_zipfile(io.BytesIO(content)):
+		yield from _zip_members(content)
+		return
+	try:
+		archive = tarfile.open(fileobj=io.BytesIO(content), mode="r:*")
+	except tarfile.ReadError:
+		archive = None
+	if archive:
+		with archive:
+			for member in archive:
+				if member.isreg():
+					yield member.name, archive.extractfile(member)
+	elif content.startswith(b"\x28\xb5\x2f\xfd"):
+		# A single compressed file, not a tar: named after the archive without .zst.
+		with zstd.ZstdFile(io.BytesIO(content)) as f:
+			yield PurePosixPath(file_name).stem, f
+	else:
+		frappe.throw(_("{0} is not a zip, tar or zst archive.").format(file_name))
+
+
+def _zip_members(content: bytes) -> Iterator[tuple[str, IO[bytes]]]:
+	with zipfile.ZipFile(io.BytesIO(content)) as zf:
+		for info in zf.infolist():
+			if not info.is_dir():
+				with zf.open(info) as f:
+					yield _zip_name(info), f
 
 
 def compress(files: list[tuple[str, bytes]], fmt: ArchiveFormat) -> bytes:

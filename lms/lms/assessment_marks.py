@@ -5,11 +5,12 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.assignment_kit import mixed
 from lms.lms.quizzes.marks import format_marks, round_marks
 from lms.lms.rubric import active_rubric, score_rubric, validate_rubric
 
 # What an assignment's grade is made of: any of them changed is a new grade.
-MARK_FIELDS = ("status", "obtained_marks", "rubric_scores")
+MARK_FIELDS = ("status", "obtained_marks", "rubric_scores", "manual_marks", "manual_graded", "auto_score")
 
 
 def validate_marking(doc: Document) -> None:
@@ -28,12 +29,12 @@ def get_marking(doctype: str, name: str) -> tuple[float, int]:
 
 def grade_assignment_by_marks(doc: Document) -> None:
 	"""A graded submission's status, from the marks its grader set."""
+	if mixed.settle(doc):  # an Assignment Kit graded by a person and by its tests
+		return
 	max_marks, passing_percentage = get_marking("LMS Assignment", doc.assignment)
-	rubric = active_rubric(doc.assignment) if doc.status != "Not Graded" else None
-	picks = score_rubric(rubric, doc.rubric_scores) if rubric else []
-	doc.rubric_scores = frappe.as_json(picks) if picks else None
-	if picks:
-		doc.obtained_marks = sum(pick["marks"] for pick in picks)
+	picked = pick_levels(doc, graded=doc.status != "Not Graded")
+	if picked is not None:
+		doc.obtained_marks = picked
 	# A later change of the assignment's max marks changes no grade given.
 	doc.max_marks = max_marks
 	if not max_marks or doc.status == "Not Graded":
@@ -43,6 +44,15 @@ def grade_assignment_by_marks(doc: Document) -> None:
 	if not 0 <= doc.obtained_marks <= max_marks:
 		frappe.throw(_("Give marks from 0 to {0}.").format(format_marks(max_marks)))
 	doc.status = "Pass" if passes(doc.obtained_marks, max_marks, passing_percentage) else "Fail"
+
+
+def pick_levels(doc: Document, *, graded: bool) -> float | None:
+	"""Keep a copy of the rubric levels the grader picked, and add up their marks. None without
+	a rubric in use."""
+	rubric = active_rubric(doc.assignment) if graded else None
+	picks = score_rubric(rubric, doc.rubric_scores) if rubric else []
+	doc.rubric_scores = frappe.as_json(picks) if picks else None
+	return sum(pick["marks"] for pick in picks) if picks else None
 
 
 def grade_exercise_by_marks(doc: Document) -> None:

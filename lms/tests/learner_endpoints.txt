@@ -30,6 +30,10 @@ lms.lms.ai.api.start_lesson_teaching
 lms.lms.ai.api.submit_scenario
 lms.lms.ai.api.transcribe
 lms.lms.ai.api.transcription_available
+lms.lms.archive_review.get_archive_files
+lms.lms.assignment_kit.grading.get_test_results
+lms.lms.assignment_kit.kit.download_kit
+lms.lms.assignment_kit.upload.upload_compressed_file
 lms.lms.batches.announcements.get_announcements
 lms.lms.batches.assessments.get_assessments
 lms.lms.certificates.directory.get_certification_categories
@@ -109,7 +113,10 @@ lms.lms.profile.get_profile_details
 lms.lms.profile.get_streak_info
 lms.lms.profile.get_user_certificates
 lms.lms.quizzes.violations.get_quiz_violation_logs
+lms.lms.submission_access.get_file_access
 lms.lms.submission_batch.get_batches_to_choose
+lms.lms.submission_grace.attach_archive
+lms.lms.submission_grace.commit_archive
 lms.lms.uploads.upload_file
 lms.lms.users.session.get_user_info
 lms.lms.users.session.hide_profile_nudge

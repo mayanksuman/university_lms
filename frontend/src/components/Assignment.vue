@@ -23,7 +23,8 @@
 				<ShortcutTooltip
 					v-if="
 						(canModifyAssignment || canGradeSubmission) &&
-						(!scheduleBlocked || canGradeSubmission)
+						(!scheduleBlocked || canGradeSubmission) &&
+						(!isKit || canGradeSubmission)
 					"
 					:label="saveLabel"
 					combo="Mod+S"
@@ -42,8 +43,18 @@
 
 			<div
 				class="grid grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
+				:class="reviewColumns"
+				:style="{ '--grading-w': `${gradingWidth * 100}vw` }"
 			>
+				<ArchiveReview
+					v-if="isArchiveReview && submissionDoc"
+					v-model:grading-open="isGradingOpen"
+					:submission="submissionDoc"
+					:assignment="assignmentDoc"
+					:can-grade="canGradeSubmission && !isGradeLocked"
+				/>
 				<div
+					v-else
 					class="min-w-0 space-y-2 border-b border-outline-gray-1 p-3.5 md:border-b-0 md:border-e"
 				>
 					<div class="text-sm text-ink-gray-6">{{ __('Brief') }}</div>
@@ -54,7 +65,17 @@
 					<RubricPreview :assignment="assignmentDoc" />
 				</div>
 
-				<div class="flex min-w-0 flex-col">
+				<div
+					v-show="!isArchiveReview || isGradingOpen"
+					data-testid="submission-column"
+					class="relative flex min-w-0 flex-col"
+				>
+					<PaneResizer
+						v-if="isArchiveReview"
+						v-model="gradingWidth"
+						grows="left"
+						:label="__('Resize grading')"
+					/>
 					<div
 						class="flex h-11 shrink-0 items-center justify-between gap-x-2 border-b border-outline-gray-1 bg-surface-gray-1 px-3.5"
 					>
@@ -63,7 +84,7 @@
 							{{ __('Not Saved') }}
 						</Badge>
 						<Badge
-							v-else-if="submissionDoc?.status"
+							v-else-if="submissionDoc?.status && !submissionDoc.manual_part"
 							:theme="statusTheme"
 							size="sm"
 						>
@@ -77,7 +98,27 @@
 							theme="amber"
 							:title="scheduleMessage"
 						/>
-						<template v-if="showUploader()">
+						<AssignmentKitPanel
+							v-if="isKit && !canGradeSubmission"
+							:assignment="assignmentID"
+							:closed="
+								scheduleBlocked ||
+								(currentSubmission != 'new' && !isOwnSubmission)
+							"
+							:submission="currentSubmission"
+						/>
+						<p
+							v-if="isFileClosed"
+							data-testid="submission-closed"
+							class="text-p-sm text-ink-gray-6"
+						>
+							{{
+								__(
+									'Your batch has ended, so your submitted files are no longer available.'
+								)
+							}}
+						</p>
+						<template v-else-if="showUploader()">
 							<template v-if="attachment">
 								<div
 									data-testid="assignment-attachment"
@@ -165,7 +206,7 @@
 								:disabled="!canModifyAssignment"
 							/>
 						</div>
-						<div v-else-if="!scheduleBlocked || answer">
+						<div v-else-if="(!scheduleBlocked || answer) && !isKit">
 							<InputLabel
 								:id="answerLabelId"
 								:label="__('Write your answer here')"
@@ -184,7 +225,12 @@
 							/>
 						</div>
 						<AssignmentPdfReview
-							v-if="attachment && submissionDoc && assignmentDoc.type == 'PDF'"
+							v-if="
+								attachment &&
+								submissionDoc &&
+								assignmentDoc.type == 'PDF' &&
+								!isFileClosed
+							"
 							:key="attachment"
 							:file="attachment"
 							:submission="submissionDoc"
@@ -257,17 +303,21 @@
 								v-model:waiting="isGradeWaiting"
 								:submission="submissionDoc"
 							/>
+							<AssignmentKitReviewNotes
+								v-if="submissionDoc && isKit"
+								:submission="submissionDoc"
+							/>
 							<RubricGrading
 								v-if="submissionDoc && rubric"
 								:rubric="rubric"
 								:submission="submissionDoc"
-								:assignment="assignmentDoc"
+								:assignment="gradedAssignment"
 								:disabled="isGradeLocked || isGradeWaiting"
 							/>
 							<AssignmentMarksInput
 								v-else-if="submissionDoc && assignmentDoc.max_marks"
 								:submission="submissionDoc"
-								:assignment="assignmentDoc"
+								:assignment="gradedAssignment"
 								:disabled="isGradeLocked || isGradeWaiting"
 							/>
 							<FormControl
@@ -301,6 +351,12 @@
 									minHeight="7rem"
 								/>
 							</div>
+							<NextUngradedButton
+								v-if="submissionDoc"
+								:assignment-i-d="assignmentID"
+								:submission="submissionDoc"
+								:dirty="isDirty"
+							/>
 						</div>
 					</div>
 				</div>
@@ -352,7 +408,15 @@ import {
 } from 'frappe-ui'
 import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import { InputLabel } from 'frappe-ui/experimental'
-import { computed, inject, reactive, ref, useId, watch } from 'vue'
+import {
+	computed,
+	defineAsyncComponent,
+	inject,
+	reactive,
+	ref,
+	useId,
+	watch,
+} from 'vue'
 import { useFrappe, useFrappeGetCall } from '@/data'
 import type { FrappeError } from '@/data'
 import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
@@ -361,10 +425,16 @@ import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadProm
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
 import AssignmentMarksInput from '@/components/AssignmentMarksInput.vue'
 import GradingLockNotice from '@/components/GradingLockNotice.vue'
+import NextUngradedButton from '@/components/NextUngradedButton.vue'
+import PaneResizer from '@/components/PaneResizer.vue'
 import GradedRubric from '@/components/GradedRubric.vue'
 import RubricGrading from '@/components/RubricGrading.vue'
 import RubricPreview from '@/components/RubricPreview.vue'
 import { activeRubric } from '@/utils/rubric'
+import { forManualPart, gradedPart } from '@/utils/assignmentKit'
+import type { ManualPart } from '@/utils/assignmentKit'
+import { useArchiveColumns } from '@/composables/useArchiveColumns'
+import { useSubmissionFilesClosed } from '@/composables/useSubmissionFilesClosed'
 import ResultHeldNotice from '@/components/ResultHeldNotice.vue'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
@@ -386,12 +456,31 @@ import type { ScheduledAssessment } from '@/composables/useAssessmentSchedule'
 import { markLessonProgress } from '@/utils/markLessonProgress'
 import type { SessionUser } from '@/types'
 
+// fork: loaded for an Assignment Kit only
+const ArchiveReview = defineAsyncComponent(() =>
+	import('@/components/ArchiveReview.vue').then((m) => m.default)
+)
+const AssignmentKitPanel = defineAsyncComponent(() =>
+	import('@/components/AssignmentKitPanel.vue').then((m) => m.default)
+)
+const AssignmentKitReviewNotes = defineAsyncComponent(() =>
+	import('@/components/AssignmentKitReviewNotes.vue').then((m) => m.default)
+)
+
 type SubmissionStatus = 'Not Graded' | 'Pass' | 'Fail' | 'Awaiting results'
 
 interface AssignmentDetails extends ScheduledAssessment {
 	title: string
 	question: string
-	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video'
+	type:
+		| 'Document'
+		| 'PDF'
+		| 'URL'
+		| 'Assignment Kit'
+		| 'Image'
+		| 'Text'
+		| 'Audio'
+		| 'Video'
 	max_marks?: number
 	passing_percentage?: number
 	use_rubric?: number
@@ -412,6 +501,7 @@ interface SubmissionDoc {
 	evaluator_name?: string | null
 	rubric_scores?: string | null
 	evaluated_on?: string | null
+	manual_part?: ManualPart | null
 	can_grade_own?: boolean
 }
 
@@ -510,7 +600,7 @@ const submissionDoc = ref<SubmissionDoc | null>(null)
 watch(
 	() => submission.data,
 	(body) => {
-		if (body) submissionDoc.value = { ...body.message }
+		if (body) submissionDoc.value = forManualPart(body.message)
 	},
 	{ immediate: true }
 )
@@ -748,9 +838,29 @@ const statusTheme = computed(() => {
 	}
 })
 
+// fork: an Assignment Kit is submitted by its submit.py and read file by file.
+const isKit = computed(() => assignmentDoc.value?.type === 'Assignment Kit')
+const isArchiveReview = computed(
+	() =>
+		isKit.value &&
+		!props.embedded &&
+		Boolean(submissionDoc.value?.assignment_attachment)
+)
+const { isGradingOpen, gradingWidth, reviewColumns } =
+	useArchiveColumns(isArchiveReview)
+const gradedAssignment = computed(() =>
+	gradedPart(assignmentDoc.value!, submissionDoc.value?.manual_part)
+)
+
 const showUploader = (): boolean => {
 	return ['PDF', 'Image', 'Document', 'Audio', 'Video'].includes(
 		assignmentDoc.value?.type ?? ''
 	)
 }
+
+const isFileClosed = useSubmissionFilesClosed(() =>
+	showUploader() && submissionDoc.value?.assignment_attachment
+		? currentSubmission.value
+		: null
+)
 </script>

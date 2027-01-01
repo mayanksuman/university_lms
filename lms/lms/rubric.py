@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.assignment_kit.mixed import manual_max
 from lms.lms.quizzes.marks import format_marks, round_marks
 
 
@@ -68,10 +69,11 @@ def validate_rubric(doc: Document) -> None:
 		return
 	if not rubric or not rubric["criteria"]:
 		frappe.throw(_("Add a criterion to the rubric."))
-	if not doc.max_marks or rubric_total(rubric) != doc.max_marks:
+	marks = manual_max(doc)  # all of max marks, but for an Assignment Kit its tests share
+	if not marks or rubric_total(rubric) != marks:
 		frappe.throw(
 			_("The rubric adds up to {0} but max marks is {1}.").format(
-				format_marks(rubric_total(rubric)), format_marks(doc.max_marks)
+				format_marks(rubric_total(rubric)), format_marks(marks)
 			)
 		)
 

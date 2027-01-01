@@ -72,6 +72,16 @@ declare module './sdk/types' {
 		'lms.lms.ai.api.rewrite_check_questions': { params: { lesson: string }; result: string }
 		'lms.lms.ai.api.check_questions_state': { params: { session: string }; result: Record<string, any> }
 		'lms.lms.ai.voice.confirm_code': { params: { code: string }; result: boolean | 0 | 1 }
+		'lms.lms.archive_review.get_archive_files': { params: { submission: string }; result: Record<string, any> }
+		'lms.lms.assignment_kit.grading.rerun_tests': { params: { submission?: string | null; assignment?: string | null }; result: number }
+		'lms.lms.assignment_kit.grading.get_test_results': { params: { submission: string }; result: Record<string, any> | null }
+		'lms.lms.assignment_kit.kit.upload_base_kit': { params: { assignment: string }; result: Record<string, any> }
+		'lms.lms.assignment_kit.kit.upload_test_kit': { params: { assignment: string }; result: Record<string, any> }
+		'lms.lms.assignment_kit.kit.get_kit_files': { params: { assignment: string }; result: Record<string, any> }
+		'lms.lms.assignment_kit.kit.download_kit': { params: { assignment: string }; result: null }
+		'lms.lms.assignment_kit.review.get_kit_review': { params: { submission: string }; result: Record<string, any> }
+		'lms.lms.assignment_kit.review.get_same_files': { params: { assignment: string }; result: Record<string, any> }
+		'lms.lms.assignment_kit.upload.upload_compressed_file': { params: { assignment: string; ticket?: string | null; batch?: string | null }; result: Record<string, any> }
 		'lms.lms.batch_assessment.get_batch_assessment_settings': { params: { batch: string }; result: Record<string, any> }
 		'lms.lms.batch_assessment.save_batch_assessment_setting': { params: { batch: string; assessment_type: string; assessment_name: string; evaluators?: Array<string> | null; schedule_start?: string | unknown | null; schedule_end?: string | unknown | null }; result: null }
 		'lms.lms.batch_csv_enrollment.enroll_learner': { params: { batch: string; email: string; full_name: string; roll_number?: string }; result: Record<string, string | null> }
@@ -228,6 +238,7 @@ declare module './sdk/types' {
 		'lms.lms.gradebook.save_external_assessments': { params: { batch: string; exams: Array<Record<string, any>> }; result: null }
 		'lms.lms.gradebook.upload_external_marks': { params: { batch: string; exam: string; marks: Record<string, number | null> }; result: null }
 		'lms.lms.grading_lock.get_grading_lock': { params: { submission: string }; result: Record<string, any> }
+		'lms.lms.grading_lock.next_ungraded_submission': { params: { submission: string }; result: string | null }
 		'lms.lms.home.admin.admin_home': { params: {}; result: Record<string, any> }
 		'lms.lms.home.learner.my_learning_home': { params: {}; result: Array<Record<string, any>> }
 		'lms.lms.home.learner.discover_home': { params: {}; result: Record<string, any> }
@@ -301,8 +312,11 @@ declare module './sdk/types' {
 		'lms.lms.student_message.send_student_message': { params: { batch: string; enrollment: string; subject: string; message: string }; result: Record<string, any> }
 		'lms.lms.student_view.enroll_self': { params: { doctype: string; name: string }; result: boolean | 0 | 1 }
 		'lms.lms.student_view.reset_own_progress': { params: { doctype: string; name: string }; result: null }
+		'lms.lms.submission_access.get_file_access': { params: { submission: string }; result: Record<string, any> }
 		'lms.lms.submission_archive.download_submissions': { params: { assignment: string; fmt?: 'zip' | 'zst' }; result: null }
 		'lms.lms.submission_batch.get_batches_to_choose': { params: { doctype: string; name: string }; result: Array<Record<string, any>> }
+		'lms.lms.submission_grace.commit_archive': { params: { assignment: string; digest: string; batch?: string | null }; result: Record<string, any> }
+		'lms.lms.submission_grace.attach_archive': { params: { assignment: string; file_url: string; ticket?: string | null; batch?: string | null }; result: string }
 		'lms.lms.trial_feedback.can_email_support': { params: {}; result: boolean | 0 | 1 }
 		'lms.lms.trial_feedback.email_support': { params: { issue: string }; result: null }
 		'lms.lms.uploads.upload_file': { params: {}; result: unknown | null }

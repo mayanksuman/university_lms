@@ -16,6 +16,19 @@
   "evaluator",
   "evaluator_name",
   "evaluated_on",
+  "section_break_kit",
+  "graded_by",
+  "submitted_incomplete",
+  "manifest_issues",
+  "file_hashes",
+  "auto_status",
+  "auto_run",
+  "auto_score",
+  "manual_marks",
+  "manual_graded",
+  "auto_report",
+  "auto_ran_on",
+  "auto_tests_hash",
   "section_break_dlzh",
   "assignment_attachment",
   "answer",
@@ -150,6 +163,107 @@
    "read_only": 1
   },
   {
+   "fieldname": "section_break_kit",
+   "fieldtype": "Section Break",
+   "label": "Assignment Kit"
+  },
+  {
+   "description": "Who set the current marks.",
+   "fieldname": "graded_by",
+   "fieldtype": "Select",
+   "label": "Graded By",
+   "options": "\nPerson\nAutomatic",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "description": "The listed files missing and folders empty in the archive, worked out by the server when it unpacks it.",
+   "fieldname": "submitted_incomplete",
+   "fieldtype": "Small Text",
+   "label": "Submitted Incomplete",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "description": "Differences between the archive's files and its manifest.",
+   "fieldname": "manifest_issues",
+   "fieldtype": "Small Text",
+   "label": "Manifest Issues",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "description": "The checked manifest: {path: {fingerprint, sha256}}.",
+   "fieldname": "file_hashes",
+   "fieldtype": "JSON",
+   "label": "File Hashes",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_status",
+   "fieldtype": "Select",
+   "label": "Test Status",
+   "options": "\nQueued\nRunning\nDone\nError",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_run",
+   "fieldtype": "Data",
+   "label": "Test Run",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_score",
+   "fieldtype": "Float",
+   "label": "Test Score",
+   "permlevel": 1,
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "description": "Manual + Automatic: the manual part's marks, from the grader's Grade.",
+   "fieldname": "manual_marks",
+   "fieldtype": "Float",
+   "label": "Manual Part Marks",
+   "permlevel": 1,
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Manual + Automatic: a grader has given the manual part.",
+   "fieldname": "manual_graded",
+   "fieldtype": "Check",
+   "label": "Manual Part Graded",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_report",
+   "fieldtype": "JSON",
+   "label": "Test Report",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_ran_on",
+   "fieldtype": "Datetime",
+   "label": "Tests Ran On",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "description": "The SHA-256 of the test kit and limits the run used.",
+   "fieldname": "auto_tests_hash",
+   "fieldtype": "Data",
+   "label": "Tests Hash",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
    "depends_on": "eval:!([\"URL\", \"Text\"]).includes(doc.type);",
    "fieldname": "assignment_attachment",
    "fieldtype": "Attach",
@@ -162,7 +276,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Type",
-   "options": "Document\nPDF\nURL\nImage\nText\nAudio\nVideo"
+   "options": "Document\nPDF\nAssignment Kit\nURL\nImage\nText\nAudio\nVideo"
   },
   {
    "fetch_from": "assignment.question",

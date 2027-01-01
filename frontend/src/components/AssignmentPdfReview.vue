@@ -8,6 +8,7 @@
 		:editable="canGrade"
 		:annotation-persistence="persistence"
 		:initial-annotations="initialAnnotations"
+		:downloadable="downloadable"
 		@change="save"
 		@vue:mounted="askBeforeLeaving"
 	/>
@@ -30,17 +31,25 @@ const PdfViewer = defineAsyncComponent(() =>
 // only persists and rehydrates the dict.
 type AnnotationPayload = Record<string, unknown>
 
-const props = defineProps<{
-	file: string
-	submission: AnnotatedSubmission
-	canGrade: boolean
-}>()
+const props = withDefaults(
+	defineProps<{
+		file: string
+		submission: AnnotatedSubmission
+		canGrade: boolean
+		// A PDF of an Assignment Kit submission (ArchiveReview): its annotations are kept
+		// under this path, as { path: annotations }, beside the other files'.
+		path?: string
+		// False for a learner reading their archive: they view, never download.
+		downloadable?: boolean
+	}>(),
+	{ downloadable: true }
+)
 
 // An evaluator's annotations always save as they draw (no switch to turn it
 // off); a learner's view is read-only, so nothing they do could be written back.
 const persistence = computed(() => (props.canGrade ? 'forced' : 'disabled'))
 
-const initialAnnotations = computed<AnnotationPayload | null>(() => {
+const storedAnnotations = (): AnnotationPayload | null => {
 	const raw = props.submission.evaluator_annotations
 	if (!raw) return null
 	try {
@@ -53,13 +62,23 @@ const initialAnnotations = computed<AnnotationPayload | null>(() => {
 		)
 	}
 	return null
+}
+
+const initialAnnotations = computed<AnnotationPayload | null>(() => {
+	const stored = storedAnnotations()
+	if (!props.path) return stored
+	const own = stored?.[props.path]
+	return own && typeof own === 'object' ? (own as AnnotationPayload) : null
 })
 
 const save = (payload: AnnotationPayload): void => {
 	// Only evaluators get an editable viewer, so only they can emit. Guarded
 	// anyway; the server (lms/lms/evaluator_annotations.py) is the real gate.
 	if (!props.canGrade) return
-	saveAnnotations(props.submission, JSON.stringify(payload))
+	const value = props.path
+		? { ...storedAnnotations(), [props.path]: payload }
+		: payload
+	saveAnnotations(props.submission, JSON.stringify(value))
 }
 
 // Closing the page with a save still on its way: the browser asks first.

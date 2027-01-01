@@ -102,7 +102,7 @@
 					{{
 						__('Total {0} / {1}').format(
 							rubricTotal(rubric),
-							Number(assignment.max_marks) || 0
+							rubricMarks.max_marks
 						)
 					}}
 				</span>
@@ -138,6 +138,8 @@ const props = defineProps<{
 		use_rubric?: number
 		rubric?: unknown
 	}
+	// What an Assignment Kit's tests give of max marks: the rubric adds up to the rest.
+	testMarks?: number
 }>()
 
 const newLevel = (): RubricLevel => ({
@@ -163,7 +165,11 @@ watch(
 )
 
 const rubric = computed(() => props.assignment.rubric as Rubric | null)
-const problem = computed(() => rubricProblem(props.assignment))
+const rubricMarks = computed(() => ({
+	...props.assignment,
+	max_marks: (Number(props.assignment.max_marks) || 0) - (props.testMarks || 0),
+}))
+const problem = computed(() => rubricProblem(rubricMarks.value))
 
 const toggle = (on: boolean) => {
 	props.assignment.use_rubric = on ? 1 : 0

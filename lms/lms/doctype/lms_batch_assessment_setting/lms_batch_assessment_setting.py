@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import get_datetime
 
+from lms.lms.assignment_kit.kit import validate_batch_window
 from lms.lms.batch_assessment import batch_graders, needs_evaluator
 
 
@@ -16,6 +17,7 @@ class LMSBatchAssessmentSetting(Document):
 		if self.schedule_start and self.schedule_end:
 			if get_datetime(self.schedule_end) <= get_datetime(self.schedule_start):
 				frappe.throw(_("Submissions must close after they open."))
+		validate_batch_window(self)
 		self.validate_evaluators()
 
 	def validate_evaluators(self) -> None:

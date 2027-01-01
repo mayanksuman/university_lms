@@ -59,6 +59,22 @@ describe('AssignmentPdfReview', () => {
 		expect(save).not.toHaveBeenCalled()
 	})
 
+	it("keeps each file's annotations of an archive under its own path", async () => {
+		const sub = submission('{"a.pdf": {"x": 1}, "b.pdf": {"y": 2}}')
+		mount(AssignmentPdfReview, {
+			props: {
+				file: '/f/b.pdf',
+				path: 'b.pdf',
+				submission: sub,
+				canGrade: true,
+			},
+		})
+		await flushPromises()
+		expect(viewer.props.initialAnnotations).toEqual({ y: 2 })
+		viewer.emit('change', { z: 3 })
+		expect(saved(0)).toEqual({ 'a.pdf': { x: 1 }, 'b.pdf': { z: 3 } })
+	})
+
 	it('ignores unreadable stored annotations', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 		mount(AssignmentPdfReview, {

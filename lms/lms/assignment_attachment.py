@@ -18,6 +18,16 @@ MIME_TYPES = {
 }
 
 
+# An Assignment Kit's archives, with what each starts with (a .zip may be empty).
+ARCHIVES = {".zip": (b"PK\x03\x04", b"PK\x05\x06"), ".zst": b"\x28\xb5\x2f\xfd", ".tar.gz": b"\x1f\x8b"}
+
+
+def stored_content(url: str | None) -> bytes | None:
+	"""The bytes of the File at `url`, None when it is gone."""
+	file = get_upload((url or "").split("?", 1)[0]) if url else None
+	return read_file_bytes(file) if file and file.exists_on_disk() else None
+
+
 def is_document(content: bytes) -> bool:
 	"""A .docx, .odt or .doc."""
 	if zipfile.is_zipfile(io.BytesIO(content)):
@@ -31,6 +41,8 @@ def has_content_of(kind: str, path: str, content: bytes) -> bool:
 		return b"%PDF-" in content[:1024]
 	if kind == "Document":
 		return is_document(content)
+	if kind == "Assignment Kit":
+		return any(path.endswith(ext) and content.startswith(start) for ext, start in ARCHIVES.items())
 	if path.endswith(".svg"):
 		return b"<svg" in content
 	return (filetype.guess_mime(content) or "").startswith(MIME_TYPES[kind])
@@ -38,6 +50,8 @@ def has_content_of(kind: str, path: str, content: bytes) -> bool:
 
 def validate_file_content(doc: Document, kind: str) -> None:
 	"""Refuse a renamed file. Upstream's validate_file has checked the extension."""
+	if kind == "Assignment Kit" and not doc.flags.attached_by_submit_py:
+		frappe.throw(_("Submit an Assignment Kit by running submit.py inside the kit folder."))
 	url = doc.assignment_attachment.split("?", 1)[0]
 	if url.lower().startswith(("http://", "https://")):
 		frappe.throw(_("Upload the file itself, not a link to it."), title=_("Wrong File Type"))

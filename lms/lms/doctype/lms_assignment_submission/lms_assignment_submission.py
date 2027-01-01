@@ -18,7 +18,8 @@ from lms.lms.access.submission import (
 	submission_query_conditions,
 )
 from lms.lms.assessment_marks import MARK_FIELDS, grade_assignment_by_marks
-from lms.lms.assignment_attachment import delete_replaced_attachment, validate_file_content
+from lms.lms.assignment_attachment import ARCHIVES, delete_replaced_attachment, validate_file_content
+from lms.lms.assignment_kit.mixed import manual_part, take_manual_part
 from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
 from lms.lms.grading_lock import settle_grader
@@ -43,10 +44,11 @@ FILE_EXTENSIONS = {
 	),
 	"Audio": AUDIO_EXTENSIONS,
 	"Video": (".mp4", ".mov"),
+	"Assignment Kit": tuple(ARCHIVES),  # fork
 }
 # What the member files, and what a reviewer sets.
 ANSWER_FIELDS = ("answer", "assignment_attachment")
-GRADE_FIELDS = ("status", "obtained_marks", "rubric_scores", "comments", "evaluator_annotations", "evaluator")
+GRADE_FIELDS = (*MARK_FIELDS, "comments", "evaluator_annotations", "evaluator")
 GRADES = ("Pass", "Fail", "Not Graded")
 
 
@@ -127,12 +129,13 @@ class LMSAssignmentSubmission(Document):
 		return any(self.get(field) != before.get(field) for field in fields)
 
 	def validate_grading(self) -> None:
-		if not self.changed(GRADE_FIELDS):
+		tested = self.flags.graded_by_tests  # fork: a score of 0 changes no field
+		if not (tested or self.changed(GRADE_FIELDS)):
 			return
 		require_grader(self)
 		if self.changed(("status",)) and self.status not in GRADES:
 			frappe.throw(_("Grade a submission Pass, Fail or Not Graded."))
-		if self.changed(MARK_FIELDS):
+		if tested or self.changed(MARK_FIELDS):
 			grade_assignment_by_marks(self)
 		settle_grader(self)
 
@@ -276,6 +279,7 @@ class LMSAssignmentSubmission(Document):
 		self.update({"status": status, "comments": comments, "rubric_scores": rubric_scores})
 		if obtained_marks is not None:
 			self.obtained_marks = obtained_marks
+		take_manual_part(self)
 		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a grader of this submission
 		self.save(ignore_permissions=True)
 
@@ -339,6 +343,7 @@ def get_submission(name: str) -> dict:
 		"course": submission.pop("course"),
 		"batch": submission.pop("batch"),
 	}
+	submission.manual_part = manual_part(submission, member)
 	submission.username = frappe.db.get_value("User", member, "username")
 	submission.can_grade_own = member == frappe.session.user and can_grade_own(
 		"LMS Assignment Submission", scope

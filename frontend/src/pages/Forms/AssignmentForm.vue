@@ -40,7 +40,15 @@
 					placeholder=" "
 				/>
 				<MarkingFields :doc="assignment" />
-				<RubricBuilder :assignment="assignment" />
+				<RubricBuilder :assignment="assignment" :test-marks="testMarks" />
+				<AssignmentKitSettings
+					v-if="
+						editingName && assignmentDoc.data.value?.type === 'Assignment Kit'
+					"
+					v-model:test-marks="testMarks"
+					:assignmentID="editingName"
+					:disabled="!canEdit"
+				/>
 				<BooleanSwitch
 					v-model="assignment.enable_scheduling"
 					size="sm"
@@ -126,7 +134,15 @@
 </template>
 <script setup lang="ts">
 import { FormControl, toast } from 'frappe-ui'
-import { computed, inject, reactive, useId, watch } from 'vue'
+import {
+	computed,
+	defineAsyncComponent,
+	inject,
+	reactive,
+	ref,
+	useId,
+	watch,
+} from 'vue'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -147,6 +163,14 @@ import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
 import { useCan } from '@/data/can'
 import { useFrappeGetDoc, useFrappePostCall, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
+
+// fork: loaded for an Assignment Kit only
+const AssignmentKitSettings = defineAsyncComponent(() =>
+	import('@/components/AssignmentKitSettings.vue').then((m) => m.default)
+)
+
+// fork: what the kit's tests give of max marks
+const testMarks = ref(0)
 
 const questionLabelId = useId()
 
@@ -383,6 +407,7 @@ const assignmentOptions = computed(() => {
 		{ label: __('Video'), value: 'Video' },
 		{ label: __('Image'), value: 'Image' },
 		{ label: __('Document'), value: 'Document' },
+		{ label: __('Assignment Kit'), value: 'Assignment Kit' },
 		{ label: __('Audio'), value: 'Audio' },
 		{ label: __('Text'), value: 'Text' },
 		{ label: __('URL'), value: 'URL' },
