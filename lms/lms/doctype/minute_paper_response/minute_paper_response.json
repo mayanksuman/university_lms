@@ -1,0 +1,125 @@
+{
+ "actions": [],
+ "creation": "2026-12-04 12:00:00.000000",
+ "description": "One QR attendance mark of a student in an offline class, with their minute paper when it was asked for (empty clearest and muddiest otherwise), and the signed message it came in. Named from (live_class, student), so a class takes one per student; (live_class, device) is unique too. Never holds the anonymous feedback.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "live_class",
+  "student",
+  "device",
+  "nonce",
+  "clearest",
+  "muddiest",
+  "signed_message",
+  "ecdsa_signature",
+  "mldsa_signature",
+  "submitted_at",
+  "ip_address",
+  "user_agent"
+ ],
+ "fields": [
+  {
+   "fieldname": "live_class",
+   "fieldtype": "Link",
+   "options": "LMS Live Class",
+   "label": "Live Class",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Data",
+   "label": "Student",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Data",
+   "label": "Device",
+   "reqd": 1
+  },
+  {
+   "fieldname": "nonce",
+   "fieldtype": "Data",
+   "label": "Nonce",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "clearest",
+   "fieldtype": "Small Text",
+   "label": "Clearest Point",
+   "read_only": 1
+  },
+  {
+   "fieldname": "muddiest",
+   "fieldtype": "Small Text",
+   "label": "Muddiest Point",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_message",
+   "fieldtype": "Long Text",
+   "label": "Signed Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ecdsa_signature",
+   "fieldtype": "Small Text",
+   "label": "ECDSA Signature",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mldsa_signature",
+   "fieldtype": "Long Text",
+   "label": "ML-DSA Signature",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_at",
+   "fieldtype": "Datetime",
+   "label": "Submitted At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ip_address",
+   "fieldtype": "Data",
+   "label": "IP Address",
+   "read_only": 1
+  },
+  {
+   "fieldname": "user_agent",
+   "fieldtype": "Small Text",
+   "label": "User Agent",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-04 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "Minute Paper Response",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

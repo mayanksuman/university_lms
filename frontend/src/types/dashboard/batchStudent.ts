@@ -29,6 +29,7 @@ export type BatchStudentRow = {
 	total_courses: number
 	attended: number
 	held: number
+	minimum_attendance?: number
 	assessments_passed: number
 	total_assessments: number
 	evaluation: { status: EvaluationStatus; date: string | null }
@@ -56,6 +57,7 @@ export interface BatchStudentsParams {
 	page_length: number
 	live_class: string | null
 	attendance: 'attended' | 'missed' | null
+	phone?: 'waiting' | null
 }
 
 export interface StudentCourseOutline {
@@ -126,6 +128,8 @@ export interface StudentActivity {
 }
 
 export type BatchStudentDetail = Omit<BatchStudentRow, 'courses'> & {
+	/** Why the student is at risk (lms/lms/batch_watch.py), most severe first. */
+	risk_signs?: string[]
 	courses: StudentCourseOutline[]
 	classes: StudentClass[]
 	assessments: StudentAssessment[]

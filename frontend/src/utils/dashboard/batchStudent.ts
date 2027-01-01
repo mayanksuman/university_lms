@@ -32,9 +32,12 @@ export const courseFinished = (course: StudentCourseOutline): boolean =>
 export const allCoursesFinished = (detail: BatchStudentDetail): boolean =>
 	detail.courses.length > 0 && detail.courses.every(courseFinished)
 
-// Same rule as the server's at-risk check: under half of the classes held.
-export const isLowAttendance = (attended: number, held: number): boolean =>
-	held > 0 && attended * 2 < held
+// Same rule as the server's at-risk check: under the batch's minimum share of the classes held.
+export const isLowAttendance = (
+	attended: number,
+	held: number,
+	minimum = 50
+): boolean => held > 0 && attended * 100 < minimum * held
 
 // Literal class names, so Tailwind emits each one.
 const segmentClass = (

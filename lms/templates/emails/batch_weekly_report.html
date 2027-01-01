@@ -1,0 +1,42 @@
+{% for batch in batches %}
+<h2>{{ batch.title | e }}</h2>
+<h3>{{ _("Students at risk ({0})").format(batch.at_risk | length) }}</h3>
+{% if batch.at_risk %}
+<table cellpadding="4">
+	<tr>
+		<th align="left">{{ _("Student") }}</th>
+		<th align="left">{{ _("Roll Number") }}</th>
+		<th align="left">{{ _("Signs") }}</th>
+	</tr>
+	{% for student in batch.at_risk %}
+	<tr>
+		<td>{{ student.name | e }}</td>
+		<td>{{ (student.roll_number or "") | e }}</td>
+		<td>{% for sign in student.signs %}{{ sign | e }}<br>{% endfor %}</td>
+	</tr>
+	{% endfor %}
+</table>
+{% else %}
+<p>{{ _("Nobody this week.") }}</p>
+{% endif %}
+<h3>{{ _("Waiting to be graded") }}</h3>
+{% if batch.to_grade %}
+<table cellpadding="4">
+	<tr>
+		<th align="left">{{ _("Assessment") }}</th>
+		<th align="left">{{ _("Evaluators") }}</th>
+		<th align="right">{{ _("Not graded") }}</th>
+	</tr>
+	{% for row in batch.to_grade %}
+	<tr>
+		<td>{{ row.title | e }}</td>
+		<td>{{ (row.graders or _("No evaluator chosen")) | e }}</td>
+		<td align="right">{{ row.waiting }}</td>
+	</tr>
+	{% endfor %}
+</table>
+<p>{{ _("Marks on these stay hidden from the batch until every submission is graded.") }}</p>
+{% else %}
+<p>{{ _("Nothing: every submission is graded.") }}</p>
+{% endif %}
+{% endfor %}

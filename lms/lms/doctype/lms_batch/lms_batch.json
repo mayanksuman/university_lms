@@ -47,6 +47,9 @@
   "conferencing_provider",
   "zoom_account",
   "google_meet_account",
+  "minimum_attendance",
+  "weekly_report",
+  "nudge_students_at_risk",
   "section_break_jedp",
   "video_link",
   "column_break_kpct",
@@ -421,6 +424,26 @@
    "fieldtype": "Link",
    "label": "Google Meet Account",
    "options": "LMS Google Meet Settings"
+  },
+  {
+   "default": "50",
+   "description": "Students who attend fewer than this share of the held live classes are marked at risk.",
+   "fieldname": "minimum_attendance",
+   "fieldtype": "Int",
+   "label": "Minimum Attendance (%)",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "weekly_report",
+   "fieldtype": "Check",
+   "label": "Weekly Report"
+  },
+  {
+   "default": "0",
+   "fieldname": "nudge_students_at_risk",
+   "fieldtype": "Check",
+   "label": "Nudge Students At Risk"
   },
   {
    "fieldname": "video_link",

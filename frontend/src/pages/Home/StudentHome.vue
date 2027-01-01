@@ -17,6 +17,8 @@
 			</button>
 		</header>
 
+		<MarkAttendanceBanner />
+
 		<ResumeCard
 			v-if="next"
 			:label="next.progress ? undefined : __('Ready when you are')"
@@ -131,6 +133,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { TabButtons } from 'frappe-ui'
 import { until } from '@vueuse/core'
 import { useFrappeGetCall } from '@/data'
+import MarkAttendanceBanner from '@/components/Attendance/MarkAttendanceBanner.vue'
 import KindBadge from '@/components/Home/KindBadge.vue'
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'
 import LiveClassCard from '@/pages/Home/LiveClassCard.vue'

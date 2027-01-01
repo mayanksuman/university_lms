@@ -264,7 +264,7 @@ const atRiskKpi = (data: BatchDashboardStats): Kpi => {
 		negativeIsBetter: true,
 		fallbackCaption: ended.value
 			? __('Did not finish all courses')
-			: __('Low attendance or idle 14+ days'),
+			: __('Low attendance, idle, missed work or falling scores'),
 		select: filterBy(riskFilter.value, riskFilterLabel.value),
 		sparkline: sparklineOf(data.weekly.idle, 'line'),
 	}

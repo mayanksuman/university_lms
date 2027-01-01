@@ -1,0 +1,4 @@
+<p>{{ _("Hi {0},").format(name) | e }}</p>
+<p>{{ _("We are checking in on how {0} is going for you. A few things stood out this week:").format(title) | e }}</p>
+<ul>{% for sign in signs %}<li>{{ sign | e }}</li>{% endfor %}</ul>
+<p>{{ _("If something is getting in the way, your instructors and teaching assistants are glad to help: reply to this email, ask in the batch discussion, or come to a class. A small step this week makes the next one easier.") }}</p>

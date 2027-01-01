@@ -258,7 +258,11 @@ doc_events = {
 		],
 		"on_update": "lms.lms.telemetry.batch_saved",
 	},
-	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
+	"LMS Live Class": {
+		"validate": "lms.lms.offline_class.keep_attended_class",
+		"after_insert": "lms.lms.telemetry.live_class_created",
+		"on_trash": "lms.lms.offline_class.delete_attendance",
+	},
 	# An AI course's score and pass date follow the learner's progress and quiz results.
 	"LMS Enrollment": {
 		"after_insert": "lms.lms.telemetry.enrolled_in_course",
@@ -283,6 +287,7 @@ scheduler_events = {
 		"lms.lms.day1_email.send_day1_email",
 		"lms.lms.ai.voice.keep_pass_fresh",
 	],
+	"weekly": ["lms.lms.batch_watch.send_weekly_reports"],
 	"daily": [
 		"lms.lms.scorm.package.remove_superseded",
 		"lms.lms.uploads.remove_unfinished_uploads",

@@ -119,7 +119,7 @@ declare module './sdk/types' {
 		'lms.lms.dashboard.analytics.get_analytics_preview': { params: { doctype: string; name: string; file_format?: string; from_date?: string | null; to_date?: string | null }; result: Record<string, any> }
 		'lms.lms.dashboard.batch.get_batch_dashboard_stats': { params: { batch: string }; result: Record<string, any> }
 		'lms.lms.dashboard.batch.get_batch_feedback_list': { params: { batch: string; low_only?: boolean | 0 | 1; start?: number; page_length?: number }; result: any[] }
-		'lms.lms.dashboard.batch.get_batch_students': { params: { batch: string; stage?: string | null; search?: string | null; start?: number; page_length?: number; live_class?: string | null; attendance?: string | null }; result: Record<string, any> }
+		'lms.lms.dashboard.batch.get_batch_students': { params: { batch: string; stage?: string | null; search?: string | null; start?: number; page_length?: number; live_class?: string | null; attendance?: string | null; phone?: string | null }; result: Record<string, any> }
 		'lms.lms.dashboard.batch.send_batch_reminder': { params: { batch: string; enrollment: string }; result: Record<string, any> }
 		'lms.lms.dashboard.batch_student.get_batch_student_detail': { params: { batch: string; enrollment: string }; result: Record<string, any> }
 		'lms.lms.dashboard.course.get_course_dashboard_stats': { params: { course: string }; result: Record<string, any> }
@@ -239,8 +239,26 @@ declare module './sdk/types' {
 		'lms.lms.live_classes.classes.start_live_class': { params: { live_class: string }; result: null }
 		'lms.lms.live_classes.classes.get_batch_live_classes': { params: { filters: Record<string, any> }; result: Array<Record<string, any>> }
 		'lms.lms.live_classes.invites.retry_invites': { params: { live_class: string }; result: boolean | 0 | 1 }
+		'lms.lms.minute_paper.attendance_start': { params: { live_class: string; minute_paper?: boolean | 0 | 1 }; result: Record<string, any> }
+		'lms.lms.minute_paper.attendance_close': { params: { live_class: string }; result: Record<string, any> }
+		'lms.lms.minute_paper.attendance_qr': { params: { live_class: string }; result: Record<string, any> }
+		'lms.lms.minute_paper.attendance_spot_check': { params: { live_class: string; n?: number }; result: Array<Record<string, any>> }
+		'lms.lms.minute_paper.report': { params: { live_class: string }; result: Record<string, any> }
+		'lms.lms.minute_paper.device_mine': { params: { key_id?: string | null }; result: Record<string, any> }
+		'lms.lms.minute_paper.device_challenge': { params: {}; result: string }
+		'lms.lms.minute_paper.device_register': { params: { message: string; ecdsa_signature: string; mldsa_signature: string }; result: Record<string, any> }
+		'lms.lms.minute_paper.get_batch_phones': { params: { batch: string }; result: Record<string, Record<string, any>> | null }
+		'lms.lms.minute_paper.device_approve': { params: { device: string; code: string }; result: Record<string, any> }
+		'lms.lms.minute_paper.device_revoke': { params: { device: string }; result: Record<string, any> }
+		'lms.lms.minute_paper.attendance_my_open': { params: {}; result: Array<Record<string, any>> }
+		'lms.lms.minute_paper.paper_begin': { params: { code: string; key_id: string }; result: Record<string, any> }
+		'lms.lms.minute_paper.paper_submit': { params: { message: string; key_id: string; ecdsa_signature: string; mldsa_signature: string; feedback?: string | null }; result: Record<string, any> }
 		'lms.lms.notifications.get_notifications': { params: { filters?: Record<string, any> | null }; result: Array<Record<string, any>> }
 		'lms.lms.notifications.get_unread_notification_count': { params: {}; result: number }
+		'lms.lms.offline_class.create_offline_class': { params: { batch: string; title: string; date: string; time: string; duration: number; timezone: string; description?: string | null }; result: Record<string, any> }
+		'lms.lms.offline_class.get_offline_attendance': { params: { live_class: string }; result: Record<string, any> }
+		'lms.lms.offline_class.save_offline_attendance': { params: { live_class: string; enrollments: Array<string>; present: boolean | 0 | 1; note?: string | null }; result: Record<string, any> }
+		'lms.lms.offline_class.get_my_attendance': { params: { batch: string }; result: Record<string, any> }
 		'lms.lms.onboarding.get_setup_state': { params: {}; result: { needs_setup?: boolean | 0 | 1; setup_url?: string; needs_password?: boolean | 0 | 1; needs_questions?: boolean | 0 | 1; first_goal?: string | null; can_send_email?: boolean | 0 | 1 } }
 		'lms.lms.onboarding.set_first_password': { params: { new_password: string }; result: null }
 		'lms.lms.onboarding.save_brand': { params: { name: string; logo?: string | null }; result: null }

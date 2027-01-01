@@ -44,6 +44,7 @@
 							"
 						/>
 					</div>
+					<MyAttendance :batch="batch.data.name" />
 					<Assessments
 						:batch="batch.data.name"
 						:canManage="Boolean(batch.data.can_manage_assessments)"
@@ -72,6 +73,7 @@ import SectionEmptyState from '@/components/SectionEmptyState.vue'
 import { computed, inject } from 'vue'
 import { defineAsyncComponent } from 'vue'
 import Assessments from '@/pages/Batches/components/Assessments.vue'
+import MyAttendance from '@/components/Attendance/MyAttendance.vue'
 import BatchFeedback from '@/pages/Batches/components/BatchFeedback.vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'

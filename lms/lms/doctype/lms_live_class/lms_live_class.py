@@ -43,7 +43,7 @@ class LMSLiveClass(Document):
 		attendees: DF.Int
 		auto_recording: DF.Literal["No Recording", "Local", "Cloud"]
 		batch_name: DF.Link | None
-		conferencing_provider: DF.Literal["Zoom", "Google Meet"]
+		conferencing_provider: DF.Literal["Zoom", "Google Meet", "Offline"]
 		date: DF.Date
 		description: DF.Text | None
 		duration: DF.Int
@@ -68,7 +68,8 @@ class LMSLiveClass(Document):
 		self.validate_event_unchanged()
 		self.validate_conferencing_accounts()
 		if self.has_value_changed("date"):
-			self.reminder_sent = 0
+			# An offline class is on the batch's timetable: it sends no reminder.
+			self.reminder_sent = int(self.conferencing_provider == "Offline")
 
 	def validate_event_unchanged(self) -> None:
 		"""Only create_calendar_event links the class's own Event, so no save can point it at another."""
@@ -84,7 +85,8 @@ class LMSLiveClass(Document):
 				check_class_can_use_account(doctype, self.get(field), self.batch_name)
 
 	def after_insert(self) -> None:
-		self.create_calendar_event()
+		if self.conferencing_provider != "Offline":
+			self.create_calendar_event()
 
 	def on_update(self) -> None:
 		if self.has_value_changed("date"):

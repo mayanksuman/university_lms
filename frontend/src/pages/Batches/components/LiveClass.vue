@@ -38,6 +38,12 @@
 						{{ __('Add') }}
 					</span>
 				</Button>
+				<Button
+					v-if="needsProvider"
+					icon-left="lucide-plus"
+					:label="__('Add offline class')"
+					@click="openOfflineClassForm"
+				/>
 			</div>
 		</template>
 		<div
@@ -64,6 +70,12 @@
 					{{ cls.description }}
 				</div>
 				<div class="mt-auto space-y-3">
+					<ClassCardActions
+						:cls="cls"
+						:manages="!readOnlyMode && canManageClasses()"
+						:ended="hasClassEnded(cls)"
+						@changed="liveClasses.mutate()"
+					/>
 					<div class="flex items-center gap-x-2">
 						<span class="lucide-calendar w-4 h-4" />
 						<span>
@@ -156,6 +168,12 @@
 				:label="__('Open Settings')"
 				@click="openSettings"
 			/>
+			<Button
+				v-if="needsProvider"
+				icon-left="lucide-plus"
+				:label="__('Add offline class')"
+				@click="openOfflineClassForm"
+			/>
 		</EmptyStateLayout>
 	</div>
 
@@ -183,11 +201,13 @@ import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { formatTime } from '@/utils/'
 import { openBatchForm } from '@/composables/useBatchForms'
+import ClassCardActions from '@/components/Attendance/ClassCardActions.vue'
 import LiveClassAttendance from '@/components/Modals/LiveClassAttendance.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { safeUrl } from '@/utils/safeUrl'
+import { serverNow } from '@/utils/serverTime'
 
 const user = inject('$user')
 const route = useRoute()
@@ -212,7 +232,8 @@ const liveClasses = useFrappeGetCall(
 	{ persist: true },
 	'POST'
 )
-const classes = computed(() => liveClasses.data.value?.message)
+// Fork: latest first.
+const classes = computed(() => liveClasses.data.value?.message?.toReversed())
 
 const isPending = computed(
 	() => liveClasses.isValidating.value && !classes.value
@@ -261,6 +282,10 @@ const retryClassInvites = (cls) => {
 
 const openLiveClassForm = () => {
 	openBatchForm(router, 'NewLiveClass', props.batch.data?.name, route.hash)
+}
+
+const openOfflineClassForm = () => {
+	openBatchForm(router, 'NewOfflineClass', props.batch.data?.name, route.hash)
 }
 
 const hasProviderAccount = () => {
@@ -329,8 +354,7 @@ const startUrl = (cls) =>
 	)}`
 
 const canAccessClass = (cls) => {
-	if (cls.date < dayjs().format('YYYY-MM-DD')) return false
-	if (cls.date > dayjs().format('YYYY-MM-DD')) return false
+	if (cls.date !== dayjs(serverNow()).format('YYYY-MM-DD')) return false
 	if (hasClassEnded(cls)) return false
 	return true
 }
@@ -346,7 +370,7 @@ const getClassEnd = (cls) => {
 
 const hasClassEnded = (cls) => {
 	const classEnd = getClassEnd(cls)
-	const now = new Date()
+	const now = serverNow()
 	return now > classEnd
 }
 

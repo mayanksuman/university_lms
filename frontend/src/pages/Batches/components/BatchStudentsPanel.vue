@@ -21,11 +21,24 @@
 		@choose-filter="(value) => (stage = value as BatchFilter)"
 	>
 		<template #cell="{ columnKey, row, compact }">
+			<PhoneBadge
+				v-if="columnKey === 'phone'"
+				:status="phones?.[asStudent(row).enrollment]?.status"
+			/>
 			<BatchStudentRowCell
+				v-else
 				:column-key="columnKey"
 				:student="asStudent(row)"
 				:actions="rowActions(asStudent(row))"
 				:compact="compact"
+			/>
+		</template>
+		<template v-if="phones && !filterLabel" #toolbar>
+			<Button
+				class="ms-auto"
+				icon-left="lucide-smartphone"
+				:label="__('Phones waiting')"
+				@click="phoneWaiting = true"
 			/>
 		</template>
 		<template #selection-actions="{ selections, unselectAll }">
@@ -37,6 +50,12 @@
 			/>
 		</template>
 	</DashboardStudentList>
+	<StudentPhoneDialog
+		v-model:open="showPhone"
+		:name="phoneStudent?.member_name ?? ''"
+		:phone="phones?.[phoneStudent?.enrollment ?? ''] ?? null"
+		@changed="reloadPhones"
+	/>
 	<Dialog
 		v-model:open="showRemoveDialog"
 		:title="removeTitle"
@@ -49,8 +68,13 @@
 import { Button, Dialog, toast } from 'frappe-ui'
 import { certificateUrl } from '@/utils/certificate'
 import type { DropdownOption } from 'frappe-ui'
-import { computed } from 'vue'
-import { can } from '@/data'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { can, useFrappeGetCall } from '@/data'
+import PhoneBadge from '@/components/Attendance/PhoneBadge.vue'
+import StudentPhoneDialog, {
+	type StudentPhone,
+} from '@/components/Attendance/StudentPhoneDialog.vue'
 import DashboardStudentList from '@/components/Dashboard/DashboardStudentList.vue'
 import BatchStudentRowCell from '@/pages/Batches/components/BatchStudentRowCell.vue'
 import {
@@ -84,6 +108,26 @@ const classFilter = defineModel<ClassAttendanceFilter | null>('classFilter', {
 	default: null,
 })
 
+// Fork: phones for QR attendance, sent only to those who approve them. The Attendance dialog
+// links here with ?phone=waiting. One filter at a time.
+const phoneWaiting = ref(useRoute()?.query?.phone === 'waiting')
+watch([stage, classFilter], ([s, c]) => {
+	if (s || c) phoneWaiting.value = false
+})
+watch(phoneWaiting, (on) => {
+	if (on) stage.value = classFilter.value = null
+})
+const showPhone = ref(false)
+const phoneStudent = ref<BatchStudentRow | null>(null)
+const { data: phoneData, mutate: refetchPhones } = useFrappeGetCall<{
+	message: Record<string, StudentPhone> | null
+}>('lms.lms.minute_paper.get_batch_phones', () => ({ batch: props.batchName }))
+const phones = computed(() => phoneData.value?.message)
+const reloadPhones = () => {
+	refetchPhones()
+	reload()
+}
+
 const {
 	search,
 	pageLength,
@@ -113,8 +157,9 @@ const {
 		...paging,
 		live_class: classFilter.value?.liveClass ?? null,
 		attendance: classFilter.value?.attendance ?? null,
+		...(phoneWaiting.value && { phone: 'waiting' as const }),
 	}),
-	filters: [classFilter],
+	filters: [classFilter, phoneWaiting],
 	onRemoved: (done) => {
 		reportRemoved(done)
 		emit('removed')
@@ -122,6 +167,7 @@ const {
 })
 
 const filterLabel = computed<string | null>(() => {
+	if (phoneWaiting.value) return __('Phones waiting')
 	if (classFilter.value)
 		return (
 			classFilter.value.attendance === 'missed'
@@ -134,6 +180,7 @@ const filterLabel = computed<string | null>(() => {
 const clearFilter = (): void => {
 	stage.value = null
 	classFilter.value = null
+	phoneWaiting.value = false
 }
 
 const asStudent = (row: ListRowData): BatchStudentRow => row as BatchStudentRow
@@ -142,6 +189,9 @@ const columns = computed<ListColumn[]>(() => [
 	{ label: __('Student'), key: 'member_name', width: 'minmax(0, 2fr)' },
 	{ label: __('Progress'), key: 'progress', width: 'minmax(0, 0.8fr)' },
 	{ label: __('Attendance'), key: 'attendance', width: 'minmax(0, 0.8fr)' },
+	...(phones.value
+		? [{ label: __('Phone'), key: 'phone', width: 'minmax(0, 0.8fr)' }]
+		: []),
 	{
 		label: __('Last active'),
 		key: 'last_active',
@@ -176,6 +226,15 @@ const rowActions = (student: BatchStudentRow): DropdownOption[] => [
 		icon: 'lucide-award',
 		condition: () => Boolean(student.certificate),
 		onClick: () => openExternal(certificateUrl(student.certificate!)),
+	},
+	{
+		label: __('Phone for attendance'),
+		icon: 'lucide-smartphone',
+		condition: () => Boolean(phones.value?.[student.enrollment]),
+		onClick: () => {
+			phoneStudent.value = student
+			showPhone.value = true
+		},
 	},
 	{
 		label: __('Send reminder'),

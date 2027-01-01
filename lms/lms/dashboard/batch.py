@@ -33,6 +33,7 @@ from lms.lms.dashboard.common import (
 from lms.lms.dashboard.reminders import reminder_member, send_reminder
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import feedback_rows, feedback_summary
 from lms.lms.feedback import validate_feedback_page
+from lms.lms.minute_paper import phone_filter
 from lms.lms.student_view import batch_learners
 
 
@@ -124,6 +125,7 @@ def get_batch_students(
 	page_length: int = 20,
 	live_class: str | None = None,
 	attendance: str | None = None,
+	phone: str | None = None,
 ) -> dict:
 	"""One page of the batch's students, newest enrollment first.
 
@@ -146,6 +148,8 @@ def get_batch_students(
 		query = query.where(
 			Enrollment.member.isin(joined) if attendance == "attended" else Enrollment.member.notin(joined)
 		)
+	if phone:
+		query = query.where(phone_filter(batch, phone, Enrollment.member))
 	total = query.select(fn.Count(Enrollment.name)).run()[0][0]
 	rows = newest_first(query.select(*fields), Enrollment).limit(page_length).offset(start).run(as_dict=True)
 	progress = course_progress_by_member(context, [row.member for row in rows])

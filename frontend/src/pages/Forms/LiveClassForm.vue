@@ -20,6 +20,7 @@
 				data-testid="live-class-fields"
 				class="min-h-[22rem] flex flex-col gap-4"
 			>
+				<ClassTypeChoice type="NewLiveClass" :batchName="batchName" />
 				<div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
 					<div class="space-y-4">
 						<FormControl
@@ -120,6 +121,7 @@ import { canManageGoogleMeet } from '@/components/Settings/GoogleMeet/googleMeet
 import FormShell from '@/components/FormShell.vue'
 import FormLoadState from '@/components/FormLoadState.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import ClassTypeChoice from '@/components/Attendance/ClassTypeChoice.vue'
 import {
 	batchRouteLocation,
 	useBatchDetails,

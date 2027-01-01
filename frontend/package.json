@@ -30,6 +30,7 @@
     "@frappe/cloud-sdk": "0.8.1",
     "@headlessui/vue": "1.7.23",
     "@lucide/vue": "1.95.0",
+    "@noble/post-quantum": "0.7.1",
     "@vue/devtools-api": "8.2.1",
     "@vueuse/core": "^14.4.0",
     "dayjs": "1.11.23",
@@ -51,7 +52,8 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "vue": "^3.5.48",
     "vue-router": "^4.6.5",
-    "vuedraggable": "4.1.0"
+    "vuedraggable": "4.1.0",
+    "zxing-wasm": "3.1.8"
   },
   "devDependencies": {
     "@codemirror/language": "^6.13.1",

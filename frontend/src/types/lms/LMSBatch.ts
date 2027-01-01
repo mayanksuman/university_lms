@@ -93,6 +93,9 @@ export interface LMSBatch {
 	zoom_account?: string
 	/**	Google Meet Account : Link - LMS Google Meet Settings	*/
 	google_meet_account?: string
+	minimum_attendance?: number
+	weekly_report?: 0 | 1
+	nudge_students_at_risk?: 0 | 1
 	/**	Preview Video : Attach	*/
 	video_link?: string
 	/**	Notification Sent : Check	*/

@@ -44,6 +44,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.gradebook.get_grading",
 	"lms.lms.gradebook.get_my_marks",
 	"lms.lms.grading_lock.get_grading_lock",
+	"lms.lms.minute_paper.get_batch_phones",
+	"lms.lms.offline_class.get_my_attendance",
 	"lms.lms.submission_archive.download_submissions",
 	"lms.lms.pdf_viewer.get_course_pdf_viewer",
 	"lms.lms.profile.get_badges",

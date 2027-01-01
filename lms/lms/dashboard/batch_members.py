@@ -98,15 +98,19 @@ def batch_member_facts(context: frappe._dict) -> tuple[QueryBuilder, frappe._dic
 		finished=(courses_completed >= courses) if courses else never,
 		# Average progress across the courses at least the share of the batch gone by.
 		on_schedule=(progress_total >= context.expected * courses) if courses else always,
-		low_attendance=(attended * 2 < len(context.held)) if context.held else never,
+		low_attendance=(attended * 100 < cint(context.minimum_attendance) * len(context.held))
+		if context.held
+		else never,
 		inactive=_inactive_condition(context, Enrollment, activity),
 	)
 	return query, facts
 
 
-def batch_conditions(facts: frappe._dict) -> dict[str, Criterion]:
+def batch_conditions(context: frappe._dict, facts: frappe._dict) -> dict[str, Criterion]:
 	"""The SQL condition of each of BATCH_FILTERS, and of the three evaluation states. The funnel
 	steps nest: each holds only students who also reached the step before it."""
+	from lms.lms.batch_watch import work_signs  # fork; it reads this module
+
 	certified = facts.certificate.isnotnull()
 	finished = certified | facts.finished
 	started = certified | (facts.progress_total > 0)
@@ -122,7 +126,10 @@ def batch_conditions(facts: frappe._dict) -> dict[str, Criterion]:
 		"no_evaluation": certified.negate() & facts.finished & requested.negate(),
 		"on_track": on_track,
 		"behind": on_track.negate(),
-		"at_risk": finished.negate() & (facts.low_attendance | facts.inactive),
+		# Fork: four signs, as lms/lms/batch_watch.py describes them.
+		"at_risk": facts.low_attendance
+		| (finished.negate() & facts.inactive)
+		| isin(facts.enrollment.member, list(work_signs(context))),
 		"passed": passed,
 		"scheduled": facts.scheduled_on.isnotnull() & passed.negate(),
 		"failed": (facts.evaluation_failed == 1) & passed.negate() & facts.scheduled_on.isnull(),
@@ -131,7 +138,7 @@ def batch_conditions(facts: frappe._dict) -> dict[str, Criterion]:
 
 def batch_summary(context: frappe._dict) -> frappe._dict:
 	query, facts = batch_member_facts(context)
-	conditions = batch_conditions(facts)
+	conditions = batch_conditions(context, facts)
 	enrolled_on = facts.enrollment.creation
 	window_start = month_ago(context.now)
 	previous_window_start = add_days(context.now, -2 * DELTA_WINDOW_DAYS)
@@ -150,7 +157,7 @@ def batch_students_query(
 ) -> tuple[QueryBuilder, tuple, Table]:
 	"""The batch's students query with no select list, its row fields, and the enrollment table."""
 	query, facts = batch_member_facts(context)
-	conditions = batch_conditions(facts)
+	conditions = batch_conditions(context, facts)
 	return students_query(
 		query,
 		facts,
@@ -224,6 +231,7 @@ def batch_student_row(row: frappe._dict, context: frappe._dict, progress: dict) 
 		"total_courses": courses,
 		"attended": cint(row.attended),
 		"held": len(context.held),
+		"minimum_attendance": context.minimum_attendance,
 		"assessments_passed": cint(row.assessments_passed),
 		"total_assessments": len(context.assessments),
 		"evaluation": _evaluation_status(row),

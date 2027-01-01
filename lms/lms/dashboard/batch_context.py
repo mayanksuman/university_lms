@@ -23,7 +23,16 @@ def batch_dashboard_context(batch: str) -> frappe._dict:
 	context = frappe.db.get_value(
 		"LMS Batch",
 		batch,
-		["name", "start_date", "end_date", "evaluation_end_date", "seat_count", "paid_batch", "timezone"],
+		[
+			"name",
+			"start_date",
+			"end_date",
+			"evaluation_end_date",
+			"seat_count",
+			"paid_batch",
+			"timezone",
+			"minimum_attendance",
+		],
 		as_dict=True,
 	)
 	context.courses = batch_courses(batch)

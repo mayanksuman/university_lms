@@ -95,8 +95,15 @@ lms.lms.lessons.completion.mark_lesson_progress
 lms.lms.lessons.completion.save_progress
 lms.lms.lessons.completion.save_scorm_progress
 lms.lms.live_classes.classes.get_batch_live_classes
+lms.lms.minute_paper.attendance_my_open
+lms.lms.minute_paper.device_challenge
+lms.lms.minute_paper.device_mine
+lms.lms.minute_paper.device_register
+lms.lms.minute_paper.paper_begin
+lms.lms.minute_paper.paper_submit
 lms.lms.notifications.get_notifications
 lms.lms.notifications.get_unread_notification_count
+lms.lms.offline_class.get_my_attendance
 lms.lms.profile.get_badges
 lms.lms.profile.get_profile_details
 lms.lms.profile.get_streak_info

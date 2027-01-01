@@ -7,6 +7,7 @@ from frappe import _
 from frappe.utils import cint, flt, get_datetime
 from pypika import functions as fn
 
+from lms.lms.batch_watch import describe_risk
 from lms.lms.dashboard.batch_context import batch_dashboard_context, isin
 from lms.lms.dashboard.batch_members import (
 	batch_student_row,
@@ -51,6 +52,7 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	)
 	return {
 		**student,
+		"risk_signs": describe_risk(context, member),
 		"courses": courses,
 		"classes": classes,
 		"assessments": assessments,

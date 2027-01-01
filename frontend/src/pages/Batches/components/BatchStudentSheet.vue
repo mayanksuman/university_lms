@@ -606,10 +606,11 @@ const learningFocus = (data: BatchStudentDetail): Focus => {
 	const idle = data.last_active ? daysAgo(data.last_active) : 0
 	let label = __('Currently on')
 	if (data.track === 'at_risk')
-		label =
-			idle > 14
-				? __('Currently on · at risk, inactive {0} days').format(String(idle))
-				: __('Currently on · at risk')
+		label = data.risk_signs?.length
+			? __('Currently on · at risk: {0}').format(data.risk_signs.join('; '))
+			: idle > 14
+			? __('Currently on · at risk, inactive {0} days').format(String(idle))
+			: __('Currently on · at risk')
 	else if (data.track === 'behind') label = __('Currently on · behind schedule')
 	const course = data.courses.find((row) => !courseFinished(row))
 	const next = course?.up_next
@@ -677,7 +678,8 @@ const facts = computed<Fact[]>(() => {
 	if (!data) return []
 	const plain = 'text-ink-gray-8'
 	const lowAttendance =
-		!upcoming.value && isLowAttendance(data.attended, data.held)
+		!upcoming.value &&
+		isLowAttendance(data.attended, data.held, data.minimum_attendance)
 	const { total, passed } = assessmentCount.value
 	return [
 		{

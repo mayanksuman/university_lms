@@ -10,6 +10,7 @@ export type BatchRouteName =
 	| 'BatchDetail'
 	| 'BulkCertificates'
 	| 'NewLiveClass'
+	| 'NewOfflineClass'
 	| 'NewAnnouncement'
 	| 'NewBatchCourse'
 	| 'NewAssessment'

@@ -63,7 +63,11 @@ const progressLabel = computed<string>(() => {
 })
 
 const lowAttendance = computed<boolean>(() =>
-	isLowAttendance(props.student.attended, props.student.held)
+	isLowAttendance(
+		props.student.attended,
+		props.student.held,
+		props.student.minimum_attendance
+	)
 )
 
 const attendanceLabel = computed<string>(() => {

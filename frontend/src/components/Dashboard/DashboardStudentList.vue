@@ -21,6 +21,7 @@
 					/>
 				</template>
 			</TextInput>
+			<slot name="toolbar" />
 			<div
 				v-if="filterChoices?.length"
 				class="ms-auto flex min-w-0 items-center gap-1 overflow-x-auto"
@@ -257,6 +258,7 @@ defineSlots<{
 		row: ListRowData
 		compact: boolean
 	}): unknown
+	toolbar?(): unknown
 	'selection-actions'(props: {
 		selections: ReadonlySet<unknown>
 		unselectAll: () => void

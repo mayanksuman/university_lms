@@ -123,7 +123,8 @@ def send_batch_start_reminder() -> None:
 
 
 def send_mail(batch: str, student: frappe._dict) -> None:
-	if batch.show_live_class:
+	# Fork: classes on the timetable also make it a batch that starts on a day.
+	if batch.show_live_class or frappe.db.exists("LMS Live Class", {"batch_name": batch.name}):
 		subject = _("Your batch {0} is starting tomorrow").format(batch.title)
 		template = "batch_start_reminder"
 	else:

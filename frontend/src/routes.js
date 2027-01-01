@@ -108,6 +108,18 @@ export const routes = [
 				props: true,
 			},
 			{
+				path: 'live-class/offline',
+				name: 'NewOfflineClass',
+				component: () => import('@/pages/Forms/OfflineClassForm.vue'),
+				props: true,
+			},
+			{
+				path: 'live-class/:liveClassName/edit',
+				name: 'EditLiveClass',
+				component: () => import('@/pages/Forms/OfflineClassForm.vue'),
+				props: true,
+			},
+			{
 				path: 'announcement/new',
 				name: 'NewAnnouncement',
 				component: () => import('@/pages/Forms/AnnouncementForm.vue'),
@@ -150,6 +162,11 @@ export const routes = [
 		path: '/statistics',
 		name: 'Statistics',
 		component: () => import('@/pages/Statistics.vue'),
+	},
+	{
+		path: '/attendance',
+		name: 'MarkAttendance',
+		component: () => import('@/pages/Attendance/MarkAttendance.vue'),
 	},
 	{
 		path: '/user/:username',
