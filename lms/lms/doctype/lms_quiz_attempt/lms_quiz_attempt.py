@@ -15,6 +15,7 @@ from frappe.utils import cint, get_datetime, now_datetime
 
 from lms.lms.access.assessment import can_access_quiz, can_administer_assessment
 from lms.lms.ai.quiz_pick import personal_questions
+from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import MaximumAttemptsExceededError
 from lms.lms.learner_methods import allow_learners
 from lms.lms.private_media import get_questions_by_name
@@ -192,6 +193,7 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 			as_dict=True,
 		),
 	)
+	apply_batch_window(details, "LMS Quiz", details.name)
 	assert_within_schedule(
 		details.enable_scheduling,
 		details.schedule_start,

@@ -248,6 +248,7 @@ doc_events = {
 	"LMS Batch": {
 		"validate": CHILD_ROW_MOVE_GATE,
 		"before_rename": "lms.lms.utils.refuse_shared_name",
+		"on_trash": "lms.lms.batch_assessment.delete_batch_settings",
 		"on_update": "lms.lms.telemetry.batch_saved",
 	},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
@@ -281,6 +282,7 @@ scheduler_events = {
 		"lms.lms.ai.about_learner.forget_expired",
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",
+		"lms.lms.evaluation_reminders.send_evaluation_reminders",
 		"lms.lms.batches.notifications.send_batch_start_reminder",
 		"lms.lms.batches.notifications.send_evaluation_deadline_reminder",
 		"lms.lms.live_classes.reminders.send_live_class_reminder",

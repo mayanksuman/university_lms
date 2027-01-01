@@ -13,6 +13,7 @@ from lms.lms.access.assessment import (
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.assessment_marks import validate_marking
+from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.assessments import RenamableAssessment
@@ -85,4 +86,6 @@ def get_assignment(name: str) -> dict:
 	# Staff who are only enrolled read it as learners do.
 	if not can_read_as_staff("LMS Assignment", name):
 		doc.answer = None
-	return without_user_ids(enrich_schedule_payload(doc.as_dict()))
+	return without_user_ids(
+		enrich_schedule_payload(apply_batch_window(doc.as_dict(), "LMS Assignment", name))
+	)

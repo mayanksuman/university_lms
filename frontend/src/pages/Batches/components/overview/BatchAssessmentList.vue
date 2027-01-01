@@ -45,6 +45,7 @@
 				<span class="min-w-0 flex-1 truncate text-p-base text-ink-gray-8">
 					{{ row.title || row.assessment_name }}
 				</span>
+				<BatchAssessmentSetting v-if="batchName" :batchName :row />
 				<Button
 					variant="ghost"
 					size="sm"
@@ -78,6 +79,7 @@ import { useFrappe, useFrappeGetCall } from '@/data'
 import InfoTip from '@/components/InfoTip.vue'
 import OverviewEmptyTile from '@/pages/Batches/components/overview/OverviewEmptyTile.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
+import BatchAssessmentSetting from '@/pages/Batches/components/overview/BatchAssessmentSetting.vue'
 import BatchAssessmentAdd from '@/pages/Batches/components/overview/BatchAssessmentAdd.vue'
 import {
 	assessmentKey,

@@ -20,6 +20,7 @@ from lms.lms.access.submission import (
 )
 from lms.lms.assessment_marks import grade_assignment_by_marks
 from lms.lms.assignment_attachment import delete_replaced_attachment, validate_file_content
+from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
@@ -164,6 +165,7 @@ class LMSAssignmentSubmission(Document):
 		)
 		if not schedule:
 			return
+		apply_batch_window(schedule, "LMS Assignment", self.assignment, self.batch)
 
 		assert_within_schedule(
 			schedule.enable_scheduling,

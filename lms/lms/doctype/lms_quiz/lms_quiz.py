@@ -15,6 +15,7 @@ from lms.lms.access.assessment import assessment_has_permission, can_access_quiz
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.ai.quiz_pick import personal_questions
+from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.doctype.lms_question.lms_question import readable_questions
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import get_open_attempt
@@ -249,6 +250,7 @@ def record_attempt(
 	)
 	if not can_access_quiz(attempt.quiz):
 		frappe.throw(_("You are not authorized to submit this quiz."), frappe.PermissionError)
+	apply_batch_window(quiz_details, "LMS Quiz", attempt.quiz)
 	# A timed attempt ends by the schedule's end, so it closes as timer_expired after it.
 	if not attempt.deadline:
 		assert_within_schedule(
@@ -320,7 +322,11 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> QuizW
 		)
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 
-	quiz_doc = without_user_ids(enrich_schedule_payload(frappe.get_cached_doc("LMS Quiz", quiz).as_dict()))
+	quiz_doc = without_user_ids(
+		enrich_schedule_payload(
+			apply_batch_window(frappe.get_cached_doc("LMS Quiz", quiz).as_dict(), "LMS Quiz", quiz)
+		)
+	)
 	staff = is_quiz_staff(quiz, student_view in MODES)
 	rows = quiz_doc.get("questions") or []
 	# Kept when questions are withheld: the attempt history shows graded-later scores as pending.

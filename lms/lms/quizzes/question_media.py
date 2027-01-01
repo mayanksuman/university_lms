@@ -9,6 +9,7 @@ from pypika.terms import Criterion, LiteralValue
 
 from lms.lms.access.assessment import can_access_quiz
 from lms.lms.access.authored import is_content_author
+from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.schedule_utils import get_schedule_block_reason
 
 # Each LMS Question carries up to 10 option/correctness/explanation/possibility
@@ -204,6 +205,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	)
 	if not row:
 		return False
+	apply_batch_window(row, "LMS Quiz", quiz)
 
 	if get_schedule_block_reason(
 		row.enable_scheduling, row.schedule_start, row.schedule_end

@@ -72,6 +72,8 @@ declare module './sdk/types' {
 		'lms.lms.ai.api.rewrite_check_questions': { params: { lesson: string }; result: string }
 		'lms.lms.ai.api.check_questions_state': { params: { session: string }; result: Record<string, any> }
 		'lms.lms.ai.voice.confirm_code': { params: { code: string }; result: boolean | 0 | 1 }
+		'lms.lms.batch_assessment.get_batch_assessment_settings': { params: { batch: string }; result: Record<string, any> }
+		'lms.lms.batch_assessment.save_batch_assessment_setting': { params: { batch: string; assessment_type: string; assessment_name: string; evaluators?: Array<string> | null; schedule_start?: string | unknown | null; schedule_end?: string | unknown | null }; result: null }
 		'lms.lms.batches.announcements.get_announcements': { params: { batch: string }; result: Array<Record<string, any>> }
 		'lms.lms.batches.announcements.send_batch_announcement': { params: { batch: string; subject: string; content: string }; result: null }
 		'lms.lms.batches.assessments.get_assessments': { params: { batch: string }; result: Array<Record<string, any>> }

@@ -1,0 +1,11 @@
+<p>{{ _("Hello {0},").format(recipient_name) }}</p>
+{% for reminder in reminders %}
+<h3>{{ reminder.title }}</h3>
+<p>{{ reminder.message }} {{ reminder.earlier }}</p>
+<ul>
+	{% for submission in reminder.submissions %}
+	<li><a href="{{ submission.url }}">{{ submission.member_name }}</a></li>
+	{% endfor %}
+</ul>
+<p><a href="{{ reminder.list_url }}">{{ _("Open the submissions") }}</a></p>
+{% endfor %}

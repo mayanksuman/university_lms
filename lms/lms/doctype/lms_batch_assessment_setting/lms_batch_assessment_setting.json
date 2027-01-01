@@ -1,0 +1,137 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-11-23 18:00:00.000000",
+ "description": "One assessment in one batch: who marks it, when its learners may submit, and where its evaluation reminders stand. The batch owns them, so a reused assessment gets its own in each batch. Written only through lms.lms.batch_assessment (the settings) and lms.lms.evaluation_reminders (the reminder fields).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "batch",
+  "assessment_type",
+  "assessment_name",
+  "evaluators",
+  "column_break_window",
+  "schedule_start",
+  "schedule_end",
+  "section_break_reminders",
+  "deadline",
+  "reminders_sent",
+  "first_sent_on",
+  "last_sent_on",
+  "finished"
+ ],
+ "fields": [
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "options": "LMS Batch",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Batch",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "assessment_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Assessment Type",
+   "options": "LMS Assignment\nLMS Quiz\nLMS Programming Exercise",
+   "reqd": 1
+  },
+  {
+   "fieldname": "assessment_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Assessment",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "The people responsible for marking this assessment in this batch: only for an assignment or an Open Ended quiz. A label: how they share the work is theirs, and anyone with grading access can still mark it.",
+   "fieldname": "evaluators",
+   "fieldtype": "Table MultiSelect",
+   "label": "Evaluators",
+   "options": "LMS Batch Assessment Evaluator"
+  },
+  {
+   "fieldname": "column_break_window",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Empty: the assessment's own schedule applies, if any.",
+   "fieldname": "schedule_start",
+   "fieldtype": "Datetime",
+   "label": "Submissions Open"
+  },
+  {
+   "description": "Empty: the assessment's own schedule applies, if any.",
+   "fieldname": "schedule_end",
+   "fieldtype": "Datetime",
+   "label": "Submissions Close"
+  },
+  {
+   "fieldname": "section_break_reminders",
+   "fieldtype": "Section Break",
+   "label": "Evaluation Reminders"
+  },
+  {
+   "description": "A week after the first reminder.",
+   "fieldname": "deadline",
+   "fieldtype": "Datetime",
+   "label": "Evaluation Deadline",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "reminders_sent",
+   "fieldtype": "Int",
+   "label": "Reminders Sent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "first_sent_on",
+   "fieldtype": "Datetime",
+   "label": "First Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Last Sent On",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Every submission was graded at a check: no more reminders.",
+   "fieldname": "finished",
+   "fieldtype": "Check",
+   "label": "Finished",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-10 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Batch Assessment Setting",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
