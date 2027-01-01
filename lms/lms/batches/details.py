@@ -62,6 +62,7 @@ class BatchDetails(TypedDict, total=False):
 	google_meet_account: str | None
 	video_link: str | None
 	meta_image: str | None
+	card_gradient: str | None
 	medium: str | None
 	instructors: list[dict]
 	can_manage: bool
@@ -200,6 +201,7 @@ def build_batch_details(batch: str) -> BatchDetails:
 			"google_meet_account",
 			"video_link",
 			"meta_image",
+			"card_gradient",
 			"medium",
 		],
 		as_dict=True,
@@ -274,6 +276,8 @@ BATCH_CARD_FIELDS = [
 	"timezone",
 	"published",
 	"category",
+	"meta_image",
+	"card_gradient",
 	"certification",
 	"medium",
 	"allow_late_enrollment",

@@ -20,6 +20,7 @@ from lms.lms.access.batch import (
 	is_batch_staff,
 )
 from lms.lms.access.course import courses_authored_by, render_condition
+from lms.lms.batch_thumbnail import set_card_gradient
 from lms.lms.batches.notifications import send_notification_for_published_batch
 from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.payments.callbacks import update_payment_record
@@ -112,6 +113,7 @@ class LMSBatch(Document):
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
 		self.validate_seats_left()
+		set_card_gradient(self)
 		self.validate_batch_end_date()
 		self.validate_batch_time()
 		self.validate_duplicate_courses()

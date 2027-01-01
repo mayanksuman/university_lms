@@ -176,6 +176,14 @@
 			/>
 		</SettingsGroup>
 
+		<SettingsGroup :title="__('Thumbnail')" icon="lucide-image">
+			<CourseThumbnailPicker
+				v-model:image="doc.meta_image"
+				v-model:tint="doc.card_gradient"
+				noIcon
+			/>
+		</SettingsGroup>
+
 		<SettingsGroup :title="__('Search and sharing')" icon="lucide-search">
 			<SettingField
 				v-model="form!.meta.description"
@@ -189,11 +197,6 @@
 				v-model="form!.meta.keywords"
 				:label="__('Meta keywords')"
 				:summary="__('Comma separated keywords for search engines.')"
-			/>
-			<SettingImage
-				v-model="doc.meta_image"
-				:label="__('Meta image')"
-				:summary="__('Shown when the batch link is shared.')"
 			/>
 			<SettingRow
 				:label="__('Meta preview')"
@@ -222,7 +225,7 @@ import { defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
-import SettingImage from '@/components/InlineEdit/SettingImage.vue'
+import CourseThumbnailPicker from '@/components/InlineEdit/CourseThumbnailPicker.vue'
 import SettingLink from '@/components/InlineEdit/SettingLink.vue'
 import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'

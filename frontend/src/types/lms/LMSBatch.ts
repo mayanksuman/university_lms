@@ -61,6 +61,8 @@ export interface LMSBatch {
 	batch_details_raw?: string
 	/**	Meta Image : Attach Image	*/
 	meta_image?: string
+	/**	Color : Select	*/
+	card_gradient?: string
 	/**	Custom Script (JavaScript) : Code	*/
 	custom_script?: string
 	/**	Timetable Legends : Table - LMS Timetable Legend	*/

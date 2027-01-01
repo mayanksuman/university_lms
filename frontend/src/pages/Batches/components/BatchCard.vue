@@ -5,6 +5,12 @@
 		"
 		class="relative isolate flex h-full flex-col gap-1.5 rounded-6 border border-outline-gray-2 bg-surface-base p-4 transition hover:border-outline-gray-3 hover:shadow-sm"
 	>
+		<CourseThumbnail
+			class="order-first -mx-2 -mt-2 mb-1 h-32 shrink-0 rounded-4"
+			:image="batch.meta_image ? encodeURI(batch.meta_image) : null"
+			:color="batch.card_gradient"
+			aria-hidden="true"
+		/>
 		<!-- Without a category, the title moves up and the instructors sit beside it. -->
 		<div class="flex items-start justify-between gap-2">
 			<h3 class="line-clamp-2 text-base-semibold leading-snug text-ink-gray-9">
@@ -139,6 +145,7 @@ import CardLink from '@/components/CardLink.vue'
 import { batchDetailsQuery } from '@/data/queries/batches'
 import { vPrefetch } from '@/directives/prefetch'
 import CardInstructors from '@/components/CardInstructors.vue'
+import CourseThumbnail from '@/components/Courses/CourseThumbnail.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import { enrollmentClosesLabel } from '@/utils/batchEnrollment'
 
