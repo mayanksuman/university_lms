@@ -6,6 +6,7 @@ import type { ExternalExam } from '@/utils/externalMarks'
 export interface Grading extends ExportGrading {
 	saved: boolean
 	finalized: boolean
+	frozen: boolean
 	external: (ExternalExam & { name: string })[]
 }
 

@@ -101,7 +101,12 @@ def running_on(batches: set[str], now: datetime) -> set[str]:
 	return set(
 		frappe.get_all(
 			"LMS Batch",
-			{"name": ["in", list(batches)], "start_date": ["<=", today], "end_date": [">=", today]},
+			{
+				"name": ["in", list(batches)],
+				"start_date": ["<=", today],
+				"end_date": [">=", today],
+				"frozen": 0,
+			},
 			pluck="name",
 		)
 	)

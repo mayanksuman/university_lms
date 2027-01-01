@@ -7,6 +7,7 @@ from frappe.utils import get_email_addresses
 from lms.lms.access.batch import is_batch_staff
 from lms.lms.batch_announcement_delivery import deliver_batch_announcement
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
+from lms.lms.frozen_batch import is_learner_in
 from lms.lms.learner_methods import allow_learners
 from lms.lms.users.public import hide_user_emails
 
@@ -16,10 +17,7 @@ from lms.lms.users.public import hide_user_emails
 @frappe.read_only()
 def get_announcements(batch: str) -> list[dict]:
 	"""A batch's announcements, newest first, for its learners and staff."""
-	is_batch_student = frappe.db.exists(
-		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
-	)
-	if not (is_batch_student or is_batch_staff(batch)):
+	if not (is_learner_in(batch) or is_batch_staff(batch)):
 		frappe.throw(
 			_("You do not have permission to access announcements for this batch."), frappe.PermissionError
 		)

@@ -16,6 +16,7 @@ from frappe.utils import cint, get_datetime, now_datetime, nowdate
 from lms.lms.access.batch import can_run_live_classes
 from lms.lms.dashboard.batch_context import batch_classes
 from lms.lms.dashboard.batch_student import _student_classes
+from lms.lms.frozen_batch import is_learner_in, refuse_change
 from lms.lms.gradebook import learners_of
 from lms.lms.learner_methods import allow_learners
 from lms.lms.schedule_utils import class_has_ended
@@ -71,13 +72,15 @@ def offline_class_row(live_class: str) -> frappe._dict:
 	return row
 
 
-def managed_class(live_class: str) -> frappe._dict:
+def managed_class(live_class: str, *, changing: bool = True) -> frappe._dict:
 	"""The offline class, for whoever runs its batch's classes."""
 	from lms.lms.minute_paper import finalise  # minute_paper imports this module
 
 	batch = frappe.db.get_value("LMS Live Class", live_class, "batch_name")
 	if not batch or not can_run_live_classes(batch):
 		frappe.throw(_("Only this batch's instructors can mark its attendance."), frappe.PermissionError)
+	if changing:
+		refuse_change(batch)
 	row = offline_class_row(live_class)
 	finalise(row)
 	return row
@@ -126,7 +129,7 @@ def get_offline_attendance(live_class: str) -> dict:
 	"""The attendance sheet, and how far QR marking has got."""
 	from lms.lms.minute_paper import is_open, phone_counts
 
-	row = managed_class(live_class)
+	row = managed_class(live_class, changing=False)
 	locked, taking = ticks_locked(row), is_open(row)
 	closes_in = (
 		(get_datetime(row.attendance_closes_at) - now_datetime()).total_seconds()
@@ -217,7 +220,7 @@ def save_offline_attendance(
 @frappe.read_only()
 def get_my_attendance(batch: str) -> dict:
 	"""The caller's own attendance: every class of the batch, as attended, missed or upcoming."""
-	if not frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}):
+	if not is_learner_in(batch):
 		frappe.throw(_("Only this batch's students can see their attendance."), frappe.PermissionError)
 	timezone = frappe.db.get_value("LMS Batch", batch, "timezone")
 	context = frappe._dict(classes=batch_classes(batch))

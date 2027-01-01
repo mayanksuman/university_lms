@@ -18,6 +18,7 @@ from lms.lms.access.assessment_placements import course_placements, running_batc
 from lms.lms.access.authored import role_parents
 from lms.lms.access.batch import authored_batch_condition, taught_by
 from lms.lms.access.course import render_condition
+from lms.lms.frozen_batch import hides, visible_work
 from lms.lms.people import GRADER, can_grade
 from lms.lms.roles import Member
 
@@ -78,7 +79,7 @@ def submission_query_conditions(doctype: str, user: str | None = None) -> str:
 	table = frappe.qb.DocType(doctype)
 	field = SUBMISSION_ASSESSMENT_FIELDS[doctype][1]
 	columns = (table.member, getattr(table, field), table.course, table.batch)
-	own = table.member == LiteralValue(frappe.db.escape(user))
+	own = (table.member == LiteralValue(frappe.db.escape(user))) & visible_work(table.batch, user)
 	return render_condition(Bracket(own | _review_condition(doctype, columns, user)))
 
 
@@ -95,6 +96,8 @@ def assessment_submission_has_permission(
 	field = SUBMISSION_ASSESSMENT_FIELDS[doc.doctype][1]
 	stored = frappe.db.get_value(doc.doctype, doc.name, ["member", field, "course", "batch"], as_dict=True)
 	if not stored:
+		return False
+	if hides(stored.batch, user):  # fork
 		return False
 	if stored.member == user and (doc.doctype in MEMBER_EDITED or ptype not in MEMBER_ONLY_READS):
 		return True
@@ -173,7 +176,7 @@ def open_to_caller(table: Table, doctype: str, member: str, made_in: str | None 
 		return open_to_caller(table, doctype, member) & (table.batch == made_in)
 	user = frappe.session.user
 	if user == member or is_unrestricted(user):
-		return table.member == member
+		return (table.member == member) & visible_work(table.batch, user)
 	batch = frappe.qb.DocType("LMS Batch")
 	staffed = frappe.qb.from_(batch).select(batch.name).where(authored_batch_condition(batch.name, user))
 	return (table.member == member) & (
@@ -187,13 +190,13 @@ def _literal(value: str | None) -> LiteralValue:
 	return LiteralValue(frappe.db.escape(value) if value else "NULL")
 
 
-def _review_condition(doctype: str, columns: tuple[Term, ...], user: str) -> Bracket:
+def _review_condition(doctype: str, columns: tuple[Term, ...], user: str) -> Criterion:
 	"""`columns` are the submission's member, assessment, course and batch: its
 	table's columns for a list, literals for one row."""
 	member, assessment, course, batch = columns
 	assessment_doctype = SUBMISSION_ASSESSMENT_FIELDS[doctype][0]
 	authored = frappe.qb.DocType(assessment_doctype)
-	return Bracket(
+	return visible_work(batch, user) & Bracket(
 		assessment.isin(
 			frappe.qb.from_(authored)
 			.select(authored.name)

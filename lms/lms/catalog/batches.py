@@ -19,6 +19,7 @@ from lms.lms.catalog.filters import (
 	restrict_to_published,
 )
 from lms.lms.list_filters import resolve_page_length
+from lms.lms.roles import Member
 from lms.lms.utils import guest_access_required
 
 
@@ -145,6 +146,8 @@ def restrict_batches_to_published(filters: dict, self_scoped: bool) -> None:
 
 def update_batch_filters(filters: dict) -> None:
 	"""Turns the pseudo-filters the batch list offers into real ones, in place."""
+	if not filters.get("created") and not Member().is_moderator:
+		filters["frozen"] = 0  # fork: its editors find it among those they made
 	if filters.get("enrolled"):
 		enrolled_batches = frappe.get_all(
 			"LMS Batch Enrollment", {"member": frappe.session.user}, pluck="batch"

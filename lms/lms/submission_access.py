@@ -1,5 +1,6 @@
 """Fork: a learner's file on a submission closes to them once the batch it was made in has
-ended. Outside a batch there is no end date. Staff are never limited here.
+ended. Outside a batch there is no end date. Staff are limited only by a frozen batch, whose
+files are its editors' alone.
 
 Frappe lets a File's owner download it before any has_permission hook runs, so the rule sits in
 File.is_downloadable, which every route serving a private file asks."""
@@ -9,6 +10,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate
 
 from lms.lms.access.assessment import can_read_as_staff
+from lms.lms.frozen_batch import hides, is_frozen
 from lms.lms.group_work import shares_work
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
@@ -18,6 +20,8 @@ ASSIGNMENT, SUBMISSION = "LMS Assignment", "LMS Assignment Submission"
 
 def files_closed_to(doc: Document | dict, user: str | None = None) -> bool:
 	user = user or frappe.session.user
+	if is_frozen(doc.batch):
+		return hides(doc.batch, user)
 	if not is_learner_view(doc, user):
 		return False
 	end = frappe.db.get_value("LMS Batch", doc.batch, "end_date") if doc.batch else None

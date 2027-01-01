@@ -11,6 +11,7 @@ from pypika.terms import Criterion, LiteralValue
 from lms.lms.access.batch import authored_batch_condition, is_batch_staff, taught_by
 from lms.lms.access.course import can_edit_course, render_condition
 from lms.lms.access.lesson import can_access_lesson, get_locked_lessons_of, resolve_lesson_course
+from lms.lms.frozen_batch import frozen_batches, is_learner_in
 from lms.lms.roles import Member
 
 REFERENCE_DOCTYPES = ("Course Lesson", "LMS Batch")
@@ -46,8 +47,7 @@ def can_participate(
 		)
 	if reference_doctype == "LMS Batch":
 		return bool(frappe.db.exists("LMS Batch", reference_docname)) and bool(
-			frappe.db.exists("LMS Batch Enrollment", {"batch": reference_docname, "member": user})
-			or is_batch_staff(reference_docname, user=user)
+			is_learner_in(reference_docname, user) or is_batch_staff(reference_docname, user=user)
 		)
 	return False
 
@@ -117,7 +117,7 @@ def participant_topics_condition(topic: Table, user: str) -> Criterion:
 	enrolled_batches = (
 		frappe.qb.from_(batch_enrollment)
 		.select(batch_enrollment.batch)
-		.where(batch_enrollment.member == member)
+		.where((batch_enrollment.member == member) & batch_enrollment.batch.notin(frozen_batches()))
 	)
 	batches = (
 		frappe.qb.from_(batch)

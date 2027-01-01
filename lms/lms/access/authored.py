@@ -13,7 +13,8 @@ from pypika.queries import QueryBuilder
 from pypika.terms import LiteralValue
 
 from lms.lms.access.request_memo import memoize_for_request
-from lms.lms.people import can_own, is_eligible
+from lms.lms.frozen_batch import frozen_batches
+from lms.lms.people import EDITOR, can_own, is_eligible
 from lms.lms.roles import Member
 
 if TYPE_CHECKING:
@@ -67,6 +68,8 @@ def role_parents(doctype: str, role: str, user: str) -> QueryBuilder:
 			& (assignment.role == role)
 		)
 	)
+	if doctype == "LMS Batch" and role != EDITOR:  # fork: a frozen batch keeps its editors alone
+		query = query.where(assignment.parent.notin(frozen_batches()))
 	return query if is_eligible(user, role, doctype) else query.where(LiteralValue("1 = 0"))
 
 

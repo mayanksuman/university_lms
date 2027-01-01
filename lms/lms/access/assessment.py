@@ -29,6 +29,7 @@ from lms.lms.access.sharing import (
 	is_open_to_staff,
 	set_access,
 )
+from lms.lms.frozen_batch import is_frozen
 from lms.lms.people import GRADER
 from lms.lms.roles import Member
 
@@ -213,10 +214,14 @@ def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_memb
 		return True
 	if set(batches) & set(role_parents("LMS Batch", GRADER, user).run(pluck=True)):
 		return True
-	if not include_members:
+	# fork: a frozen batch lends it to its editors alone
+	open_batches = [batch for batch in batches if not is_frozen(batch)]
+	if not include_members or not open_batches:
 		return False
 	return bool(
-		frappe.get_all("LMS Batch Enrollment", filters={"batch": ("in", batches), "member": user}, limit=1)
+		frappe.get_all(
+			"LMS Batch Enrollment", filters={"batch": ("in", open_batches), "member": user}, limit=1
+		)
 	)
 
 

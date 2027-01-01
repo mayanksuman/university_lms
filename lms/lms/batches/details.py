@@ -16,6 +16,7 @@ from lms.lms.access.course import can_access_course
 from lms.lms.course_details import build_course_cards
 from lms.lms.doctype.lms_batch.lms_batch import get_enrollment_close_date, is_enrollment_open
 from lms.lms.enrollments.memberships import get_memberships
+from lms.lms.frozen_batch import hides, is_frozen
 from lms.lms.people import get_active_graders
 from lms.lms.pricing import get_price
 from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners, hides_enrollment, is_viewing_as_student
@@ -113,7 +114,7 @@ def get_batch_details(batch: str, student_view: str | None = None) -> BatchDetai
 def can_view_batch(batch: str) -> bool:
 	"""Who reads a batch: anyone once it is published, its students, and its staff."""
 	published = frappe.get_cached_value("LMS Batch", batch, "published")
-	if published is None:
+	if published is None or hides(batch):  # fork: a frozen batch is its editors'
 		return False
 	if published:
 		return True
@@ -152,7 +153,7 @@ def get_staff_rights(batch: str, as_staff: bool) -> dict[str, bool]:
 		"can_manage": can_manage,
 		"can_change_instructors": instructs,
 		"can_manage_assessments": can_manage and can_change_batch_assessments(batch),
-		"can_delete": as_staff and owns("LMS Batch", batch),
+		"can_delete": as_staff and (owns("LMS Batch", batch) or (is_frozen(batch) and can_edit_batch(batch))),
 		"can_schedule_classes": as_staff and can_run_live_classes(batch) and can_create_classes,
 		"can_certify": can_certify,
 	}

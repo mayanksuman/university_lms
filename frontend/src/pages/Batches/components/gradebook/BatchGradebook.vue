@@ -4,9 +4,14 @@
 			<h2 class="text-lg-semibold text-ink-gray-9 me-auto">
 				{{ __('Gradebook') }}
 			</h2>
-			<Button :label="__('Groups & weights')" @click="showGroups = true" />
+			<Badge v-if="data.grading.frozen" theme="blue">{{ __('Frozen') }}</Badge>
 			<Button
-				v-if="data.grading.external.length"
+				v-else
+				:label="__('Groups & weights')"
+				@click="showGroups = true"
+			/>
+			<Button
+				v-if="data.grading.external.length && !data.grading.frozen"
 				:label="__('External marks')"
 				@click="showExternal = true"
 			/>
@@ -197,6 +202,7 @@
 				:grading="data.grading"
 				:finals="completeFinals"
 				:incomplete="incompleteCount"
+				:build-workbook="buildWorkbook"
 				@saved="gradebook.mutate()"
 			/>
 		</template>
@@ -261,7 +267,7 @@
 import { Badge, Button, Dialog, Dropdown, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
-import { useFrappeGetCall } from '@/data'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import ExternalMarksDialog from '@/pages/Batches/components/gradebook/ExternalMarksDialog.vue'
 import GradeGroupsDialog from '@/pages/Batches/components/gradebook/GradeGroupsDialog.vue'
 import GradeScalePanel from '@/pages/Batches/components/gradebook/GradeScalePanel.vue'
@@ -282,9 +288,11 @@ import {
 import { describe as describeStats, type Stats } from '@/utils/gradebookStats'
 import { gradeOf, type Grade } from '@/utils/gradeScales'
 import {
+	checkedFile,
 	downloadGradebook,
 	type FinalMismatch,
 	type Format,
+	type RecordSheet,
 } from '@/utils/gradebookExport'
 
 const props = defineProps<{ batch: { data: { name: string } | null } }>()
@@ -507,12 +515,22 @@ function statValue(key: string, stat: keyof Stats): string {
 // the file notes it on the cell, and the instructor sees the list here.
 const mismatches = ref<FinalMismatch[]>([])
 const showMismatches = ref(false)
+const exportInput = () => ({
+	...data.value!,
+	results: results.value,
+	grading: finalized.value,
+})
+const { call } = useFrappe()
+async function buildWorkbook() {
+	const record = await call.get<{ message: RecordSheet[] }>(
+		'lms.lms.batch_record.get_record_sheets',
+		{ batch: batchName.value }
+	)
+	return (await checkedFile(exportInput(), 'xlsx', record.message)).file
+}
 async function download(format: Format) {
 	try {
-		mismatches.value = await downloadGradebook(
-			{ ...data.value!, results: results.value, grading: finalized.value },
-			format
-		)
+		mismatches.value = await downloadGradebook(exportInput(), format)
 		showMismatches.value = mismatches.value.length > 0
 	} catch (e) {
 		console.error(e)

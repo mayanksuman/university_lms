@@ -15,7 +15,12 @@
   "scale_inputs",
   "finalized",
   "finalized_by",
-  "finalized_on"
+  "finalized_on",
+  "frozen_by",
+  "frozen_on",
+  "archive",
+  "archive_expires_on",
+  "archive_error"
  ],
  "fields": [
   {
@@ -82,6 +87,36 @@
    "fieldname": "finalized_on",
    "fieldtype": "Datetime",
    "label": "Finalized On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "frozen_by",
+   "fieldtype": "Data",
+   "label": "Frozen By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "frozen_on",
+   "fieldtype": "Datetime",
+   "label": "Frozen On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive",
+   "fieldtype": "Data",
+   "label": "Archive",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive_expires_on",
+   "fieldtype": "Datetime",
+   "label": "Archive Expires On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archive_error",
+   "fieldtype": "Small Text",
+   "label": "Archive Error",
    "read_only": 1
   }
  ],

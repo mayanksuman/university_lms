@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 
 from lms.lms.access.batch import can_change_batch_assessments, is_batch_staff
+from lms.lms.frozen_batch import is_learner_in
 from lms.lms.learner_methods import allow_learners
 from lms.lms.result_release import hide_held_statuses
 from lms.lms.utils import get_lms_route
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
 def get_assessments(batch: str) -> list[dict]:
 	"""A batch's assessments with the caller's own submission status, for its learners and staff."""
 	member = frappe.session.user
-	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member})
+	is_enrolled = is_learner_in(batch, member)
 	if not is_enrolled and not is_batch_staff(batch, user=member):
 		frappe.throw(
 			_("You are not authorized to view the assessments of this batch."), frappe.PermissionError

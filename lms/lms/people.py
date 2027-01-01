@@ -7,6 +7,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.access.request_memo import memoize_for_request
+from lms.lms.frozen_batch import is_frozen
 from lms.lms.roles import MODERATOR_ROLES, Role
 
 EDITOR = "Editor"
@@ -64,6 +65,8 @@ def owner_message(doctype: str) -> str:
 def has_role(doctype: str, name: str | None, role: str, user: str) -> bool:
 	"""The People row, while `user` keeps the site role it needs."""
 	if not isinstance(name, str) or not name or not user or not is_eligible(user, role, doctype):
+		return False
+	if doctype == "LMS Batch" and role != EDITOR and is_frozen(name):  # fork: its editors alone keep it
 		return False
 	return bool(
 		frappe.db.exists(

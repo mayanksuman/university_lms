@@ -33,6 +33,7 @@ from pypika.terms import Criterion, Field
 
 from lms.lms.access.batch import can_run_live_classes
 from lms.lms.doctype.minute_paper_response.minute_paper_response import response_name
+from lms.lms.frozen_batch import is_learner_in
 from lms.lms.gradebook import learners_of
 from lms.lms.learner_methods import allow_learners
 from lms.lms.offline_class import (
@@ -59,10 +60,9 @@ REGISTER_TAG, PAPER_TAG = "lms-attendance/register/v1", "lms-attendance/paper/v1
 
 
 def _enrolled(batch: str | None = None) -> bool:
-	filters = {"member": frappe.session.user}
 	if batch:
-		filters["batch"] = batch
-	return bool(frappe.db.exists("LMS Batch Enrollment", filters))
+		return is_learner_in(batch)
+	return bool(frappe.db.exists("LMS Batch Enrollment", {"member": frappe.session.user}))
 
 
 def _require_enrolled(batch: str | None = None) -> None:
@@ -187,7 +187,7 @@ def report(live_class: str) -> dict:
 	"""Attendance by roll number with the named papers, and the feedback without names,
 	once at least MIN_FEEDBACK students gave it, sorted by its text so its order can't be
 	matched to the papers' submission times. (It is saved with names: `_save_feedback`.)"""
-	row = managed_class(live_class)
+	row = managed_class(live_class, changing=False)
 	feedback = frappe.get_all(
 		"Minute Paper Feedback", {"live_class": live_class}, pluck="feedback", order_by="feedback asc"
 	)
@@ -490,6 +490,7 @@ def attendance_my_open() -> list[dict]:
 		"LMS Live Class",
 		{
 			"batch_name": ["in", batches],
+			"batch_name.frozen": 0,
 			"conferencing_provider": "Offline",
 			"class_status": "Attendance open",
 		},

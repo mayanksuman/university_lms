@@ -33,6 +33,7 @@ def get_my_live_classes() -> list[dict]:
 			# A class west of the site's timezone can run past the site's midnight.
 			"date": [">=", add_days(getdate(), -1)],
 			"batch_name": ["in", batches],
+			"batch_name.frozen": 0,
 		},
 		fields=[
 			"name",

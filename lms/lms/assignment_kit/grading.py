@@ -38,6 +38,7 @@ from lms.lms.assignment_kit.kit import (
 )
 from lms.lms.assignment_kit.mixed import is_mixed, tests_max
 from lms.lms.batch_assessment import apply_batch_window, own_window
+from lms.lms.frozen_batch import is_frozen
 from lms.lms.group_work import work_of
 from lms.lms.group_work.marks import after_tests
 from lms.lms.learner_access import can_read
@@ -182,6 +183,8 @@ def remove_unused_images() -> None:
 
 def is_due(assignment: str, batch: str | None) -> bool:
 	"""`batch`: the submission's."""
+	if is_frozen(batch):
+		return False
 	window = apply_batch_window(own_window(ASSIGNMENT, assignment), ASSIGNMENT, assignment, batch)
 	end = window.get("schedule_end")
 	return bool(end) and now_datetime() > get_datetime(end) + TESTS_AFTER

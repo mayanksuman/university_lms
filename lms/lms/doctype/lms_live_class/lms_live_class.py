@@ -24,6 +24,7 @@ from lms.lms.access.batch import (
 	is_batch_staff,
 )
 from lms.lms.evaluations.meetings import delete_event
+from lms.lms.frozen_batch import frozen_batches, is_learner_in
 from lms.lms.live_classes.invites import add_event_participants, get_batch_instructors, send_learner_invites
 from lms.lms.live_classes.reminders import try_reminding_class
 from lms.lms.roles import Member
@@ -235,7 +236,7 @@ def has_permission(doc: Document, ptype: str = "read", user: str | None = None) 
 	# Batch staff read the class; the host link stays at permlevel 1 for Moderators.
 	if is_batch_staff(doc.batch_name, user=user):
 		return True
-	return bool(frappe.db.exists("LMS Batch Enrollment", {"batch": doc.batch_name, "member": user}))
+	return is_learner_in(doc.batch_name, user)
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
@@ -247,7 +248,11 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	live_class = frappe.qb.DocType("LMS Live Class")
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	member = LiteralValue(frappe.db.escape(user))
-	enrolled = frappe.qb.from_(enrollment).select(enrollment.batch).where(enrollment.member == member)
+	enrolled = (
+		frappe.qb.from_(enrollment)
+		.select(enrollment.batch)
+		.where((enrollment.member == member) & enrollment.batch.notin(frozen_batches()))
+	)
 	condition = Bracket(
 		live_class.batch_name.isin(enrolled) | authored_batch_condition(live_class.batch_name, user)
 	)

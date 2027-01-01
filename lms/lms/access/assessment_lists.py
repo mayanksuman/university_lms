@@ -16,6 +16,7 @@ from lms.lms.access.authored import role_parents
 from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
 from lms.lms.access.sharing import ALL_STAFF, shared_names
+from lms.lms.frozen_batch import frozen_batches
 from lms.lms.people import GRADER
 from lms.lms.roles import Member
 
@@ -247,6 +248,7 @@ def _batch_condition(doctype: str, assessment: Table, user: str, *, include_memb
 			frappe.qb.from_(enrollment)
 			.select(enrollment.batch)
 			.where(enrollment.member == LiteralValue(frappe.db.escape(user)))
+			.where(enrollment.batch.notin(frozen_batches()))  # fork
 		)
 		reach = reach | la.parent.isin(member_batches)
 

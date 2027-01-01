@@ -1,10 +1,11 @@
 """Fork: reading and writing archives, and every submitted file of an assignment in one."""
 
+import hashlib
 import io
 import re
 import tarfile
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import PurePosixPath
 from typing import IO, Literal
 
@@ -16,6 +17,14 @@ from frappe.core.api.file import get_max_extract_members, get_max_extract_size
 from lms.lms.files import get_upload, read_file_bytes
 
 ArchiveFormat = Literal["zip", "zst"]
+# A repeated file smaller than this is written again.
+LINK_FROM = 64 << 10
+# For a batch's archive: slow, and it finds learners' near-identical files far apart.
+STRONG = {
+	zstd.CompressionParameter.compression_level: 19,
+	zstd.CompressionParameter.enable_long_distance_matching: 1,
+	zstd.CompressionParameter.window_log: 27,
+}
 
 
 def safe_path(name: str) -> str | None:
@@ -105,6 +114,42 @@ def compress(files: list[tuple[str, bytes]], fmt: ArchiveFormat) -> bytes:
 	return buffer.getvalue()
 
 
+def write_archive(path: str, files: Iterable[tuple[str, bytes]], fmt: ArchiveFormat) -> None:
+	"""`compress` straight to disk, holding one of `files` at a time. A large file seen before,
+	such as a group's in each member's submission, is kept once: a .tar.zst links to the first,
+	a zip lists it in _duplicates.txt."""
+	first: dict[bytes, str] = {}
+	copies = []
+	is_zip = fmt == "zip"
+	with (
+		zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED)
+		if is_zip
+		else tarfile.open(path, "w:zst", options=STRONG)
+	) as archive:
+		for name, content in files:
+			original = name
+			if len(content) >= LINK_FROM:
+				original = first.setdefault(hashlib.sha256(content).digest(), name)
+			if not is_zip:
+				archive.addfile(_tar_entry(name, content, original), io.BytesIO(content))
+			elif original == name:
+				archive.writestr(name, content)
+			else:
+				copies.append(f"{name} = {original}")
+		if copies:
+			archive.writestr("_duplicates.txt", "\n".join(copies))
+
+
+def _tar_entry(name: str, content: bytes, original: str) -> tarfile.TarInfo:
+	info = tarfile.TarInfo(name)
+	info.mtime = frappe.utils.now_datetime().timestamp()
+	if original == name:
+		info.size = len(content)
+	else:
+		info.type, info.linkname = tarfile.LNKTYPE, original
+	return info
+
+
 def file_part(text: str) -> str:
 	"""`text` as one file name: a roll number like 2023/CS/01 makes no folders."""
 	return re.sub(r'[\\/:*?"<>|\x00-\x1f]', "-", text).strip() or "_"
@@ -113,8 +158,10 @@ def file_part(text: str) -> str:
 def submitted_files(
 	assignment: str, submissions: list[frappe._dict], errors: list[str]
 ) -> Iterator[tuple[str, bytes]]:
-	"""Each of `submissions`' file, named <roll number or username>_<assignment>. One that is
-	gone is named in `errors`."""
+	"""Each of `submissions`' file, named <roll number or username>_<assignment>; an Assignment
+	Kit's is unpacked into a folder of that name. One that is gone, or can't be unpacked and so
+	comes as it was uploaded, is named in `errors`."""
+	is_kit = frappe.db.get_value("LMS Assignment", assignment, "type") == "Assignment Kit"
 	members = [submission.member for submission in submissions]
 	users = {
 		user.name: user.roll_number or user.username or user.name
@@ -127,7 +174,22 @@ def submitted_files(
 		if not file or not file.exists_on_disk():
 			errors.append(f"{name}: file not found ({url})")
 			continue
-		yield name + PurePosixPath(url).suffix, read_file_bytes(file)
+		content = read_file_bytes(file)
+		if is_kit:
+			yield from _unpacked(name, PurePosixPath(url).name, content, errors)
+		else:
+			yield name + PurePosixPath(url).suffix, content
+
+
+def _unpacked(folder: str, file_name: str, content: bytes, errors: list[str]) -> Iterator[tuple[str, bytes]]:
+	try:
+		files = uncompress(content, file_name)
+	except Exception as error:
+		frappe.clear_last_message()  # told in `errors`, not in a popup
+		errors.append(f"{folder}: could not unpack {file_name}: {error}")
+		files = [(file_name, content)]
+	for path, data in files:
+		yield f"{folder}/{path}", data
 
 
 @frappe.whitelist(methods=["GET"])

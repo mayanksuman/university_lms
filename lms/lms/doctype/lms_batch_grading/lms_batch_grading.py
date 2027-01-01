@@ -21,6 +21,11 @@ class LMSBatchGrading(Document):
 		elif self.finalized:
 			frappe.throw(_("Choose a scale before finalizing it."))
 
+	def on_trash(self) -> None:
+		from lms.lms.batch_archive import delete_archive  # it reads the gradebook, which loads this
+
+		delete_archive(self)
+
 	def validate_group_names(self) -> None:
 		for row in self.groups:
 			row.group_name = (row.group_name or "").strip()

@@ -23,6 +23,7 @@ from lms.lms.access.course import courses_authored_by, render_condition
 from lms.lms.batch_thumbnail import set_card_gradient
 from lms.lms.batches.notifications import send_notification_for_published_batch
 from lms.lms.code_runner import refuse_added_exercises
+from lms.lms.frozen_batch import delete_work, is_frozen
 from lms.lms.payments.callbacks import update_payment_record
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
@@ -138,6 +139,7 @@ class LMSBatch(Document):
 	def on_trash(self) -> None:
 		"""Child tables (instructors, courses, timetable, legends) go with the batch itself."""
 		self.validate_no_payments()
+		delete_work(self)  # fork: a frozen batch takes its submissions and groups along
 		frappe.db.delete("LMS Batch Enrollment", {"batch": self.name})
 		frappe.db.delete("LMS Batch Feedback", {"batch": self.name})
 		delete_discussions("LMS Batch", self.name)
@@ -461,6 +463,8 @@ def can_change_batch(doc: Document, ptype: str, user: str) -> bool:
 	if doc.is_new():
 		return True
 	if ptype == "delete":
+		if is_frozen(doc.name):  # fork: deleting is all its editors can still do
+			return can_edit_batch(doc.name, user=user)
 		return owns("LMS Batch", doc.name, user=user)
 	return can_edit_batch(doc.name, user=user)
 

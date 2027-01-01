@@ -83,10 +83,14 @@ declare module './sdk/types' {
 		'lms.lms.assignment_kit.review.get_kit_review': { params: { submission: string }; result: Record<string, any> }
 		'lms.lms.assignment_kit.review.get_same_files': { params: { assignment: string }; result: Record<string, any> }
 		'lms.lms.assignment_kit.upload.upload_compressed_file': { params: { assignment: string; ticket?: string | null; batch?: string | null }; result: Record<string, any> }
+		'lms.lms.batch_archive.get_archive': { params: { batch: string }; result: Record<string, any> }
+		'lms.lms.batch_archive.build_archive': { params: { batch: string; fmt: 'zip' | 'zst'; workbook: string }; result: null }
+		'lms.lms.batch_archive.download_archive': { params: { batch: string }; result: unknown }
 		'lms.lms.batch_assessment.get_batch_assessment_settings': { params: { batch: string }; result: Record<string, any> }
 		'lms.lms.batch_assessment.save_batch_assessment_setting': { params: { batch: string; assessment_type: string; assessment_name: string; evaluators?: Array<string> | null; schedule_start?: string | unknown | null; schedule_end?: string | unknown | null }; result: null }
 		'lms.lms.batch_csv_enrollment.enroll_learner': { params: { batch: string; email: string; full_name: string; roll_number?: string }; result: Record<string, string | null> }
 		'lms.lms.batch_csv_enrollment.update_password': { params: { new_password: string; logout_all_sessions?: number; key?: string | null; old_password?: string | null }; result: string | null }
+		'lms.lms.batch_record.get_record_sheets': { params: { batch: string }; result: Array<Record<string, any>> }
 		'lms.lms.batches.announcements.get_announcements': { params: { batch: string }; result: Array<Record<string, any>> }
 		'lms.lms.batches.announcements.send_batch_announcement': { params: { batch: string; subject: string; content: string; send_email?: boolean | 0 | 1 }; result: null }
 		'lms.lms.batches.assessments.get_assessments': { params: { batch: string }; result: Array<Record<string, any>> }
@@ -236,6 +240,7 @@ declare module './sdk/types' {
 		'lms.lms.gradebook.get_grading': { params: { batch: string }; result: Record<string, any> }
 		'lms.lms.gradebook.save_grade_groups': { params: { batch: string; groups: Array<Record<string, any>>; mapping: Record<string, string | null> }; result: null }
 		'lms.lms.gradebook.save_grading': { params: { batch: string; grades: Array<Record<string, any>>; scale_method?: string | null; scale_inputs?: string | null; finalize?: boolean | 0 | 1 }; result: null }
+		'lms.lms.gradebook.freeze_batch': { params: { batch: string }; result: null }
 		'lms.lms.gradebook.save_external_assessments': { params: { batch: string; exams: Array<Record<string, any>> }; result: null }
 		'lms.lms.gradebook.upload_external_marks': { params: { batch: string; exam: string; marks: Record<string, number | null> }; result: null }
 		'lms.lms.grading_lock.get_grading_lock': { params: { submission: string }; result: Record<string, any> }

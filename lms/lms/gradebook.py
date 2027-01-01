@@ -14,6 +14,7 @@ from frappe.utils import cint, flt, get_datetime, now_datetime
 
 from lms.lms.access.batch import can_edit_batch
 from lms.lms.batch_assessment import ASSESSMENTS, ASSIGNMENT, QUIZ, SETTING, window_in
+from lms.lms.frozen_batch import freeze, is_frozen, refuse_change
 from lms.lms.learner_methods import allow_learners
 from lms.lms.student_view import batch_learners
 
@@ -258,7 +259,7 @@ def get_gradebook(batch: str) -> dict:
 def get_my_marks(batch: str) -> dict:
 	"""A learner's own marks in their batch, under the key "me", and never the grades."""
 	user = frappe.session.user
-	if user not in learners_of(batch):
+	if is_frozen(batch) or user not in learners_of(batch):
 		frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
 	return build_gradebook(batch, {user: "me"}, viewer=user)
 
@@ -281,6 +282,7 @@ def get_grading(batch: str) -> dict:
 		"finalized": bool(grading.finalized),
 		"finalized_by": grading.finalized_by,
 		"finalized_on": grading.finalized_on,
+		"frozen": is_frozen(batch),
 		"external": frappe.get_all(
 			EXTERNAL, {"batch": batch}, ["name", "title", "max_marks"], order_by="creation"
 		),
@@ -348,6 +350,32 @@ def save_grading(
 	grading.finalized_by = frappe.utils.get_fullname() if finalize else None
 	grading.finalized_on = now_datetime() if finalize else None
 	_save(grading)
+
+
+@frappe.whitelist(methods=["POST"])
+def freeze_batch(batch: str) -> None:
+	"""Close the batch for good (lms/lms/frozen_batch.py), once its scale is finalized and all
+	submitted work that counts is graded. Work never submitted is missed, not waiting."""
+	check_editor(batch)
+	grading = grading_of(batch)
+	refuse_change(batch)
+	if not grading.finalized:
+		frappe.throw(_("Finalize the grade scale before you freeze the batch."))
+	if _waits_for_grading(batch):
+		frappe.throw(_("Every learner's work must be graded before the batch is frozen."))
+	freeze(grading)
+
+
+def _waits_for_grading(batch: str) -> bool:
+	"""Whether an assessment in a group has work to grade, or hasn't been reached yet; or tests
+	are still running on a submission."""
+	gradebook = build_gradebook(batch, {user: user for user in learners_of(batch)})
+	for each in gradebook["assessments"]:
+		marks = gradebook["marks"][each["row"]].values()
+		if each["group"] and (not each["in_play"] or any(mark["state"] == "not_graded" for mark in marks)):
+			return True
+	running = {"batch": batch, "auto_status": ["in", ["Queued", "Running"]]}
+	return bool(frappe.db.exists("LMS Assignment Submission", running))
 
 
 @frappe.whitelist(methods=["POST"])

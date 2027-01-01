@@ -87,6 +87,7 @@ it('sends the scale being edited, and asks for a fresh copy', async () => {
 			},
 			finals: [80, 0],
 			incomplete: 0,
+			buildWorkbook: () => null,
 		}
 	)
 	wrapper.vm.editor[0].min_marks = 70

@@ -40,12 +40,19 @@
 				:finals="finals"
 				:method="g.scale_method"
 			/>
-			<div class="flex flex-wrap gap-2">
+			<div v-if="!g.frozen" class="flex flex-wrap gap-2">
 				<Button
 					:label="__('Reopen scale')"
 					@click="saveScale(g.grades, g.scale_method, false)"
 				/>
 			</div>
+			<BatchFreeze
+				:batch="batch"
+				:frozen="g.frozen"
+				:incomplete="incomplete"
+				:build-workbook="buildWorkbook"
+				@frozen="emit('saved')"
+			/>
 		</template>
 
 		<!-- Not finalized: suggestions and the scale editor. -->
@@ -166,6 +173,7 @@ import { Badge, Button, FormControl, toast } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 import { useFrappePostCall } from '@/data'
 import dayjs from '@/utils/dayjs'
+import BatchFreeze from '@/pages/Batches/components/gradebook/BatchFreeze.vue'
 import ScaleSummary from '@/pages/Batches/components/gradebook/ScaleSummary.vue'
 import type { Grading } from '@/pages/Batches/components/gradebook/types'
 import {
@@ -181,6 +189,8 @@ const props = defineProps<{
 	/** The finals of every learner whose work is all graded. */
 	finals: number[]
 	incomplete: number
+	/** The frozen batch's .xlsx, for its archive. */
+	buildWorkbook: () => Promise<ArrayBuffer>
 }>()
 const emit = defineEmits<{ saved: [] }>()
 const g = computed(() => props.grading)

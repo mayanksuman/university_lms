@@ -195,7 +195,8 @@ doc_events = {
 			"lms.lms.doctype.lms_badge.lms_badge.process_badges",
 			"lms.lms.flow.publish_flow_change",
 		],
-		"on_trash": "lms.lms.flow.publish_flow_change",
+		"validate": "lms.lms.frozen_batch.guard",
+		"on_trash": ["lms.lms.flow.publish_flow_change", "lms.lms.frozen_batch.guard"],
 	},
 	# A row may not be taken out of a parent the user can't write: update_child_table
 	# saves every submitted row by name with no ownership check.
@@ -295,11 +296,15 @@ scheduler_events = {
 		"lms.lms.day1_email.send_day1_email",
 		"lms.lms.ai.voice.keep_pass_fresh",
 	],
-	# fork: Assignment Kits: unpack submissions off-peak, start test runs due, collect results
+	# fork: Assignment Kits: unpack submissions off-peak, start test runs due, collect results;
+	# batch archives: delete the expired
 	"cron": {
 		"0 2 * * *": ["lms.lms.archive_review.unpack_pending"],
 		"*/5 * * * *": ["lms.lms.assignment_kit.grading.start_due_runs"],
-		"40 * * * *": ["lms.lms.assignment_kit.grading.remove_unused_images"],
+		"40 * * * *": [
+			"lms.lms.assignment_kit.grading.remove_unused_images",
+			"lms.lms.batch_archive.delete_expired_archives",
+		],
 		"* * * * *": ["lms.lms.assignment_kit.grading.poll_runner"],
 	},
 	"weekly": ["lms.lms.batch_watch.send_weekly_reports"],

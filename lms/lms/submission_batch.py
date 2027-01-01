@@ -58,6 +58,7 @@ def batches_taking(doctype: str, name: str, member: str) -> list[frappe._dict]:
 			(enrollment.member == member)
 			& (listed.assessment_type == doctype)
 			& (listed.assessment_name == name)
+			& (batch.frozen == 0)  # closed for good
 		)
 		.orderby(batch.start_date, batch.creation, order=Order.desc)
 		.run(as_dict=True)

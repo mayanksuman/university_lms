@@ -20,6 +20,7 @@
   "timezone",
   "section_break_cssv",
   "published",
+  "frozen",
   "seat_count",
   "column_break_enrollment",
   "allow_self_enrollment",
@@ -243,6 +244,15 @@
    "fieldtype": "Check",
    "in_standard_filter": 1,
    "label": "Published"
+  },
+  {
+   "default": "0",
+   "description": "Set from the gradebook, for good: nothing in the batch changes after.",
+   "fieldname": "frozen",
+   "fieldtype": "Check",
+   "label": "Frozen",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "timetable",

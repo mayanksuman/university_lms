@@ -5,6 +5,7 @@ from frappe import _
 
 from lms.lms.access.batch import authored_batch_condition
 from lms.lms.access.course import courses_authored_by
+from lms.lms.frozen_batch import hides
 from lms.lms.learner_access import get_readable_list
 from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import MODERATOR_ROLES, Member
@@ -159,7 +160,7 @@ def is_visible(
 	if doctype == "LMS Course":
 		return is_permitted and can_access_course(row, drafts)
 	if doctype == "LMS Batch":
-		return can_access_batch(row, drafts)
+		return can_access_batch(row, drafts) and not hides(row["name"])
 	if doctype == "Job Opportunity":
 		return can_access_job(row, roles)
 	return is_permitted

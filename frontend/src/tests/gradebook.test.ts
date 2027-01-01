@@ -701,6 +701,16 @@ describe('spreadsheet export', () => {
 			}
 		})
 
+		it("puts the frozen batch's record after the gradebook's sheets", async () => {
+			const record = [{ name: 'People', rows: [['Role'], ['=1+1']] }]
+			const { file, mismatches } = await checkedFile(two(), 'xlsx', record)
+			expect(mismatches).toEqual([])
+			const book = XLSX.read(new Uint8Array(file), { type: 'array' })
+			expect(book.SheetNames[0]).toBe('Gradebook')
+			expect(book.SheetNames.at(-1)).toBe('People')
+			expect(book.Sheets.People.A2).toMatchObject({ t: 's', v: '=1+1' })
+		})
+
 		it('notes a differing final in a comment and still gives the file', async () => {
 			const good = two()
 			const page = structuredClone(good.results!)

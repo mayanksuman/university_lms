@@ -160,7 +160,7 @@ def send_weekly_reports() -> None:
 	"""Weekly job. One batch failing leaves the others."""
 	batches = frappe.get_all(
 		"LMS Batch",
-		{"start_date": ["<=", nowdate()], "end_date": [">=", nowdate()], "weekly_report": 1},
+		{"start_date": ["<=", nowdate()], "end_date": [">=", nowdate()], "weekly_report": 1, "frozen": 0},
 		["name", "title", "nudge_students_at_risk"],
 		order_by="title",
 	)

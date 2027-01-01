@@ -139,7 +139,7 @@ def _batches(user: str) -> list[dict]:
 	batches = {
 		batch.name: batch
 		for batch in frappe.get_all(
-			"LMS Batch", {"name": ("in", names)}, ["name", "title", "start_date", "end_date"]
+			"LMS Batch", {"name": ("in", names), "frozen": 0}, ["name", "title", "start_date", "end_date"]
 		)
 	}
 	next_classes = get_next_class_dates(names)

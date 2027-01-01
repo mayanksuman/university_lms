@@ -666,11 +666,18 @@ export function exportFilename(
 	)}-gradebook-${day}.${format}`
 }
 
-/** The ODS or XLSX file's bytes. */
+/** A sheet of plain values: lms.lms.batch_record.get_record_sheets */
+export interface RecordSheet {
+	name: string
+	rows: (string | number | null)[][]
+}
+
+/** The ODS or XLSX file's bytes: the gradebook's sheets, then `record`. */
 export async function workbookBytes(
 	input: ExportInput,
 	flavor: Flavor,
-	finalNotes: Record<string, string> = {}
+	finalNotes: Record<string, string> = {},
+	record: RecordSheet[] = []
 ): Promise<ArrayBuffer> {
 	const XLSX = await import('xlsx')
 	const wb = XLSX.utils.book_new()
@@ -690,6 +697,8 @@ export async function workbookBytes(
 			name
 		)
 	}
+	for (const { name, rows } of record)
+		XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name)
 	const bytes = XLSX.write(wb, {
 		bookType: flavor,
 		type: 'array',
@@ -851,9 +860,10 @@ async function checkFinals(
  */
 export async function checkedFile(
 	input: ExportInput,
-	flavor: Flavor
+	flavor: Flavor,
+	record: RecordSheet[] = []
 ): Promise<{ file: ArrayBuffer; mismatches: FinalMismatch[] }> {
-	const file = await workbookBytes(input, flavor)
+	const file = await workbookBytes(input, flavor, {}, record)
 	const mismatches = await checkFinals(input, file)
 	if (!mismatches.length) return { file, mismatches }
 	const notes = Object.fromEntries(
@@ -866,7 +876,10 @@ export async function checkedFile(
 			),
 		])
 	)
-	return { file: await workbookBytes(input, flavor, notes), mismatches }
+	return {
+		file: await workbookBytes(input, flavor, notes, record),
+		mismatches,
+	}
 }
 
 /** Download the file; returns the students whose final differs, for the instructor. */
