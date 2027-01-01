@@ -49,6 +49,10 @@ class TestQuizMarks(QuizTestCase):
 		submission = submit_quiz_attempt(quiz.name, results)["submission"]
 		frappe.set_user(self.instructor)
 		row = frappe.db.get_value("LMS Quiz Result", {"parent": submission})
+		self.assertFalse(frappe.db.get_value("LMS Quiz Submission", submission, "evaluator"))
+		graded = grade_quiz_submission(submission, {row: 0})
+		self.assertEqual(graded["evaluator_name"], frappe.utils.get_fullname(self.instructor))
+		self.assertTrue(graded["evaluated_on"])
 		self.assertEqual(grade_quiz_submission(submission, {row: 1.25})["score"], 1.25)
 		with self.assertRaises(frappe.ValidationError):
 			grade_quiz_submission(submission, {row: 2.51})

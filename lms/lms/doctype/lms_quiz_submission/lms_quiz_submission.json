@@ -19,6 +19,9 @@
   "column_break_gkip",
   "percentage",
   "passing_percentage",
+  "evaluator",
+  "evaluator_name",
+  "evaluated_on",
   "section_break_6",
   "result",
   "violation_count",
@@ -124,6 +127,26 @@
    "non_negative": 1,
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "fieldname": "evaluator",
+   "fieldtype": "Link",
+   "label": "Marked By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "evaluator.full_name",
+   "fieldname": "evaluator_name",
+   "fieldtype": "Data",
+   "label": "Marked By Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "evaluated_on",
+   "fieldtype": "Datetime",
+   "label": "Marked On",
+   "read_only": 1
   },
   {
    "fetch_from": "quiz.title",

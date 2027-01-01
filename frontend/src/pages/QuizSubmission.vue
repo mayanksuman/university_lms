@@ -208,6 +208,17 @@
 				</div>
 
 				<div class="border-t px-5 py-5">
+					<p
+						v-if="submissionDetails.doc.evaluated_on"
+						class="mb-4 text-xs text-ink-gray-6"
+					>
+						{{
+							__('Marked by {0} on {1}').format(
+								submissionDetails.doc.evaluator_name,
+								formatDate(submissionDetails.doc.evaluated_on)
+							)
+						}}
+					</p>
 					<div class="flex gap-6">
 						<div>
 							<div class="mb-0.5 text-xs text-ink-gray-6">

@@ -8,7 +8,7 @@ from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
 from frappe.query_builder.functions import Count
-from frappe.utils import cint
+from frappe.utils import cint, now_datetime
 
 from lms.lms.access.submission import (
 	assessment_submission_has_permission,
@@ -40,6 +40,9 @@ class LMSQuizSubmission(Document):
 
 		batch: DF.Link | None
 		course: DF.Link | None
+		evaluated_on: DF.Datetime | None
+		evaluator: DF.Link | None
+		evaluator_name: DF.Data | None
 		member: DF.Link | None
 		member_image: DF.AttachImage | None
 		member_name: DF.Data | None
@@ -130,6 +133,7 @@ class LMSQuizSubmission(Document):
 			if name not in rows:
 				frappe.throw(_("Only open-ended answers are graded by hand."))
 			rows[name].marks = value
+		self.update({"evaluator": frappe.session.user, "evaluated_on": now_datetime()})
 		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a grader of this submission; staff hold no write DocPerm here
 		self.save(ignore_permissions=True)
 
