@@ -604,6 +604,7 @@ const createSubmission = async () => {
 				router.push({
 					name: 'ProgrammingExerciseSubmission',
 					params: { exerciseID: props.exerciseID, submissionID: name },
+					query: router.currentRoute.value.query, // fork: keeps ?batch=
 				})
 			}
 			const ran = results.value

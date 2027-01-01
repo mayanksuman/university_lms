@@ -8,10 +8,13 @@
 		class="md:w-7/12 md:mx-auto mx-4 py-6 flex grow flex-col"
 		:class="{ 'pt-4 md:w-full': fromLesson }"
 	>
-		<Quiz :quizName="quizID" />
+		<AskBatch doctype="LMS Quiz" :name="quizID">
+			<Quiz :quizName="quizID" />
+		</AskBatch>
 	</div>
 </template>
 <script setup>
+import AskBatch from '@/components/Assessment/AskBatch.vue'
 import Quiz from '@/components/Quiz.vue'
 import { usePageMeta } from 'frappe-ui'
 import { useFrappeGetCall } from '@/data'

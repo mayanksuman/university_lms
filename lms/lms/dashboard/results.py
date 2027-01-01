@@ -55,24 +55,30 @@ def lesson_assessment_results(lessons: list[str], member: str) -> dict:
 
 
 def member_results(
-	quiz_names: list[str], assignment_names: list[str], exercise_names: list[str], member: str
+	quiz_names: list[str],
+	assignment_names: list[str],
+	exercise_names: list[str],
+	member: str,
+	batch: str | None = None,
 ) -> dict[tuple[str, str], dict]:
-	"""The member's best quiz score and latest assignment and exercise, by kind and name."""
+	"""The member's best quiz score and latest assignment and exercise, by kind and name; with
+	`batch`, of the work they made in it."""
 	return {
-		**quiz_results(quiz_names, member),
-		**assignment_results(assignment_names, member),
-		**exercise_results(exercise_names, member),
+		**quiz_results(quiz_names, member, batch),
+		**assignment_results(assignment_names, member, batch),
+		**exercise_results(exercise_names, member, batch),
 	}
 
 
-def quiz_results(names: list[str], member: str) -> dict[tuple[str, str], dict]:
+def quiz_results(names: list[str], member: str, batch: str | None = None) -> dict[tuple[str, str], dict]:
 	Quiz = frappe.qb.DocType("LMS Quiz")
 	QuizSubmission = frappe.qb.DocType("LMS Quiz Submission")
 	rows = (
 		frappe.qb.from_(Quiz)
 		.left_join(QuizSubmission)
 		.on(
-			(QuizSubmission.quiz == Quiz.name) & open_to_caller(QuizSubmission, "LMS Quiz Submission", member)
+			(QuizSubmission.quiz == Quiz.name)
+			& open_to_caller(QuizSubmission, "LMS Quiz Submission", member, batch)
 		)
 		.select(
 			Quiz.name,
@@ -105,7 +111,9 @@ def quiz_results(names: list[str], member: str) -> dict[tuple[str, str], dict]:
 	return results
 
 
-def assignment_results(names: list[str], member: str) -> dict[tuple[str, str], dict]:
+def assignment_results(
+	names: list[str], member: str, batch: str | None = None
+) -> dict[tuple[str, str], dict]:
 	Assignment = frappe.qb.DocType("LMS Assignment")
 	AssignmentSubmission = frappe.qb.DocType("LMS Assignment Submission")
 	rows = (
@@ -113,7 +121,7 @@ def assignment_results(names: list[str], member: str) -> dict[tuple[str, str], d
 		.left_join(AssignmentSubmission)
 		.on(
 			(AssignmentSubmission.assignment == Assignment.name)
-			& open_to_caller(AssignmentSubmission, "LMS Assignment Submission", member)
+			& open_to_caller(AssignmentSubmission, "LMS Assignment Submission", member, batch)
 		)
 		.select(
 			Assignment.name,
@@ -141,7 +149,9 @@ def assignment_results(names: list[str], member: str) -> dict[tuple[str, str], d
 	}
 
 
-def latest_exercise_submissions(exercises: list[str], member: str) -> dict[str, frappe._dict]:
+def latest_exercise_submissions(
+	exercises: list[str], member: str, batch: str | None = None
+) -> dict[str, frappe._dict]:
 	"""The member's latest submission of each programming exercise, by exercise."""
 	Submission = frappe.qb.DocType("LMS Programming Exercise Submission")
 	rows = (
@@ -149,7 +159,7 @@ def latest_exercise_submissions(exercises: list[str], member: str) -> dict[str, 
 		.select(Submission.exercise, Submission.status, Submission.creation)
 		.where(
 			Submission.exercise.isin(exercises or [""])
-			& open_to_caller(Submission, "LMS Programming Exercise Submission", member)
+			& open_to_caller(Submission, "LMS Programming Exercise Submission", member, batch)
 		)
 		.orderby(Submission.creation, order=Order.desc)
 		.run(as_dict=True)
@@ -160,7 +170,7 @@ def latest_exercise_submissions(exercises: list[str], member: str) -> dict[str, 
 	return latest
 
 
-def exercise_results(names: list[str], member: str) -> dict[tuple[str, str], dict]:
+def exercise_results(names: list[str], member: str, batch: str | None = None) -> dict[tuple[str, str], dict]:
 	titles = dict(
 		frappe.get_all(
 			"LMS Programming Exercise",
@@ -169,7 +179,7 @@ def exercise_results(names: list[str], member: str) -> dict[tuple[str, str], dic
 			as_list=True,
 		)
 	)
-	submissions = latest_exercise_submissions(names, member)
+	submissions = latest_exercise_submissions(names, member, batch)
 	results = {}
 	for name, title in titles.items():
 		row = submissions.get(name)
@@ -221,7 +231,7 @@ def course_lessons(courses: list[str]) -> list[frappe._dict]:
 	)
 
 
-def get_quiz_attempts(quizzes: list[dict], member: str) -> list[dict]:
+def get_quiz_attempts(quizzes: list[dict], member: str, batch: str | None = None) -> list[dict]:
 	"""Every attempt the member made at the quizzes, oldest first, each numbered within its quiz
 	and carrying how many attempts the quiz had in all."""
 	titles = {quiz["name"]: quiz["title"] for quiz in quizzes}
@@ -236,7 +246,7 @@ def get_quiz_attempts(quizzes: list[dict], member: str) -> list[dict]:
 		)
 		.where(
 			QuizSubmission.quiz.isin(list(titles) or [""])
-			& open_to_caller(QuizSubmission, "LMS Quiz Submission", member)
+			& open_to_caller(QuizSubmission, "LMS Quiz Submission", member, batch)
 		)
 		.orderby(QuizSubmission.creation)
 		.run(as_dict=True)

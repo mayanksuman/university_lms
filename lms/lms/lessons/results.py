@@ -5,6 +5,7 @@ from frappe.query_builder.functions import Count
 
 from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.md import find_macros
+from lms.lms.submission_batch import mine
 
 PASSED_STATUS = {"LMS Assignment Submission": "Pass", "LMS Programming Exercise Submission": "Passed"}
 
@@ -78,7 +79,7 @@ def is_open_ended_quiz(quiz: str) -> bool:
 
 
 def quiz_meets_rule(quiz: str, member: str, rule: str) -> bool:
-	filters = {"quiz": quiz, "member": member}
+	filters = mine("LMS Quiz", "quiz", quiz, member)  # fork: of their current batch
 	if rule == "Passed":
 		passing_percentage = frappe.get_cached_value("LMS Quiz", quiz, "passing_percentage")
 		filters["percentage"] = [">=", passing_percentage]
@@ -114,7 +115,9 @@ def get_programming_exercise_progress(
 	}
 	return all(
 		submission_meets_rule(
-			"LMS Programming Exercise Submission", {"exercise": exercise, "member": member}, rule
+			"LMS Programming Exercise Submission",
+			mine("LMS Programming Exercise", "exercise", exercise, member),
+			rule,
 		)
 		for exercise in exercises
 		if exercise
@@ -139,7 +142,7 @@ def get_assignment_progress(lesson: str, member: str | None = None, rule: str | 
 
 	for assignment in assignments:
 		if not submission_meets_rule(
-			"LMS Assignment Submission", {"assignment": assignment, "member": member}, rule
+			"LMS Assignment Submission", mine("LMS Assignment", "assignment", assignment, member), rule
 		):
 			return False
 	return True

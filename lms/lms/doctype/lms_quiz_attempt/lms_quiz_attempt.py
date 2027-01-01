@@ -21,6 +21,7 @@ from lms.lms.learner_methods import allow_learners
 from lms.lms.private_media import get_questions_by_name
 from lms.lms.quizzes.grading import check_choice_answers, check_input_answers
 from lms.lms.schedule_utils import assert_within_schedule
+from lms.lms.submission_batch import is_from_earlier_batch, mine, told_batch
 
 # The browser submits when its timer reaches zero; this covers the request's trip here.
 GRACE_SECONDS = 60
@@ -202,7 +203,7 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 	)
 	member = frappe.session.user
 	if details.max_attempts and details.max_attempts <= frappe.db.count(
-		"LMS Quiz Submission", {"quiz": quiz, "member": member}
+		"LMS Quiz Submission", mine("LMS Quiz", "quiz", quiz, member)
 	):
 		frappe.throw(
 			_("You have exceeded the maximum number of attempts ({0}) for this quiz").format(
@@ -240,7 +241,11 @@ def start_quiz_attempt(quiz: str) -> QuizAttemptStart | ExpiredQuizAttempt:
 	its result returned. Starting another then could exceed max_attempts and roll it back."""
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to take this quiz."), frappe.PermissionError)
+	told_batch("LMS Quiz", quiz, frappe.session.user)  # fork: refused before it starts
 	attempt = get_open_attempt(quiz, for_update=True)
+	if attempt and is_from_earlier_batch(attempt):  # fork: it would use up an attempt of this one
+		frappe.db.delete("LMS Quiz Attempt", {"name": attempt.name})
+		attempt = None
 	if attempt and attempt.is_expired:
 		from lms.lms.doctype.lms_quiz.lms_quiz import record_attempt
 

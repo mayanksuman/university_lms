@@ -28,6 +28,7 @@ from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import complete_lessons_after_grading
 from lms.lms.result_release import hide_held_grade, send_or_hold
 from lms.lms.schedule_utils import assert_within_schedule
+from lms.lms.submission_batch import batch_filter, mine, told_batch
 from lms.lms.utils import get_lms_route
 
 # The files an Audio assignment's player can play, as frontend/src/utils/audio.ts lists them.
@@ -206,7 +207,12 @@ class LMSAssignmentSubmission(Document):
 		# A locking read: it sees a submission committed while before_insert waited.
 		if frappe.db.get_value(
 			"LMS Assignment Submission",
-			{"assignment": self.assignment, "member": self.member, "name": ["!=", self.name]},
+			{
+				"assignment": self.assignment,
+				"member": self.member,
+				"name": ["!=", self.name],
+				**batch_filter(self.batch),  # fork: one per batch
+			},
 			for_update=True,
 		):
 			title = (
@@ -345,9 +351,7 @@ def get_submission(name: str) -> dict:
 @frappe.read_only()
 def get_own_submission(assignment: str) -> str | None:
 	"""The name of the caller's submission to `assignment`, if any."""
-	return frappe.db.get_value(
-		"LMS Assignment Submission", {"assignment": assignment, "member": frappe.session.user}
-	)
+	return frappe.db.get_value("LMS Assignment Submission", mine("LMS Assignment", "assignment", assignment))
 
 
 @allow_learners
@@ -360,9 +364,8 @@ def save_own_submission(
 	# As validate refuses a hidden one; the Link check would name a missing one.
 	if not frappe.db.exists("LMS Assignment", assignment):
 		frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
-	name = frappe.db.get_value(
-		"LMS Assignment Submission", {"assignment": assignment, "member": frappe.session.user}
-	)
+	told_batch("LMS Assignment", assignment, frappe.session.user)  # fork: not another batch's answer
+	name = frappe.db.get_value("LMS Assignment Submission", mine("LMS Assignment", "assignment", assignment))
 	doc = (
 		frappe.get_doc("LMS Assignment Submission", name)
 		if name

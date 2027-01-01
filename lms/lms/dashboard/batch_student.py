@@ -41,7 +41,9 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	assessments = _student_assessments(context, member)
 	course_assessments = _student_course_assessments(context, lessons, member)
 	quiz_attempts = get_quiz_attempts(
-		[row for row in (*assessments, *course_assessments) if row["type"] == "quiz"], member
+		[row for row in (*assessments, *course_assessments) if row["type"] == "quiz"],
+		member,
+		context.name,
 	)
 	evaluation = _student_evaluation(context.name, member)
 	feedback = frappe.db.get_value(
@@ -183,7 +185,9 @@ def _student_classes(context: frappe._dict, member: str) -> list[dict]:
 
 def _student_assessments(context: frappe._dict, member: str) -> list[dict]:
 	"""The member's result on each of the batch's quizzes, assignments and exercises."""
-	return list(member_results(context.quizzes, context.assignments, context.exercises, member).values())
+	return list(
+		member_results(context.quizzes, context.assignments, context.exercises, member, context.name).values()
+	)
 
 
 def _student_course_assessments(

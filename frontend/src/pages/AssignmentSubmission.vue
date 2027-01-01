@@ -9,12 +9,17 @@
 		</template>
 	</PageHeader>
 	<div class="overflow-hidden h-[calc(100vh-3.2rem)]">
-		<Assignment
-			:key="`${assignmentID}-${submissionName}`"
-			:assignmentID="assignmentID"
-			:submissionName="submissionName"
-			:showTitle="!fromLesson"
-		/>
+		<AskBatch
+			doctype="LMS Assignment"
+			:name="submissionName === 'new' ? assignmentID : ''"
+		>
+			<Assignment
+				:key="`${assignmentID}-${submissionName}`"
+				:assignmentID="assignmentID"
+				:submissionName="submissionName"
+				:showTitle="!fromLesson"
+			/>
+		</AskBatch>
 	</div>
 </template>
 <script setup lang="ts">
@@ -23,6 +28,7 @@ import { useFrappeGetCall } from '@/data'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { sessionStore } from '../stores/session'
+import AskBatch from '@/components/Assessment/AskBatch.vue'
 import Assignment from '@/components/Assignment.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
 import { provideStudentView } from '@/composables/useStudentView'

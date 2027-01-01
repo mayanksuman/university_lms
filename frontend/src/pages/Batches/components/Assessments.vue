@@ -226,7 +226,11 @@ const assessmentColumns = computed(() => {
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	getRowRoute: (row) => getRowRoute(row),
+	// fork: the page works in this batch (utils/submissionBatch.ts)
+	getRowRoute: (row) => ({
+		...getRowRoute(row),
+		query: { batch: props.batch },
+	}),
 	selectable: canAddAssessments(),
 }))
 

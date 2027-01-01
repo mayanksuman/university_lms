@@ -59,9 +59,15 @@ def set_submission_scope(doc: Document) -> None:
 	"""Stamp a new submission with the course and batch it is reviewed in. Never
 	taken from the request: the reviewer rules read these two fields."""
 	field = SUBMISSION_ASSESSMENT_FIELDS[doc.doctype][1]
-	courses, batches = get_submission_scope(doc.doctype, doc.get(field), doc.member)
+	# fork: a repeater's work is their new batch's. The request only picks among the learner's own.
+	from lms.lms.submission_batch import told_batch
+
+	assessment_doctype = SUBMISSION_ASSESSMENT_FIELDS[doc.doctype][0]
+	placed_in = course_placements(assessment_doctype, doc.get(field))
+	courses = enrolled_since("LMS Enrollment", "course", placed_in, doc.member)
 	doc.course = courses[0] if courses else None
-	doc.batch = batches[0] if batches else None
+	group = doc.flags.group  # its batch is the group's (group_work.work.place_in_group)
+	doc.batch = group.batch if group else told_batch(assessment_doctype, doc.get(field), doc.member)
 
 
 def submission_query_conditions(doctype: str, user: str | None = None) -> str:
@@ -159,10 +165,12 @@ def reviewed_submissions(doctype: str, user: str) -> QueryBuilder:
 	return frappe.qb.from_(table).select(table.name).where(_review_condition(doctype, columns, user))
 
 
-def open_to_caller(table: Table, doctype: str, member: str) -> Criterion:
+def open_to_caller(table: Table, doctype: str, member: str, made_in: str | None = None) -> Criterion:
 	"""Which of `member`'s `doctype` submissions the caller sees: their own, those they review, and
 	those of a batch they are staff of, whose dashboard all its staff read.
 	An assessment two courses share does not show one course's staff the other's results."""
+	if made_in:  # fork: only what they made in that batch
+		return open_to_caller(table, doctype, member) & (table.batch == made_in)
 	user = frappe.session.user
 	if user == member or is_unrestricted(user):
 		return table.member == member
@@ -171,7 +179,7 @@ def open_to_caller(table: Table, doctype: str, member: str) -> Criterion:
 	return (table.member == member) & (
 		table.name.isin(reviewed_submissions(doctype, user))
 		| table.batch.isin(staffed)
-		| Tuple(table.course, table.member).isin(_batch_course_enrollments(staffed))
+		| (table.batch.isnull() & Tuple(table.course, table.member).isin(_batch_course_enrollments(staffed)))
 	)
 
 
@@ -192,7 +200,11 @@ def _review_condition(doctype: str, columns: tuple[Term, ...], user: str) -> Bra
 			.where(authored_condition(assessment_doctype, authored, user))
 		)
 		| Tuple(course, member).isin(_course_staff_enrollments(user))
-		| Tuple(course, member).isin(_batch_course_enrollments(role_parents("LMS Batch", GRADER, user)))
+		# fork: work made in a batch is reviewed in that batch, not in a later one of the same course
+		| (
+			batch.isnull()
+			& Tuple(course, member).isin(_batch_course_enrollments(role_parents("LMS Batch", GRADER, user)))
+		)
 		| Tuple(batch, member).isin(_batch_staff_enrollments(user))
 	)
 

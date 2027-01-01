@@ -1,5 +1,7 @@
 <template>
-	<Quiz v-if="user.data" :quizName="quiz" :isEmbeddedInLesson="true"></Quiz>
+	<AskBatch v-if="user.data" doctype="LMS Quiz" :name="quiz">
+		<Quiz :quizName="quiz" :isEmbeddedInLesson="true"></Quiz>
+	</AskBatch>
 	<div v-else class="border rounded-5 text-center py-20">
 		<div>
 			{{ __('Please login to access the quiz.') }}
@@ -15,6 +17,7 @@
 import { redirectToLogin } from '@/utils/login'
 import { inject } from 'vue'
 import { Button } from 'frappe-ui'
+import AskBatch from '@/components/Assessment/AskBatch.vue'
 import Quiz from '@/components/Quiz.vue'
 import type { SessionUser } from '@/types'
 

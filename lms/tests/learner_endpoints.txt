@@ -109,6 +109,7 @@ lms.lms.profile.get_profile_details
 lms.lms.profile.get_streak_info
 lms.lms.profile.get_user_certificates
 lms.lms.quizzes.violations.get_quiz_violation_logs
+lms.lms.submission_batch.get_batches_to_choose
 lms.lms.uploads.upload_file
 lms.lms.users.session.get_user_info
 lms.lms.users.session.hide_profile_nudge

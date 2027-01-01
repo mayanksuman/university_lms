@@ -33,13 +33,13 @@ def get_assessments(batch: str) -> list[dict]:
 	assessments = [row for row in assessments if frappe.db.exists(row.assessment_type, row.assessment_name)]
 	for assessment in assessments:
 		if assessment.assessment_type == "LMS Assignment":
-			assessment = get_assignment_details(assessment, member)
+			assessment = get_assignment_details(assessment, member, batch)
 
 		elif assessment.assessment_type == "LMS Quiz":
-			assessment = get_quiz_details(assessment, member)
+			assessment = get_quiz_details(assessment, member, batch)
 
 		elif assessment.assessment_type == "LMS Programming Exercise":
-			assessment = get_exercise_details(assessment, member)
+			assessment = get_exercise_details(assessment, member, batch)
 
 	if is_enrolled:
 		hide_held_statuses(batch, assessments)
@@ -85,7 +85,7 @@ def _get_batch_for_assessment_change(batch: str) -> "LMSBatch":
 	return doc
 
 
-def get_assignment_details(assessment: dict, member: str) -> dict:
+def get_assignment_details(assessment: dict, member: str, batch: str) -> dict:
 	assessment.title = frappe.db.get_value("LMS Assignment", assessment.assessment_name, "title")
 
 	existing_submission = frappe.db.exists(
@@ -93,6 +93,7 @@ def get_assignment_details(assessment: dict, member: str) -> dict:
 			"doctype": "LMS Assignment Submission",
 			"member": member,
 			"assignment": assessment.assessment_name,
+			"batch": batch,
 		}
 	)
 	assessment.completed = False
@@ -116,7 +117,7 @@ def get_assignment_details(assessment: dict, member: str) -> dict:
 	return assessment
 
 
-def get_quiz_details(assessment: dict, member: str) -> dict:
+def get_quiz_details(assessment: dict, member: str, batch: str) -> dict:
 	assessment_details = frappe.db.get_value(
 		"LMS Quiz", assessment.assessment_name, ["title", "passing_percentage"], as_dict=1
 	)
@@ -127,6 +128,7 @@ def get_quiz_details(assessment: dict, member: str) -> dict:
 		{
 			"member": member,
 			"quiz": assessment.assessment_name,
+			"batch": batch,
 		},
 		["name", "score", "percentage"],
 		order_by="percentage desc",
@@ -150,9 +152,9 @@ def get_quiz_details(assessment: dict, member: str) -> dict:
 	return assessment
 
 
-def get_exercise_details(assessment: dict, member: str) -> dict:
+def get_exercise_details(assessment: dict, member: str, batch: str) -> dict:
 	assessment.title = frappe.db.get_value("LMS Programming Exercise", assessment.assessment_name, "title")
-	filters = {"member": member, "exercise": assessment.assessment_name}
+	filters = {"member": member, "exercise": assessment.assessment_name, "batch": batch}
 
 	if frappe.db.exists("LMS Programming Exercise Submission", filters):
 		assessment.submission = frappe.db.get_value(

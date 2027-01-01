@@ -1,3 +1,4 @@
+import { batchHeader } from '@/utils/submissionBatch'
 import { toFrappeError } from './errors'
 import { getAuthorizationHeader } from './token'
 import type { FrappeError, TokenParams } from './types'
@@ -77,6 +78,7 @@ export function createTransport(options: TransportOptions = {}) {
 
 	async function getHeaders(): Promise<Record<string, string>> {
 		const headers: Record<string, string> = { Accept: 'application/json' }
+		Object.assign(headers, batchHeader()) // fork: utils/submissionBatch.ts
 		if (!url || url === window.location.origin)
 			headers['X-Frappe-Site-Name'] = window.location.hostname
 		const csrfToken = window.csrf_token

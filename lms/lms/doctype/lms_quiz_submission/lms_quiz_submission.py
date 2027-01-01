@@ -23,6 +23,7 @@ from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import complete_lessons_after_grading
 from lms.lms.quizzes.marks import format_marks, round_marks
 from lms.lms.result_release import hide_held_scores, send_or_hold
+from lms.lms.submission_batch import mine
 from lms.lms.users.public import without_user_ids
 from lms.lms.utils import get_lms_route
 
@@ -163,6 +164,8 @@ class LMSQuizSubmission(Document):
 			.force_index(MEMBER_QUIZ_INDEX)
 			.select(Count("*"))
 			.where((submission.member == self.member) & (submission.quiz == self.quiz))
+			# fork: attempts count per batch
+			.where(submission.batch == self.batch if self.batch else submission.batch.isnull())
 			.for_update()
 			.run()[0][0]
 		)
@@ -306,7 +309,7 @@ def get_own_attempts(quiz: str) -> list[dict]:
 	"""The caller's attempts at `quiz`, newest first."""
 	attempts = frappe.get_all(
 		"LMS Quiz Submission",
-		{"quiz": quiz, "member": frappe.session.user},
+		mine("LMS Quiz", "quiz", quiz),
 		["name", "creation", "score", "score_out_of", "percentage", "passing_percentage", "batch"],
 		order_by="creation desc",
 	)

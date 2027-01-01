@@ -154,7 +154,7 @@ def member_passes(context: frappe._dict, roster: QueryBuilder) -> QueryBuilder:
 		part = (
 			frappe.qb.from_(table)
 			.select(table.member, assessment.as_("assessment"))
-			.where(condition & table.member.isin(roster))
+			.where(condition & table.member.isin(roster) & (table.batch == context.name))
 		)
 		passed = part if passed is None else passed.union_all(part)
 	passed = passed.as_("passed")

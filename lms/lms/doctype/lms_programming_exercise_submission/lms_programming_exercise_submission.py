@@ -21,6 +21,7 @@ from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
 
 LIST_FIELDS = ("name", "exercise", "exercise_title", "member_name", "member_image", "status", "modified")
+from lms.lms.submission_batch import mine, told_batch
 
 
 class LMSProgrammingExerciseSubmission(Document):
@@ -176,6 +177,7 @@ def submit_exercise(exercise: str, code: str) -> str:
 	verdict as their submission to the exercise. Returns the submission's name."""
 	refuse_paused_runs()
 	doc = get_readable_exercise(exercise)
+	told_batch("LMS Programming Exercise", exercise, frappe.session.user)  # fork
 	scored = get_scored_cases(doc, run_test_cases(doc.language, code, doc.test_cases))
 	rows = [
 		{field: row[field] for field in ("input", "output", "expected_output", "status")} for row in scored
@@ -184,7 +186,7 @@ def submit_exercise(exercise: str, code: str) -> str:
 
 	member = frappe.session.user
 	name = frappe.db.get_value(
-		"LMS Programming Exercise Submission", {"exercise": exercise, "member": member}
+		"LMS Programming Exercise Submission", mine("LMS Programming Exercise", "exercise", exercise)
 	)
 	submission = (
 		frappe.get_doc("LMS Programming Exercise Submission", name)
@@ -239,7 +241,7 @@ def get_submission(name: str) -> dict:
 def get_own_submission(exercise: str) -> str | None:
 	"""The name of the caller's submission to `exercise`."""
 	return frappe.db.get_value(
-		"LMS Programming Exercise Submission", {"exercise": exercise, "member": frappe.session.user}
+		"LMS Programming Exercise Submission", mine("LMS Programming Exercise", "exercise", exercise)
 	)
 
 

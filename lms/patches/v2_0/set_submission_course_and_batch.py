@@ -24,7 +24,7 @@ def backfill(doctype: str) -> None:
 	while rows := frappe.get_all(
 		doctype,
 		filters={"name": (">", last_name)},
-		fields=["name", "member", field, "course"],
+		fields=["name", "member", field, "course", "batch"],
 		order_by="name asc",
 		limit=CHUNK_SIZE,
 	):
@@ -42,7 +42,8 @@ def backfill(doctype: str) -> None:
 				)
 			courses, batches = placements[assessment]
 			course = pick(row.member, courses, in_courses, preferred=row.course)
-			scopes[(course, pick(row.member, batches, in_batches))].append(row.name)
+			# fork: a stored batch is the one it was made in, which for a repeater is not the earliest
+			scopes[(course, row.batch or pick(row.member, batches, in_batches))].append(row.name)
 		for (course, batch), names in scopes.items():
 			table = frappe.qb.DocType(doctype)
 			frappe.qb.update(table).set(table.course, Coalesce(course, table.course)).set(

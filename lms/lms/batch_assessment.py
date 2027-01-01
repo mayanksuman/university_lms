@@ -11,10 +11,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import get_datetime, now_datetime
 
-from lms.lms.access.assessment_placements import running_batches
 from lms.lms.access.batch import can_edit_batch, is_batch_staff
-from lms.lms.access.submission import enrolled_since
 from lms.lms.people import EDITOR, GRADER, can_grade, is_grader
+from lms.lms.submission_batch import taken_in
 
 SETTING = "LMS Batch Assessment Setting"
 ASSIGNMENT, QUIZ = "LMS Assignment", "LMS Quiz"
@@ -22,31 +21,16 @@ ASSIGNMENT, QUIZ = "LMS Assignment", "LMS Quiz"
 ASSESSMENTS = (ASSIGNMENT, QUIZ)
 
 
-def learner_batch(doctype: str, name: str, member: str) -> str | None:
-	"""The batch `member`'s next submission is filed in (set_submission_scope)."""
-	return next(
-		iter(enrolled_since("LMS Batch Enrollment", "batch", running_batches(doctype, name), member)), None
-	)
-
-
 def apply_batch_window(details: dict, doctype: str, name: str, batch: str | None = None) -> dict:
 	"""`details`, with its schedule fields replaced by the window of `batch` (default: the
 	session learner's) when that batch sets one."""
-	windows = {
-		row.batch: row
-		for row in frappe.get_all(
-			SETTING,
-			{"assessment_type": doctype, "assessment_name": name},
-			["batch", "schedule_start", "schedule_end"],
-		)
-		if row.schedule_start or row.schedule_end
-	}
-	if windows:
-		batch = batch or learner_batch(doctype, name, frappe.session.user)
-		if row := windows.get(batch):
-			details.update(
-				enable_scheduling=1, schedule_start=row.schedule_start, schedule_end=row.schedule_end
-			)
+	if batch:
+		setting = {"batch": batch, "assessment_type": doctype, "assessment_name": name}
+		row = frappe.db.get_value(SETTING, setting, ["schedule_start", "schedule_end"], as_dict=True)
+	else:
+		row = taken_in(doctype, name, frappe.session.user)
+	if row and (row.schedule_start or row.schedule_end):
+		details.update(enable_scheduling=1, schedule_start=row.schedule_start, schedule_end=row.schedule_end)
 	return details
 
 

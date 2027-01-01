@@ -36,6 +36,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.learner_access.get_user_info_for_viewers",
 	"lms.command_palette.search_sqlite",
 	"lms.lms.batches.announcements.get_announcements",
+	"lms.lms.submission_batch.get_batches_to_choose",
 	"lms.lms.course_packages.download_package",
 	"lms.lms.course_packages.get_component",
 	"lms.lms.course_packages.get_course_components",

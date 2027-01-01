@@ -594,7 +594,10 @@ const addNewSubmission = () => {
 						assignmentID: props.assignmentID,
 						submissionName: name,
 					},
-					query: { fromLesson: router.currentRoute.value.query.fromLesson },
+					query: {
+						fromLesson: router.currentRoute.value.query.fromLesson,
+						batch: router.currentRoute.value.query.batch, // fork: utils/submissionBatch.ts
+					},
 				})
 			}
 			markLessonProgress()

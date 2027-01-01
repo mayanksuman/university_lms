@@ -1,3 +1,5 @@
+import { submissionBatch } from '@/utils/submissionBatch'
+
 export interface SubmitBeacon {
 	quiz: string
 	results: string
@@ -16,6 +18,8 @@ export const sendSubmitBeacon = (beacon: SubmitBeacon): void => {
 		submission_reason: beacon.reason,
 	})
 	if (window.csrf_token) params.set('csrf_token', window.csrf_token)
+	const batch = submissionBatch() // fork
+	if (batch) params.set('batch', batch)
 	if (beacon.violationEvents)
 		params.set('violation_events', beacon.violationEvents)
 	navigator.sendBeacon(
