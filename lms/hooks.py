@@ -252,7 +252,10 @@ doc_events = {
 	"LMS Batch": {
 		"validate": CHILD_ROW_MOVE_GATE,
 		"before_rename": "lms.lms.utils.refuse_shared_name",
-		"on_trash": "lms.lms.batch_assessment.delete_batch_settings",
+		"on_trash": [
+			"lms.lms.batch_assessment.delete_batch_settings",
+			"lms.lms.gradebook.delete_batch_gradebook",
+		],
 		"on_update": "lms.lms.telemetry.batch_saved",
 	},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},

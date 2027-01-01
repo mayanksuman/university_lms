@@ -205,6 +205,13 @@ declare module './sdk/types' {
 		'lms.lms.evaluations.requests.get_evaluation_outcome': { params: { request: string }; result: Record<string, any> }
 		'lms.lms.evaluations.requests.get_evaluation_attempts': { params: { request: string }; result: Array<Record<string, any>> }
 		'lms.lms.evaluator_annotations.save_annotations': { params: { submission: string; annotations: string }; result: null }
+		'lms.lms.gradebook.get_gradebook': { params: { batch: string }; result: Record<string, any> }
+		'lms.lms.gradebook.get_my_marks': { params: { batch: string }; result: Record<string, any> }
+		'lms.lms.gradebook.get_grading': { params: { batch: string }; result: Record<string, any> }
+		'lms.lms.gradebook.save_grade_groups': { params: { batch: string; groups: Array<Record<string, any>>; mapping: Record<string, string | null> }; result: null }
+		'lms.lms.gradebook.save_grading': { params: { batch: string; grades: Array<Record<string, any>>; scale_method?: string | null; scale_inputs?: string | null; finalize?: boolean | 0 | 1 }; result: null }
+		'lms.lms.gradebook.save_external_assessments': { params: { batch: string; exams: Array<Record<string, any>> }; result: null }
+		'lms.lms.gradebook.upload_external_marks': { params: { batch: string; exam: string; marks: Record<string, number | null> }; result: null }
 		'lms.lms.grading_lock.get_grading_lock': { params: { submission: string }; result: Record<string, any> }
 		'lms.lms.home.admin.admin_home': { params: {}; result: Record<string, any> }
 		'lms.lms.home.learner.my_learning_home': { params: {}; result: Array<Record<string, any>> }

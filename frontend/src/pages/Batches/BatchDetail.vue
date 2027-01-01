@@ -114,6 +114,7 @@
 <script setup>
 import { useExamples } from '@/composables/useExamples'
 import { computed, inject, markRaw, provide, ref } from 'vue'
+import { defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, usePageMeta } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
@@ -153,6 +154,10 @@ import {
 	BATCH_PREVIEW,
 	studentBatch,
 } from '@/pages/Batches/composables/batchStudentView'
+
+const BatchGradebook = defineAsyncComponent(() =>
+	import('@/pages/Batches/components/gradebook/BatchGradebook.vue')
+)
 
 const route = useRoute()
 const { isMobile } = useScreenSize()
@@ -287,6 +292,13 @@ const tabs = computed(() => {
 			component: markRaw(StudentBatchDashboard),
 			icon: 'lucide-clipboard-pen',
 			when: !isAdmin.value && isStudent.value,
+		},
+		{
+			key: 'gradebook',
+			label: __('Gradebook'),
+			component: markRaw(BatchGradebook),
+			icon: 'lucide-sheet',
+			when: canEdit.value,
 		},
 		{
 			key: 'classes',

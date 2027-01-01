@@ -62,6 +62,7 @@
 				<div class="p-5">
 					<BatchFeedback :batch="batch.data?.name" />
 				</div>
+				<StudentFinalGrade v-if="batch.data?.name" :batch="batch.data.name" />
 			</div>
 		</div>
 	</div>
@@ -69,10 +70,15 @@
 <script setup>
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
 import { computed, inject } from 'vue'
+import { defineAsyncComponent } from 'vue'
 import Assessments from '@/pages/Batches/components/Assessments.vue'
 import BatchFeedback from '@/pages/Batches/components/BatchFeedback.vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'
+
+const StudentFinalGrade = defineAsyncComponent(() =>
+	import('@/pages/Batches/components/gradebook/StudentFinalGrade.vue')
+)
 
 const user = inject('$user')
 

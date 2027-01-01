@@ -113,7 +113,7 @@ async function request(url: string): Promise<Response> {
 	return response
 }
 
-function save(blob: Blob, filename: string): void {
+export function save(blob: Blob, filename: string): void {
 	const url = URL.createObjectURL(blob)
 	const link = document.createElement('a')
 	link.href = url

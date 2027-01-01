@@ -144,6 +144,8 @@
 			@update:modelValue="(rows) => (doc!.people = rows)"
 		/>
 
+		<BatchGradesSection v-if="doc.name" :batch="doc.name" />
+
 		<SettingsGroup :title="__('Live classes')" icon="lucide-video">
 			<SettingField
 				v-model="doc.conferencing_provider"
@@ -216,6 +218,7 @@
 import { DatePicker } from 'frappe-ui'
 import { can } from '@/data'
 import { computed, inject, watch } from 'vue'
+import { defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
@@ -237,6 +240,10 @@ import { openSettings } from '@/utils'
 import { membersWith } from '@/utils/people'
 import type { BatchDetails, SessionUser } from '@/types'
 import type { BatchDetailsResource } from '@/composables/useBatchForms'
+
+const BatchGradesSection = defineAsyncComponent(
+	() => import('@/pages/Batches/components/gradebook/BatchGradesSection.vue')
+)
 
 /** Batch settings: what is not edited in place on the overview. */
 const props = defineProps<{ batch: BatchDetailsResource<BatchDetails> }>()

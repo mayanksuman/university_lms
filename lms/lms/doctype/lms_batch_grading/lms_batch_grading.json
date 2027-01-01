@@ -1,0 +1,111 @@
+{
+ "actions": [],
+ "creation": "2026-11-23 12:00:00.000000",
+ "description": "One per batch: the gradebook's groups and weights, the grade list and its scale. Read and written only through lms.lms.gradebook, which checks the batch's editors.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "batch",
+  "groups_section",
+  "groups",
+  "group_items",
+  "grades_section",
+  "grades",
+  "scale_method",
+  "scale_inputs",
+  "finalized",
+  "finalized_by",
+  "finalized_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "options": "LMS Batch",
+   "label": "Batch",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "groups_section",
+   "fieldtype": "Section Break",
+   "label": "Groups"
+  },
+  {
+   "fieldname": "groups",
+   "fieldtype": "Table",
+   "label": "Groups",
+   "options": "LMS Grade Group"
+  },
+  {
+   "fieldname": "group_items",
+   "fieldtype": "Table",
+   "label": "Group Assessments",
+   "options": "LMS Grade Group Item"
+  },
+  {
+   "fieldname": "grades_section",
+   "fieldtype": "Section Break",
+   "label": "Grades"
+  },
+  {
+   "fieldname": "grades",
+   "fieldtype": "Table",
+   "label": "Grades",
+   "options": "LMS Batch Grade"
+  },
+  {
+   "fieldname": "scale_method",
+   "fieldtype": "Data",
+   "label": "Scale Method"
+  },
+  {
+   "fieldname": "scale_inputs",
+   "fieldtype": "Small Text",
+   "label": "Scale Inputs"
+  },
+  {
+   "fieldname": "finalized",
+   "fieldtype": "Check",
+   "label": "Finalized",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finalized_by",
+   "fieldtype": "Data",
+   "label": "Finalized By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finalized_on",
+   "fieldtype": "Datetime",
+   "label": "Finalized On",
+   "read_only": 1
+  }
+ ],
+ "autoname": "field:batch",
+ "links": [],
+ "modified": "2026-11-23 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS Batch Grading",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
