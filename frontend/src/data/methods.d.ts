@@ -77,7 +77,7 @@ declare module './sdk/types' {
 		'lms.lms.batch_csv_enrollment.enroll_learner': { params: { batch: string; email: string; full_name: string; roll_number?: string }; result: Record<string, string | null> }
 		'lms.lms.batch_csv_enrollment.update_password': { params: { new_password: string; logout_all_sessions?: number; key?: string | null; old_password?: string | null }; result: string | null }
 		'lms.lms.batches.announcements.get_announcements': { params: { batch: string }; result: Array<Record<string, any>> }
-		'lms.lms.batches.announcements.send_batch_announcement': { params: { batch: string; subject: string; content: string }; result: null }
+		'lms.lms.batches.announcements.send_batch_announcement': { params: { batch: string; subject: string; content: string; send_email?: boolean | 0 | 1 }; result: null }
 		'lms.lms.batches.assessments.get_assessments': { params: { batch: string }; result: Array<Record<string, any>> }
 		'lms.lms.batches.assessments.add_batch_assessments': { params: { batch: string; assessments: Array<Record<string, any>> }; result: null }
 		'lms.lms.batches.assessments.remove_batch_assessments': { params: { batch: string; assessments: any[] }; result: null }
@@ -267,6 +267,7 @@ declare module './sdk/types' {
 		'lms.lms.statistics.get_chart_data': { params: { chart_name: string; timegrain?: string; from_date?: string | null; to_date?: string | null }; result: Array<Record<string, any>> }
 		'lms.lms.statistics.get_course_completion_data': { params: {}; result: Array<Record<string, any>> }
 		'lms.lms.statistics.get_totals': { params: {}; result: Record<string, any> }
+		'lms.lms.student_message.send_student_message': { params: { batch: string; enrollment: string; subject: string; message: string }; result: Record<string, any> }
 		'lms.lms.student_view.enroll_self': { params: { doctype: string; name: string }; result: boolean | 0 | 1 }
 		'lms.lms.student_view.reset_own_progress': { params: { doctype: string; name: string }; result: null }
 		'lms.lms.submission_archive.download_submissions': { params: { assignment: string; fmt?: 'zip' | 'zst' }; result: null }

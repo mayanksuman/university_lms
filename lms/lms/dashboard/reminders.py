@@ -32,6 +32,7 @@ def send_reminder(
 	try:
 		frappe.sendmail(
 			recipients=frappe.utils.get_email_address(member),
+			reply_to=frappe.utils.get_email_address(frappe.session.user),
 			subject=_("Pick up where you left off in {0}").format(title),
 			template="progress_reminder",
 			args={

@@ -17,6 +17,12 @@
 		<template #default>
 			<div data-testid="announcement-fields" class="min-h-[27.75rem]">
 				<FormLayout v-model:doc="doc" :layout="layout" />
+				<FormControl
+					v-model="sendEmail"
+					type="checkbox"
+					class="mt-4"
+					:label="__('Send an email also')"
+				/>
 			</div>
 		</template>
 		<template #actions>
@@ -31,7 +37,7 @@
 	</FormShell>
 </template>
 <script setup>
-import { toast } from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
 import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { FormLayout, CommitKey, NO_COMMIT } from '@framework/ui/FormLayout'
 import { computed, provide, ref } from 'vue'
@@ -135,6 +141,8 @@ const layout = [
 	},
 ]
 
+const sendEmail = ref(true)
+
 // The students are BCC'd on the server; this form never holds their addresses.
 const { call: sendAnnouncement, loading: sending } = useFrappePostCall(
 	'lms.lms.batches.announcements.send_batch_announcement'
@@ -162,6 +170,7 @@ const makeAnnouncement = () => {
 			batch: props.batchName,
 			subject: doc.value.subject,
 			content: doc.value.announcement,
+			...(!sendEmail.value && { send_email: false }),
 		},
 		{
 			onSuccess() {

@@ -349,6 +349,13 @@
 				</p>
 			</section>
 		</div>
+		<template #actions>
+			<StudentMessageButton
+				:batch="batchName"
+				:enrollment="enrollment"
+				:name="student?.member_name ?? ''"
+			/>
+		</template>
 	</StudentSheetLayout>
 </template>
 <script setup lang="ts">
@@ -380,6 +387,7 @@ import {
 } from '@/utils/dashboard/studentSheet'
 import { certificateUrl } from '@/utils/certificate'
 import type { LessonMark, SheetAction } from '@/utils/dashboard/studentSheet'
+import StudentMessageButton from '@/components/StudentMessageButton.vue'
 import { useStudentReminder } from '@/composables/dashboard/useDashboard'
 import type { BatchState, BatchStudentDetail, StudentTrack } from '@/types'
 

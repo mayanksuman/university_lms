@@ -7,6 +7,7 @@ from frappe.desk.notifications import extract_mentions
 from frappe.model.document import Document
 from frappe.utils import escape_html, get_fullname
 
+from lms.lms.discussion_notice import notify_batch_reply
 from lms.lms.discussions.access import REFERENCE_DOCTYPES, can_participate, get_topic
 from lms.lms.lessons.outline import get_lesson_index, get_lesson_url
 from lms.lms.student_view import batch_learners
@@ -81,7 +82,8 @@ class ReplyNotifier:
 			subject = _("New comment in batch {0}").format(escape_html(self.place or ""))
 		users.discard(self.reply.owner)
 		if users:
-			make_notification_logs(self.notification(subject, "Alert"), list(users))
+			notify = make_notification_logs if self.is_lesson else notify_batch_reply  # fork
+			notify(self.notification(subject, "Alert"), list(users))
 
 	def mentioned_participants(self) -> list[str]:
 		"""Mentions carry usernames. Only participants who accept mentions, up to a cap."""

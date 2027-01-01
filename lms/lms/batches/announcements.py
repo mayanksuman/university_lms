@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import get_email_addresses
 
 from lms.lms.access.batch import is_batch_staff
+from lms.lms.batch_announcement_delivery import deliver_batch_announcement
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
 from lms.lms.learner_methods import allow_learners
 from lms.lms.users.public import hide_user_emails
@@ -58,7 +59,7 @@ def get_announcements(batch: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def send_batch_announcement(batch: str, subject: str, content: str) -> None:
+def send_batch_announcement(batch: str, subject: str, content: str, send_email: bool = True) -> None:
 	"""Mail an announcement to a batch's learners. Batch staff only. The learners are
 	BCC'd and looked up here, so the author never holds their addresses; the To: is the
 	author's own address, so replies come back to them."""
@@ -82,10 +83,13 @@ def send_batch_announcement(batch: str, subject: str, content: str) -> None:
 		subject=subject,
 		content=content,
 		sender=frappe.session.user,
+		send_email=send_email,
 	)
 
 
-def _send_batch_announcement(batch: str, subject: str, content: str, sender: str) -> None:
+def _send_batch_announcement(
+	batch: str, subject: str, content: str, sender: str, send_email: bool = True
+) -> None:
 	from frappe.core.doctype.communication.email import _make
 
 	communication = _make(
@@ -95,9 +99,10 @@ def _send_batch_announcement(batch: str, subject: str, content: str, sender: str
 		bcc=", ".join(get_email_addresses(get_batch_members(batch))),
 		subject=subject,
 		content=content,
-		send_email=1,
+		send_email=0,
 		add_signature=False,
 	)
 	frappe.db.set_value(
 		"Communication", communication["name"], "lms_batch_announcement", 1, update_modified=False
 	)
+	deliver_batch_announcement(batch, communication["name"], send_email)
