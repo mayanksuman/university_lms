@@ -11,6 +11,7 @@ lms.job.doctype.job_opportunity.job_opportunity.get_job_details
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count
 lms.lms.ai.voice.confirm_code
+lms.lms.batch_csv_enrollment.update_password
 lms.lms.batches.details.get_batch_courses
 lms.lms.batches.details.get_batch_details
 lms.lms.branding.get_branding

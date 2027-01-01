@@ -74,6 +74,8 @@ declare module './sdk/types' {
 		'lms.lms.ai.voice.confirm_code': { params: { code: string }; result: boolean | 0 | 1 }
 		'lms.lms.batch_assessment.get_batch_assessment_settings': { params: { batch: string }; result: Record<string, any> }
 		'lms.lms.batch_assessment.save_batch_assessment_setting': { params: { batch: string; assessment_type: string; assessment_name: string; evaluators?: Array<string> | null; schedule_start?: string | unknown | null; schedule_end?: string | unknown | null }; result: null }
+		'lms.lms.batch_csv_enrollment.enroll_learner': { params: { batch: string; email: string; full_name: string; roll_number?: string }; result: Record<string, string | null> }
+		'lms.lms.batch_csv_enrollment.update_password': { params: { new_password: string; logout_all_sessions?: number; key?: string | null; old_password?: string | null }; result: string | null }
 		'lms.lms.batches.announcements.get_announcements': { params: { batch: string }; result: Array<Record<string, any>> }
 		'lms.lms.batches.announcements.send_batch_announcement': { params: { batch: string; subject: string; content: string }; result: null }
 		'lms.lms.batches.assessments.get_assessments': { params: { batch: string }; result: Array<Record<string, any>> }

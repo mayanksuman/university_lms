@@ -1,5 +1,5 @@
 """Fork: a member's Roll Number. Optional, unique whatever its case, and the learner's to give
-once, at sign-up: after that only Moderators change it."""
+once, at sign-up: after that only Moderators change it, or a batch's uploaded list."""
 
 import re
 
@@ -43,7 +43,7 @@ def validate(doc: Document, method: str | None = None) -> None:
 	previous = before.get("roll_number") if before else None
 	if doc.roll_number == previous:
 		return
-	if previous and not Member().is_moderator:
+	if previous and not (Member().is_moderator or doc.flags.roll_number_from_batch_list):
 		frappe.throw(_("Only a Moderator can change a roll number once it is set."), frappe.PermissionError)
 	if doc.roll_number and is_taken(doc.roll_number, exclude=doc.name or ""):
 		frappe.throw(

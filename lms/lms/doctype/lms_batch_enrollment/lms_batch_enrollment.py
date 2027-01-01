@@ -50,7 +50,7 @@ class LMSBatchEnrollment(Document):
 		# An instructor walking through their own batch needs no welcome or invites.
 		if self.flags.student_view:
 			return
-		self.send_confirmation_email_or_log()
+		# Fork: no confirmation email; the batch start reminder carries the details.
 
 		add_learner_to_live_classes(self.batch)
 

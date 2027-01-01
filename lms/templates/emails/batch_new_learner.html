@@ -1,0 +1,22 @@
+{% set site_link = "<a href='" + site_url + "'>" + site_url + "</a>" %}
+<h1 class="email-title">{{ _("Welcome to {0}").format(app_name) }}</h1>
+<div class="email-body">
+	<p>{{ _("Hi {0}, an account has been created for you at {1} for {2}. Before you can log in, you'll need to set your password.").format(first_name | e, site_link, batch_title | e) }}</p>
+	<p>{{ _("Your login ID is:") }} {{ email }}</p>
+	{% if roll_number %}<p>{{ _("Your roll number is:") }} {{ roll_number | e }}</p>{% endif %}
+	{% if start_date %}<p>{{ _("The batch starts on {0}").format(frappe.utils.format_date(start_date, "medium")) }}{% if start_time %} {{ _("at {0}").format(frappe.utils.format_time(start_time, "hh:mm a")) }}{% endif %}.</p>{% endif %}
+	<div class="email-action">
+		<a class="email-btn email-btn-primary" href="{{ link }}">{{ _("Set your password") }}</a>
+	</div>
+	<div class="email-copy">
+		<p>{{ _("Or copy and paste:") }}</p>
+		<a href="{{ link }}">{{ link }}</a>
+	</div>
+	<p>
+		{% if expiry_minutes %}{{ _("This link works once and expires in {0} minutes.").format(expiry_minutes) }}{% else %}{{ _("This link works once.") }}{% endif %}
+		{{ _("If it has expired, open the login page and use \"Forgot Password?\" with your login ID to get a new one:") }}
+		<a href="{{ forgot_url }}">{{ forgot_url }}</a>
+	</p>
+	{% if batch_url %}<p>{{ _("Once your password is set:") }} <a href="{{ batch_url }}">{{ _("Visit your batch") }}</a></p>{% endif %}
+	<p class="email-ignore">{{ _("If you weren't expecting this account, you can safely ignore this email.") }}</p>
+</div>

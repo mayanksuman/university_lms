@@ -1,5 +1,12 @@
 <template>
+	<BatchCsvEnroll
+		v-if="fromCsv"
+		:batch="batchName"
+		@enrolled="onEnrolled"
+		@close="close"
+	/>
 	<EnrollStudentsForm
+		v-else
 		:target="target"
 		:refusal="refusal"
 		:loading="loadingBatch"
@@ -7,13 +14,24 @@
 		@retry="batch.reload().catch(() => {})"
 		@close="close"
 		@enrolled="onEnrolled"
-	/>
+	>
+		<template #footer-note>
+			<HeaderButton
+				variant="ghost"
+				:label="__('Enroll from CSV')"
+				data-testid="csv-enroll"
+				@click="fromCsv = true"
+			/>
+		</template>
+	</EnrollStudentsForm>
 </template>
 
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import BatchCsvEnroll from '@/components/Enrollment/BatchCsvEnroll.vue'
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
+import HeaderButton from '@/components/HeaderButton.vue'
 import { paidKindForBatch } from '@/components/Enrollment/enrollment'
 import {
 	batchRouteLocation,
@@ -28,6 +46,7 @@ const props = defineProps<{
 }>()
 
 const user = inject<SessionUser>('$user')!
+const fromCsv = ref(false)
 const route = useRoute()
 const readOnlyMode = (window as Window & { read_only_mode?: boolean })
 	.read_only_mode

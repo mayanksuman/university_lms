@@ -109,6 +109,7 @@
 					{{ statusText }}
 				</span>
 				<div class="flex shrink-0 items-center gap-2">
+					<slot name="footer-note" />
 					<HeaderButton
 						v-if="detailsLabel && !detailsFirst"
 						data-testid="enroll-details"

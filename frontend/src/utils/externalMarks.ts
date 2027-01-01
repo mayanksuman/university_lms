@@ -32,6 +32,12 @@ export function externalTemplate(
 	]
 }
 
+/** An uploaded CSV's filled rows, without the quote downloadCsv puts before formula-like text. */
+export const readCsv = (text: string): string[][] =>
+	parseCsv(text.replace(/^\ufeff/, ''))
+		.map((row) => row.map((cell) => cell.trim().replace(/^'(?=[=+\-@])/, '')))
+		.filter((row) => row.some(Boolean))
+
 function parseCsv(text: string): string[][] {
 	const rows: string[][] = []
 	let row: string[] = []
@@ -62,10 +68,7 @@ export function readExternalUpload(
 	students: ExportStudent[],
 	exam: ExternalExam
 ): { marks: Record<string, number | null>; errors: string[] } {
-	// downloadCsv puts a quote before text that starts like a formula.
-	const [header, ...rows] = parseCsv(text.replace(/^\ufeff/, ''))
-		.map((row) => row.map((cell) => cell.trim().replace(/^'(?=[=+\-@])/, '')))
-		.filter((row) => row.some(Boolean))
+	const [header, ...rows] = readCsv(text)
 	const errors: string[] = []
 	const marks: Record<string, number | null> = {}
 	if (!header || header[2]?.trim() !== marksHeader(exam)) {
