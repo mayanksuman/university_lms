@@ -21,6 +21,7 @@ from lms.lms.assignment_files import (
 from lms.lms.assignment_kit.kit import validate_kit
 from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
+from lms.lms.group_work import validate_group_work
 from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.assessments import RenamableAssessment
 from lms.lms.schedule_utils import enrich_schedule_payload, validate_schedule_fields
@@ -67,6 +68,7 @@ class LMSAssignment(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, 
 
 	def validate(self) -> None:
 		validate_schedule_fields(self)
+		validate_group_work(self)
 		validate_marking(self)
 		validate_kit(self)
 		validate_assignment_files(self)

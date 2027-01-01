@@ -23,6 +23,7 @@ from lms.lms.assignment_kit.mixed import manual_part, take_manual_part
 from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
 from lms.lms.grading_lock import settle_grader
+from lms.lms.group_work.work import place_in_group, refuse_outside_group, show_group_work
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
@@ -86,12 +87,14 @@ class LMSAssignmentSubmission(Document):
 	def before_insert(self) -> None:
 		self.member = self.member or frappe.session.user
 		set_submission_scope(self)
+		place_in_group(self)
 		# One member's submissions queue on their User row, so validate_duplicates sees them all.
 		frappe.db.get_value("User", self.member, "name", for_update=True)
 
 	def validate(self) -> None:
 		self.validate_member()
 		self.validate_grading()
+		refuse_outside_group(self)
 		self.validate_answer_change()
 		self.sanitize_rich_text_fields()
 		self.validate_schedule_window()
@@ -129,7 +132,8 @@ class LMSAssignmentSubmission(Document):
 		return any(self.get(field) != before.get(field) for field in fields)
 
 	def validate_grading(self) -> None:
-		tested = self.flags.graded_by_tests  # fork: a score of 0 changes no field
+		# fork: a score of 0 changes no field, nor do group marks that wait for individual ones
+		tested = self.flags.graded_by_tests or self.flags.regrade
 		if not (tested or self.changed(GRADE_FIELDS)):
 			return
 		require_grader(self)
@@ -144,7 +148,7 @@ class LMSAssignmentSubmission(Document):
 		before = self.get_doc_before_save()
 		if not (before and self.changed(ANSWER_FIELDS)):
 			return
-		if before.member != frappe.session.user:
+		if before.member != frappe.session.user and not self.flags.group:
 			frappe.throw(_("Only the member can change their answer."), frappe.PermissionError)
 		if before.status != "Not Graded":
 			frappe.throw(_("This submission is graded, so its answer cannot change."))
@@ -152,7 +156,7 @@ class LMSAssignmentSubmission(Document):
 			self.evaluator_annotations = None  # they mark the file it replaces
 
 	def validate_answer(self) -> None:
-		if not (self.is_new() or self.changed(ANSWER_FIELDS)):
+		if not (self.is_new() or self.changed(ANSWER_FIELDS)) or self.flags.holds_no_work:
 			return
 		if not (has_message(self.answer) or self.assignment_attachment):
 			frappe.throw(_("Add an answer before you submit."))
@@ -186,7 +190,7 @@ class LMSAssignmentSubmission(Document):
 		"""A learner files and edits only their own answer to an assignment they can
 		open; staff act for a learner only on a submission they review."""
 		user = frappe.session.user
-		if self.member == user:
+		if self.member == user or self.flags.group:
 			if not can_access_assessment("LMS Assignment", self.assignment):
 				frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
 		elif not can_review_submission(self.doctype, self.as_dict(), user=user):
@@ -332,9 +336,11 @@ def get_submission(name: str) -> dict:
 			"evaluated_on",
 			"course",
 			"batch",
+			"assignment_group",
 		],
 		as_dict=True,
 	)
+	show_group_work(submission)
 	# email-ids: reviewers may get `member` again once no user ID is an email.
 	member = submission.pop("member")
 	hide_held_grade(submission, member)

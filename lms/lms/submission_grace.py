@@ -37,6 +37,8 @@ from frappe.utils.password import get_encryption_key
 from lms.lms.access.assessment import can_access_assessment, can_read_as_staff
 from lms.lms.assignment_kit import GRACE
 from lms.lms.batch_assessment import apply_batch_window, own_window
+from lms.lms.group_work import is_group_work
+from lms.lms.group_work.contributions import hand_in_archive
 from lms.lms.learner_methods import allow_learners
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.submission_batch import current_batch, mine
@@ -237,13 +239,20 @@ def _attach_archive(assignment: str, file_url: str, ticket: str | None, batch: s
 	if not file:
 		frappe.throw(_("Upload the archive first."), frappe.PermissionError)
 	digest = stored_sha256(file) if ticket else None
+	save = hand_in_archive if is_group_work(assignment) else _save_archive
+	with judged_at(ticket_time(ticket, assignment, digest)):
+		name = save(assignment, file_url)
+	stop_if_replaced(ticket, assignment)  # again before the commit: a run may have started meanwhile
+	return name
+
+
+def _save_archive(assignment: str, file_url: str) -> str:
+	user = frappe.session.user
 	name = frappe.db.get_value(SUBMISSION, mine(ASSIGNMENT, "assignment", assignment), for_update=True)
 	doc = frappe.get_doc(SUBMISSION, name) if name else frappe.new_doc(SUBMISSION)
 	doc.update({"assignment": assignment, "member": user, "assignment_attachment": file_url})
 	# The only way to set a kit's file (assignment_attachment.py).
 	doc.flags.attached_by_submit_py = True
-	with judged_at(ticket_time(ticket, assignment, digest)):
-		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own submission; validate checks it
-		doc.save(ignore_permissions=True)
-	stop_if_replaced(ticket, assignment)  # again before the commit: a run may have started meanwhile
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own submission; validate checks it
+	doc.save(ignore_permissions=True)
 	return doc.name

@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.assignment_kit import mixed
+from lms.lms.group_work.marks import settle as settle_group
 from lms.lms.quizzes.marks import format_marks, round_marks
 from lms.lms.rubric import active_rubric, score_rubric, validate_rubric
 
@@ -29,7 +30,7 @@ def get_marking(doctype: str, name: str) -> tuple[float, int]:
 
 def grade_assignment_by_marks(doc: Document) -> None:
 	"""A graded submission's status, from the marks its grader set."""
-	if mixed.settle(doc):  # an Assignment Kit graded by a person and by its tests
+	if settle_group(doc) or mixed.settle(doc):  # an Assignment Kit graded by a person and by its tests
 		return
 	max_marks, passing_percentage = get_marking("LMS Assignment", doc.assignment)
 	picked = pick_levels(doc, graded=doc.status != "Not Graded")

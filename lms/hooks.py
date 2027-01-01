@@ -204,6 +204,7 @@ doc_events = {
 	"LMS Assignment": {
 		"validate": CHILD_ROW_MOVE_GATE,
 		"after_insert": "lms.lms.telemetry.assignment_created",
+		"on_trash": "lms.lms.group_work.delete_groups",
 	},
 	"LMS Question": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
@@ -261,6 +262,7 @@ doc_events = {
 		"on_trash": [
 			"lms.lms.batch_assessment.delete_batch_settings",
 			"lms.lms.gradebook.delete_batch_gradebook",
+			"lms.lms.group_work.delete_groups",
 		],
 		"on_update": "lms.lms.telemetry.batch_saved",
 	},

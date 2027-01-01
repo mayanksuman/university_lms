@@ -93,6 +93,10 @@ lms.lms.evaluations.requests.cancel_evaluation
 lms.lms.evaluations.requests.get_upcoming_evaluations
 lms.lms.evaluations.requests.request_evaluation
 lms.lms.gradebook.get_my_marks
+lms.lms.group_work.contributions.get_contribution_state
+lms.lms.group_work.work.get_my_group
+lms.lms.group_work.work.serve_work_file
+lms.lms.group_work.work.submit_group_work
 lms.lms.home.learner.discover_home
 lms.lms.home.learner.my_learning_home
 lms.lms.home.lists.get_my_live_classes

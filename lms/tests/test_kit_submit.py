@@ -332,3 +332,59 @@ class TestUpload(unittest.TestCase):
 				self.assertEqual(
 					sent, dict.fromkeys(("commit_archive", "upload_compressed_file", "attach_archive"), batch)
 				)
+
+
+class TestContributionCsv(unittest.TestCase):
+	"""Group work: submit.py checks contribution.csv before anything is packed."""
+
+	def setUp(self):
+		self.folder = tempfile.mkdtemp()
+		self.addCleanup(shutil.rmtree, self.folder)
+		previous = os.getcwd()
+		os.chdir(self.folder)
+		self.addCleanup(os.chdir, previous)
+		self.write("roll_number,name,contribution\n101,Sam,\n102,Sia,\n")
+		self.config = {
+			"lms_assignment": "group-kit",
+			"contribution_file": "contribution.csv",
+			"group_members": ["101", "102"],
+			"group_member_names": {"101": "Sam", "102": "Sia"},
+		}
+
+	def write(self, text):
+		with open("contribution.csv", "w") as f:
+			f.write(text)
+
+	def check(self, rows=None):
+		site = Mock()
+		site.call.return_value = {"rows": rows, "submitted_by": "Sia", "submitted_on": "3 Dec"}
+		out = io.StringIO()
+		with contextlib.redirect_stdout(out):
+			submit.check_contributions(site, self.config)
+		return out.getvalue()
+
+	def test_an_unfilled_file_stops_the_first_submission(self):
+		with self.assertRaisesRegex(submit.FrappeError, "Fill in contribution.csv"):
+			self.check()
+		self.write("roll_number,name,contribution\n101,Sam,Code\n102,Sia,\n")
+		with self.assertRaisesRegex(
+			submit.FrappeError, r"No contribution yet in contribution.csv for: Sia \(102\)"
+		):
+			self.check()
+
+	def test_a_missing_member_or_changed_members_stop(self):
+		self.write("roll_number,name,contribution\n101,Sam,Code\n")
+		with self.assertRaisesRegex(submit.FrappeError, r"contribution.csv has no line for: Sia \(102\)"):
+			self.check()
+		self.write("roll_number,name,contribution\n101,Sam,Code\n102,Sia,Tests\n103,Raj,Docs\n")
+		with self.assertRaisesRegex(submit.FrappeError, "Don't add, remove or change members"):
+			self.check()
+
+	def test_a_filled_file_goes_and_an_unchanged_one_is_said_so(self):
+		self.write("roll_number,name,contribution\r\n101,Sam,Code\r\n102,Sia,Tests\r\n")
+		self.assertIn("contributions for 2 members", self.check())
+		same = [["101", "Sam", "Code"], ["102", "Sia", "Tests"]]
+		self.assertIn("hasn't changed", self.check(same))
+		self.assertIn(
+			"replaces the one Sia submitted", self.check([["101", "Sam", "x"], ["102", "Sia", "y"]])
+		)

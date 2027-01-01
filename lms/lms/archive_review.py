@@ -28,6 +28,7 @@ from lms.lms.assignment_attachment import stored_content
 from lms.lms.assignment_kit.kit import SYSTEM_FILES
 from lms.lms.assignment_kit.review import check_submission
 from lms.lms.course_packages import CoursePackageRenderer
+from lms.lms.group_work import work_of
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
 from lms.lms.submission_access import files_closed_to, is_learner_view
@@ -183,7 +184,7 @@ def _readable_archive(submission: str) -> Document:
 		"LMS Assignment Submission", submission
 	):
 		frappe.throw(_("You cannot read this submission."), frappe.PermissionError)
-	doc = frappe.get_doc("LMS Assignment Submission", submission)
+	doc = work_of(frappe.get_doc("LMS Assignment Submission", submission))
 	if (
 		frappe.db.get_value("LMS Assignment", doc.assignment, "type") != "Assignment Kit"
 		or not doc.assignment_attachment

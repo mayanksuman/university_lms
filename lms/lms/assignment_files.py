@@ -112,22 +112,29 @@ def serve_assignment_files(assignment: dict) -> dict:
 @rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 def serve_file(assignment: str, file_url: str) -> Response:
 	"""Stream a file attached to an assignment to whoever may open the assignment."""
-	file_url = unquote(file_url)
+	if not can_access_assessment(ASSIGNMENT, assignment):
+		raise frappe.PermissionError
+	return serve_attached(unquote(file_url), ASSIGNMENT, assignment, FIELDS)
+
+
+def serve_attached(file_url: str, doctype: str, name: str, fields: tuple[str, ...]) -> Response:
+	"""Stream the private file at `file_url` if it is attached to that record's `fields`. The
+	caller has checked who asks."""
 	relative_path = get_private_path(file_url)
 	attached = frappe.get_all(
 		"File",
 		{
 			"file_url": file_url,
 			"is_private": 1,
-			"attached_to_doctype": ASSIGNMENT,
-			"attached_to_name": assignment,
-			"attached_to_field": ["in", FIELDS],
+			"attached_to_doctype": doctype,
+			"attached_to_name": name,
+			"attached_to_field": ["in", fields],
 		},
 		["file_name", "file_url"],
 	)
 	# The filter ignores case; the bytes on disk belong to one exact path.
 	file = next((row for row in attached if row.file_url == file_url), None)
-	if not file or not can_access_assessment(ASSIGNMENT, assignment):
+	if not file:
 		raise frappe.PermissionError
 	download_name = course_lesson._download_name(file.file_name, relative_path)
 	return course_lesson._serve_private_file(relative_path, download_name)

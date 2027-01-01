@@ -2,13 +2,14 @@
 	<div class="space-y-3" data-testid="assignment-kit-panel">
 		<!-- Part of the brief, so it downloads after the close too. -->
 		<Button
+			v-if="!captainOnly"
 			variant="solid"
 			size="sm"
 			:href="kitUrl(assignment)"
 			iconLeft="lucide-download"
 			:label="__('Download kit')"
 		/>
-		<p v-if="!closed" class="text-p-sm text-ink-gray-6">
+		<p v-if="!closed && !captainOnly" class="text-p-sm text-ink-gray-6">
 			{{ __('Submit by running') }}
 			<code class="rounded-4 bg-surface-gray-2 px-1">python submit.py</code>
 			{{ __('inside the kit folder.') }}
@@ -53,6 +54,8 @@ const props = defineProps<{
 	submission: string
 	// Submitting isn't open now.
 	closed?: boolean
+	// Group work, and they are not the captain.
+	captainOnly?: boolean
 }>()
 
 const answer = useFrappeGetCall<{

@@ -240,6 +240,14 @@ declare module './sdk/types' {
 		'lms.lms.gradebook.upload_external_marks': { params: { batch: string; exam: string; marks: Record<string, number | null> }; result: null }
 		'lms.lms.grading_lock.get_grading_lock': { params: { submission: string }; result: Record<string, any> }
 		'lms.lms.grading_lock.next_ungraded_submission': { params: { submission: string }; result: string | null }
+		'lms.lms.group_work.contributions.get_contribution_state': { params: { assignment: string; batch?: string | null }; result: Record<string, any> }
+		'lms.lms.group_work.marks.get_group_grading': { params: { submission: string }; result: Record<string, any> }
+		'lms.lms.group_work.marks.grade_group': { params: { submission: string; group_marks?: number | null; rubric_scores?: string | null; group_comments?: string | null; members?: Array<Record<string, any>> | null }; result: Record<string, any> }
+		'lms.lms.group_work.roster.get_groups': { params: { batch: string; assignment: string }; result: Array<Array<string>> }
+		'lms.lms.group_work.roster.save_groups': { params: { batch: string; assignment: string; rows: Array<Array<string>> }; result: number }
+		'lms.lms.group_work.work.submit_group_work': { params: { assignment: string; contributions: Record<string, string>; answer?: string | null; assignment_attachment?: string | null }; result: string }
+		'lms.lms.group_work.work.get_my_group': { params: { assignment: string }; result: Record<string, any> | null }
+		'lms.lms.group_work.work.serve_work_file': { params: { file: string }; result: unknown }
 		'lms.lms.home.admin.admin_home': { params: {}; result: Record<string, any> }
 		'lms.lms.home.learner.my_learning_home': { params: {}; result: Array<Record<string, any>> }
 		'lms.lms.home.learner.discover_home': { params: {}; result: Record<string, any> }

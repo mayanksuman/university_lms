@@ -11,6 +11,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from lms.lms.group_work import group_max
 from lms.lms.quizzes.marks import format_marks, round_marks
 
 ASSIGNMENT = "LMS Assignment"
@@ -25,15 +26,15 @@ def is_mixed(assignment: str) -> bool:
 
 
 def tests_max(assignment: str) -> float:
-	"""The tests' marks: the automatic part, or all of max_marks on an Automatic kit."""
-	field = "test_marks" if is_mixed(assignment) else "max_marks"
-	return round_marks(frappe.db.get_value(ASSIGNMENT, assignment, field))
+	"""The tests' marks: the automatic part, or all that is graded on an Automatic kit."""
+	doc = frappe.get_cached_doc(ASSIGNMENT, assignment)
+	return round_marks(doc.test_marks) if is_mixed(assignment) else group_max(doc)
 
 
 def manual_max(doc: Document) -> float:
 	"""What a grader gives on LMS Assignment `doc`, so what its rubric adds up to."""
 	mixed = doc.type == "Assignment Kit" and doc.grading_method == MIXED
-	return round_marks(flt(doc.max_marks) - (flt(doc.test_marks) if mixed else 0))
+	return round_marks(group_max(doc) - (flt(doc.test_marks) if mixed else 0))
 
 
 def take_manual_part(doc: Document) -> None:
@@ -48,7 +49,7 @@ def manual_part(submission: dict, member: str) -> dict | None:
 	from lms.lms.submission_access import is_learner_view
 
 	shown = frappe._dict(assignment=submission["assignment"], member=member)
-	if not is_mixed(shown.assignment) or is_learner_view(shown):
+	if submission["assignment_group"] or not is_mixed(shown.assignment) or is_learner_view(shown):
 		return None
 	graded, marks = frappe.db.get_value(
 		"LMS Assignment Submission", submission["name"], ["manual_graded", "manual_marks"]

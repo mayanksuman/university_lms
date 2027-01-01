@@ -102,8 +102,18 @@
 							theme="amber"
 							:title="scheduleMessage"
 						/>
+						<GroupWork
+							v-if="assignmentDoc.group_work && !canGradeSubmission"
+							ref="groupWork"
+							v-model:contributions="contributions"
+							v-model:captain="isCaptain"
+							:assignment="assignmentID"
+							:is-kit="isKit"
+							:editable="canModifyAssignment && !isKit"
+						/>
 						<AssignmentKitPanel
 							v-if="isKit && !canGradeSubmission"
+							:captain-only="isGroupMate"
 							:assignment="assignmentID"
 							:closed="
 								scheduleBlocked ||
@@ -247,7 +257,8 @@
 								!['Pass', 'Fail', 'Awaiting results'].includes(
 									submissionDoc?.status ?? ''
 								) &&
-								isOwnSubmission
+								isOwnSubmission &&
+								!isGroupMate
 							"
 							class="flex items-start gap-x-2"
 						>
@@ -311,8 +322,17 @@
 								v-if="submissionDoc && isKit"
 								:submission="submissionDoc"
 							/>
+							<GroupGrading
+								v-if="submissionDoc && assignmentDoc.group_work"
+								ref="groupGrading"
+								:assignment-i-d="assignmentID"
+								:submission="submissionDoc"
+								:rubric="rubric"
+								:locked="isGradeLocked"
+								:waiting="isGradeWaiting"
+							/>
 							<RubricGrading
-								v-if="submissionDoc && rubric"
+								v-else-if="submissionDoc && rubric"
 								:rubric="rubric"
 								:submission="submissionDoc"
 								:assignment="gradedAssignment"
@@ -332,7 +352,7 @@
 								:options="submissionStatusOptions"
 								:disabled="isGradeLocked || isGradeWaiting"
 							/>
-							<div>
+							<div v-if="!assignmentDoc.group_work">
 								<InputLabel
 									:id="commentsLabelId"
 									:label="__('Comments')"
@@ -356,7 +376,7 @@
 								/>
 							</div>
 							<NextUngradedButton
-								v-if="submissionDoc"
+								v-if="submissionDoc && !assignmentDoc.group_work"
 								:assignment-i-d="assignmentID"
 								:submission="submissionDoc"
 								:dirty="isDirty"
@@ -473,6 +493,14 @@ const AssignmentKitReviewNotes = defineAsyncComponent(() =>
 	import('@/components/AssignmentKitReviewNotes.vue').then((m) => m.default)
 )
 
+// fork: group work only
+const GroupWork = defineAsyncComponent(() =>
+	import('@/components/GroupWork.vue').then((m) => m.default)
+)
+const GroupGrading = defineAsyncComponent(() =>
+	import('@/components/GroupGrading.vue').then((m) => m.default)
+)
+
 type SubmissionStatus = 'Not Graded' | 'Pass' | 'Fail' | 'Awaiting results'
 
 interface AssignmentDetails extends ScheduledAssessment {
@@ -489,6 +517,7 @@ interface AssignmentDetails extends ScheduledAssessment {
 		| 'Video'
 	max_marks?: number
 	passing_percentage?: number
+	group_work?: number
 	reference_files?: ReferenceFile[]
 	use_rubric?: number
 	rubric?: string | null
@@ -530,6 +559,11 @@ const user = inject<SessionUser>('$user')!
 const isDirty = ref(false)
 const isGradeLocked = ref<boolean>(false)
 const isGradeWaiting = ref<boolean>(false)
+// fork: group work, which its captain hands in with what each member did
+const isCaptain = ref<boolean>(false)
+const contributions = ref<Record<string, string>>({})
+const groupWork = ref<{ reload: () => Promise<unknown> } | null>(null)
+const groupGrading = ref<{ save: () => Promise<void> } | null>(null)
 
 const props = withDefaults(
 	defineProps<{
@@ -623,6 +657,18 @@ const sendSubmission = <T>(method: string, params: Record<string, unknown>) =>
 		.post<{ message: T }>(`${SUBMISSION_API}.${method}`, params)
 		.then((body) => body.message)
 
+// fork: as `save_own_submission`, for the learner or for their group
+const saveAnswer = async (params: Record<string, unknown>): Promise<string> => {
+	if (!assignmentDoc.value?.group_work)
+		return sendSubmission<string>('save_own_submission', params)
+	const { message } = await call.post<{ message: string }>(
+		'lms.lms.group_work.work.submit_group_work',
+		{ ...params, contributions: contributions.value }
+	)
+	await groupWork.value?.reload()
+	return message
+}
+
 const isOwnSubmission = computed<boolean>(
 	() =>
 		Boolean(user.data?.username) &&
@@ -680,7 +726,7 @@ const addNewSubmission = () => {
 		isSubmitting.value = false
 		return
 	}
-	sendSubmission<string>('save_own_submission', { ...doc })
+	saveAnswer({ ...doc })
 		.then((name) => {
 			toast.success(__('Assignment submitted successfully'))
 			currentSubmission.value = name
@@ -711,9 +757,10 @@ const addNewSubmission = () => {
 
 // The learner edits their answer; a reviewer grades it. Staff may do both on their own.
 const saveChanges = async (): Promise<unknown> => {
+	if (groupGrading.value) return groupGrading.value.save()
 	const saved = submission.data?.message
 	if (isOwnSubmission.value && saved?.status == 'Not Graded') {
-		await sendSubmission('save_own_submission', {
+		await saveAnswer({
 			assignment: props.assignmentID,
 			answer: answer.value,
 			assignment_attachment: attachment.value,
@@ -796,8 +843,12 @@ const canGradeSubmission = computed(() => {
 	)
 })
 
+const isGroupMate = computed(
+	() => Boolean(assignmentDoc.value?.group_work) && !isCaptain.value
+)
+
 const canModifyAssignment = computed(() => {
-	if (scheduleBlocked.value) {
+	if (scheduleBlocked.value || isGroupMate.value) {
 		return false
 	}
 	if (currentSubmission.value == 'new') {

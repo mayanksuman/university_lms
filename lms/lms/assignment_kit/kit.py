@@ -31,6 +31,8 @@ from lms.lms.access.assessment import can_access_assessment
 from lms.lms.assignment_attachment import ARCHIVES, is_document, stored_content
 from lms.lms.assignment_kit.upload import receive_upload, refuse_type, store_upload
 from lms.lms.course_package_upload import SKIPPED_NAMES
+from lms.lms.group_work import group_max
+from lms.lms.group_work.contributions import for_kit
 from lms.lms.learner_methods import allow_learners
 from lms.lms.submission_archive import uncompress
 from lms.lms.submission_batch import told_batch
@@ -416,12 +418,12 @@ def _check_automatic(doc: Document) -> None:
 		frappe.throw(_("Automatic grading needs Max Marks above 0."))
 	if doc.grading_method == "Automatic" and doc.get("use_rubric"):
 		frappe.throw(_("Automatic grading has no rubric: choose Manual + Automatic for a graded part."))
-	if doc.grading_method == "Manual + Automatic" and not 0 < flt(doc.test_marks) < flt(doc.max_marks):
+	if doc.grading_method == "Manual + Automatic" and not 0 < flt(doc.test_marks) < group_max(doc):
 		frappe.throw(
 			_(
 				"The manual and automatic parts each need marks: set the automatic part's marks above 0 "
 				"and below Max Marks ({0})."
-			).format(doc.max_marks)
+			).format(group_max(doc))
 		)
 	if not doc.test_kit:
 		frappe.throw(_("Automatic grading needs a test kit."))
@@ -507,21 +509,28 @@ def get_kit_files(assignment: str) -> dict:
 	}
 
 
-def for_batch(content: bytes, batch: str | None) -> bytes:
+def for_learner(content: bytes, assignment: str) -> bytes:
 	"""A built kit, its config naming the batch it is downloaded for. submit.py reports it, and
-	the server takes the archive only for that batch (submission_grace.py)."""
-	if not batch:
+	the server takes the archive only for that batch (submission_grace.py). Group work adds its
+	contribution.csv, one more submission file."""
+	batch = told_batch(ASSIGNMENT, assignment, frappe.session.user)
+	added, files = for_kit(assignment)
+	if not batch and not files:
 		return content
 	out = io.BytesIO()
 	with zipfile.ZipFile(io.BytesIO(content)) as kit, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
 		top = kit.namelist()[0].split("/", 1)[0]
-		text = json.dumps({**json.loads(kit.read(f"{top}/{CONFIG}")), "batch": batch}, indent=2)
+		config = {**json.loads(kit.read(f"{top}/{CONFIG}")), "batch": batch, **added}
+		config["submission_files"] += list(files)
+		text = json.dumps(config, indent=2)
 		changed = {
 			f"{top}/{CONFIG}": text,
 			f"{top}/{CONFIG_SUM}": hashlib.sha256(text.encode()).hexdigest() + "\n",
 		}
 		for info in kit.infolist():
 			zf.writestr(info, changed.get(info.filename) or kit.read(info))
+		for path, data in files.items():
+			zf.writestr(f"{top}/{path}", data)
 	return out.getvalue()
 
 
@@ -557,7 +566,7 @@ def download_kit(assignment: str) -> None:
 			deduplicate=True,
 			job_id=f"rebuild-kit-{doc.name}",
 		)
-	content = for_batch(content, told_batch(ASSIGNMENT, doc.name, frappe.session.user))
+	content = for_learner(content, doc.name)
 	frappe.local.response.update(filename=f"{doc.name}.zip", filecontent=content, type="download")
 
 

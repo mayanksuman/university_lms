@@ -18,6 +18,14 @@
 	</Button>
 	<Dialog v-if="setting" v-model:open="open" :title="title" size="md">
 		<div class="space-y-4" @click.stop>
+			<GroupsCsv
+				v-if="setting.can_edit_all && setting.ungrouped"
+				:batch="batchName"
+				:assignment="row.assessment_name"
+				:title="title"
+				:ungrouped="setting.ungrouped"
+				@saved="settings.mutate()"
+			/>
 			<template v-if="setting.can_edit_all">
 				<MultiSelect
 					v-if="setting.needs_evaluator"
@@ -56,6 +64,7 @@
 				variant="solid"
 				:label="__('Save')"
 				:loading="saving"
+				:disabled="setting.can_edit_all && Boolean(setting.ungrouped?.length)"
 				@click="save"
 			/>
 		</template>
@@ -67,6 +76,7 @@
 // (lms/lms/batch_assessment.py). Every row reads the same cached answer.
 import { computed, reactive, ref } from 'vue'
 import { Button, Dialog, FormControl, MultiSelect, toast } from 'frappe-ui'
+import GroupsCsv from '@/components/GroupsCsv.vue'
 import { useFrappeGetCall, useFrappePostCall } from '@/data'
 import dayjs from '@/utils/dayjs'
 import { fromDatetimeLocal, toDatetimeLocal } from '@/utils/schedule'
@@ -85,6 +95,8 @@ interface Setting {
 	closes: string | null
 	can_edit: boolean
 	can_edit_all: boolean
+	/** On group work: who has no group yet. */
+	ungrouped?: string[]
 }
 
 const props = defineProps<{
@@ -111,8 +123,9 @@ const setting = computed(() =>
 const title = computed(() => props.row.title || props.row.assessment_name)
 const day = (value: string) => dayjs(value).format('D MMM, HH:mm')
 const summary = computed(() => {
-	const { evaluator_names, opens, closes } = setting.value!
+	const { evaluator_names, opens, closes, ungrouped } = setting.value!
 	return [
+		ungrouped?.length && __('{0} without a group').format(ungrouped.length),
 		evaluator_names.join(', '),
 		opens &&
 			dayjs(opens).isAfter(dayjs()) &&

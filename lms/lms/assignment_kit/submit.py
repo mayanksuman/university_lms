@@ -802,6 +802,66 @@ def pack_submission_archive(config, user, fingerprint):
 	return archive_name
 
 
+def read_contribution_rows(path):
+	"""contribution.csv's rows after its header, as [roll_number, name, contribution]."""
+	import csv
+
+	with open(path, newline="", encoding="utf-8-sig") as f:
+		rows = [row for row in csv.reader(f) if any(cell.strip() for cell in row)]
+	if not rows or [c.strip() for c in rows[0]] != ["roll_number", "name", "contribution"]:
+		raise FrappeError(f"{path} is missing or damaged: download the kit again.")
+	return [[c.strip() for c in (row + ["", "", ""])[:3]] for row in rows[1:]]
+
+
+def check_contributions(site, config):
+	"""Group work: contribution.csv says what each member did. Stop, uploading nothing,
+	when it is missing, its members were changed, or a contribution is empty; say so
+	when it hasn't changed since the group's last submission."""
+	path = config.get("contribution_file")
+	if not path:
+		return
+	if not os.path.isfile(path):
+		raise FrappeError(f"{path} is missing: download the kit again.")
+	rows = read_contribution_rows(path)
+	state = site.call(
+		"lms.lms.group_work.contributions.get_contribution_state",
+		post=True,
+		assignment=config["lms_assignment"],
+		batch=config.get("batch"),
+	)
+	check_contribution_members(path, config, [row[0] for row in rows])
+	unfilled = [f"{row[1] or row[0]} ({row[0]})" for row in rows if not row[2]]
+	if unfilled:
+		raise FrappeError(
+			f"Fill in {path}: one line for each member, saying what they did, then run submit.py again.\n"
+			f"   No contribution yet in {path} for: {', '.join(unfilled)}."
+		)
+	last = state.get("rows")
+	if not last:
+		print(f"📝 {path}: contributions for {len(rows)} members.")
+	elif [row[2] for row in rows] == [row[2] for row in last]:
+		print(f"📝 {path} hasn't changed since your group's last submission.")
+	else:
+		print(
+			f"📝 Your {path} replaces the one {state['submitted_by']} submitted on {state['submitted_on']}."
+		)
+
+
+def check_contribution_members(path, config, rolls):
+	"""`rolls`, the file's, are the ones the kit was downloaded with."""
+	members = config["group_members"]
+	missing = [f"{config['group_member_names'].get(r) or r} ({r})" for r in members if r not in rolls]
+	if missing:
+		raise FrappeError(
+			f"{path} has no line for: {', '.join(missing)}. Put their lines back, "
+			"as they were in the kit, saying what they did."
+		)
+	if rolls != members:
+		raise FrappeError(
+			f"Don't add, remove or change members in {path}. If your group changed, download the kit again."
+		)
+
+
 def run_submission():
 	config = load_config()
 	fingerprint = load_fingerprint(config)
@@ -809,6 +869,7 @@ def run_submission():
 	with Frappe.connect(url=config.get("lms_base_url")) as site:
 		user = site.call("frappe.auth.get_logged_user")
 		print(f"\t Logged in as {user}")
+		check_contributions(site, config)  # group work only
 		# Nothing changed since the last archive: send it again as it is, without
 		# re-running the notebook, which would change its checksum.
 		archive_name = reusable_archive(config, user)

@@ -14,6 +14,9 @@
   "grade_assignment",
   "max_marks",
   "passing_percentage",
+  "group_work",
+  "max_group_marks",
+  "max_individual_marks",
   "use_rubric",
   "rubric",
   "section_break_kit",
@@ -118,6 +121,32 @@
    "fieldtype": "Int",
    "label": "Passing Percentage",
    "non_negative": 1
+  },
+  {
+   "default": "0",
+   "description": "Learners hand it in as groups, formed per batch (lms/lms/group_work). Max marks is then group marks plus individual marks.",
+   "fieldname": "group_work",
+   "fieldtype": "Check",
+   "label": "Group Work"
+  },
+  {
+   "depends_on": "group_work",
+   "description": "Given once per group, the same to every member. More than 0.",
+   "fieldname": "max_group_marks",
+   "fieldtype": "Float",
+   "label": "Max Group Marks",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "default": "0",
+   "depends_on": "group_work",
+   "description": "Given per member, e.g. by their declared contribution. 0 for none.",
+   "fieldname": "max_individual_marks",
+   "fieldtype": "Float",
+   "label": "Max Individual Marks",
+   "non_negative": 1,
+   "precision": "2"
   },
   {
    "default": "0",

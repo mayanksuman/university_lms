@@ -39,8 +39,9 @@
 					doctype="LMS Course"
 					placeholder=" "
 				/>
+				<GroupWorkFields :doc="assignment" />
 				<MarkingFields :doc="assignment" />
-				<RubricBuilder :assignment="assignment" :test-marks="testMarks" />
+				<RubricBuilder :assignment="assignment" :test-marks="notByRubric" />
 				<AssignmentKitSettings
 					v-if="
 						editingName && assignmentDoc.data.value?.type === 'Assignment Kit'
@@ -155,6 +156,7 @@ import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import AssignmentReferenceFiles from '@/components/AssignmentReferenceFiles.vue'
 import RubricBuilder from '@/components/RubricBuilder.vue'
+import GroupWorkFields from '@/components/GroupWorkFields.vue'
 import MarkingFields from '@/components/MarkingFields.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import Link from '@/components/Controls/Link.vue'
@@ -228,6 +230,9 @@ interface AssignmentFields {
 	course: string
 	max_marks?: number
 	passing_percentage?: number
+	group_work?: number
+	max_group_marks?: number
+	max_individual_marks?: number
 	reference_files?: string | null
 	use_rubric?: number
 	rubric?: unknown
@@ -245,6 +250,13 @@ const assignment = reactive<AssignmentFields>({
 	schedule_start: null,
 	schedule_end: null,
 })
+
+// fork: of max marks, what its rubric doesn't give
+const notByRubric = computed(
+	() =>
+		testMarks.value +
+		(assignment.group_work ? assignment.max_individual_marks ?? 0 : 0)
+)
 
 // C4: edit mode used to copy its values out of the parent list's in-memory
 // array, which is empty when someone lands here by link or reload — the form
@@ -289,6 +301,9 @@ watch(
 		assignment.course = doc.course || ''
 		assignment.max_marks = doc.max_marks
 		assignment.passing_percentage = doc.passing_percentage
+		assignment.group_work = doc.group_work
+		assignment.max_group_marks = doc.max_group_marks
+		assignment.max_individual_marks = doc.max_individual_marks
 		assignment.reference_files = doc.reference_files
 		assignment.use_rubric = doc.use_rubric
 		assignment.rubric = doc.rubric

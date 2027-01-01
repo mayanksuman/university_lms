@@ -106,6 +106,8 @@ def next_ungraded_submission(submission: str) -> str | None:
 		"name": ["!=", doc.name],
 		**batch_filter(doc.batch),
 	}
+	if doc.assignment_group:  # fork: graded whole, so on to another group
+		waiting["assignment_group"] = ["!=", doc.assignment_group]
 	queue = frappe.get_list(
 		"LMS Assignment Submission", waiting, ["name", "creation"], order_by="creation asc, name asc"
 	)

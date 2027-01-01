@@ -1,5 +1,6 @@
 <template>
 	<FormControl
+		v-if="!doc.group_work"
 		v-bind="$attrs"
 		:model-value="doc.max_marks ?? 0"
 		type="number"
@@ -26,5 +27,12 @@
 // Fork: the marks fields of the assignment and programming exercise forms.
 import { FormControl } from 'frappe-ui'
 
-defineProps<{ doc: { max_marks?: number; passing_percentage?: number } }>()
+defineProps<{
+	doc: {
+		max_marks?: number
+		passing_percentage?: number
+		// Max marks is then the sum of its own two fields (GroupWorkFields).
+		group_work?: number
+	}
+}>()
 </script>

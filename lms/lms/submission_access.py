@@ -9,6 +9,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate
 
 from lms.lms.access.assessment import can_read_as_staff
+from lms.lms.group_work import shares_work
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
 
@@ -24,9 +25,10 @@ def files_closed_to(doc: Document | dict, user: str | None = None) -> bool:
 
 
 def is_learner_view(doc: Document | dict, user: str | None = None) -> bool:
-	"""The member reading their own submission, rather than staff reviewing it."""
+	"""The member reading their own submission or their group's work, rather than staff reviewing it."""
 	user = user or frappe.session.user
-	return doc.member == user and not can_read_as_staff(ASSIGNMENT, doc.assignment, user=user)
+	reads = doc.member == user or shares_work(doc, user)
+	return reads and not can_read_as_staff(ASSIGNMENT, doc.assignment, user=user)
 
 
 class SubmissionFile:
@@ -42,7 +44,7 @@ class SubmissionFile:
 			for doc in frappe.get_all(
 				SUBMISSION,
 				{"assignment_attachment": self.file_url},
-				["assignment", "member", "batch", "assignment_attachment"],
+				["name", "assignment", "member", "batch", "assignment_attachment"],
 			)
 			if doc.assignment_attachment == self.file_url  # the collation ignores case
 		]

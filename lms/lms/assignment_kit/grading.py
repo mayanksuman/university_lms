@@ -38,6 +38,8 @@ from lms.lms.assignment_kit.kit import (
 )
 from lms.lms.assignment_kit.mixed import is_mixed, tests_max
 from lms.lms.batch_assessment import apply_batch_window, own_window
+from lms.lms.group_work import work_of
+from lms.lms.group_work.marks import after_tests
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
 from lms.lms.result_release import is_held
@@ -346,6 +348,7 @@ def apply_result(submission: str, run: dict) -> None:
 	doc.flags.graded_by_tests = True  # grading_lock.py, and mixed.py adds the manual part
 	# nosemgrep: lms-unjustified-ignore-permissions - the scheduler records the runner's result
 	doc.save(ignore_permissions=True)
+	after_tests(doc)
 
 
 def poll_runner() -> None:
@@ -430,14 +433,16 @@ def get_test_results(submission: str) -> dict | None:
 	if not frappe.db.exists(SUBMISSION, submission) or not can_read(SUBMISSION, submission):
 		frappe.throw(_("You cannot read this submission."), frappe.PermissionError)
 	doc = frappe.get_doc(SUBMISSION, submission)
-	if doc.status not in GRADED or doc.auto_status != "Done":
+	work = work_of(doc)
+	if doc.status not in GRADED or work.auto_status != "Done":
 		return None
 	if doc.member == frappe.session.user and is_held(doc.batch, ASSIGNMENT, doc.assignment, doc.member):
 		return None
-	report = frappe.parse_json(doc.auto_report or "{}") or {}
+	report = frappe.parse_json(work.auto_report or "{}") or {}
+	in_part = is_mixed(doc.assignment) or doc.assignment_group
 	return {
-		"score": doc.auto_score,
-		"max_marks": tests_max(doc.assignment) if is_mixed(doc.assignment) else doc.max_marks,
+		"score": work.auto_score,
+		"max_marks": tests_max(doc.assignment) if in_part else doc.max_marks,
 		"stopped": report.get("stopped", ""),
 		"tests": [{"name": t.get("name"), "outcome": t.get("outcome")} for t in report.get("tests") or []],
 	}

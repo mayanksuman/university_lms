@@ -13,6 +13,7 @@
   "column_break_3",
   "member",
   "member_name",
+  "assignment_group",
   "evaluator",
   "evaluator_name",
   "evaluated_on",
@@ -87,6 +88,15 @@
    "in_standard_filter": 1,
    "label": "Member Name",
    "read_only": 1
+  },
+  {
+   "description": "Group work: the member's group (lms/lms/group_work). Its work is on the group's Work Submission.",
+   "fieldname": "assignment_group",
+   "fieldtype": "Link",
+   "label": "Group",
+   "options": "LMS Assignment Group",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "course",

@@ -152,6 +152,9 @@ def get_batch_assessment_settings(batch: str) -> dict:
 				"can_edit_all": edits,
 			}
 		)
+	from lms.lms.group_work.roster import add_ungrouped
+
+	add_ungrouped(batch, settings)
 	return {
 		"assessments": settings,
 		"graders": [{"value": user, "label": names.get(user) or user} for user in graders],
@@ -177,6 +180,9 @@ def save_batch_assessment_setting(
 	name = frappe.db.get_value(SETTING, key)
 	doc = frappe.get_doc(SETTING, name) if name else frappe.new_doc(SETTING, **key)
 	if edits:
+		from lms.lms.group_work.roster import check_everyone_grouped
+
+		check_everyone_grouped(batch, assessment_type, assessment_name)
 		doc.set("evaluators", [{"evaluator": user} for user in dict.fromkeys(evaluators or [])])
 		doc.schedule_start = schedule_start or None
 	else:
