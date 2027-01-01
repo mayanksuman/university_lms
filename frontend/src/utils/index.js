@@ -634,9 +634,12 @@ export const validateFile = async (
 
 	if (fileType == 'pdf' && extension != 'pdf') {
 		return error(__('Only PDF files are allowed.'))
-	} else if (fileType == 'document' && !['doc', 'docx'].includes(extension)) {
+	} else if (
+		fileType == 'document' &&
+		!['doc', 'docx', 'odt'].includes(extension)
+	) {
 		return error(
-			__('Only document file of type .doc or .docx are allowed.')
+			__('Only document file of type .doc, .docx or .odt are allowed.')
 		)
 	} else if (fileType == 'zip' && extension != 'zip') {
 		return error(__('Only ZIP files are allowed.'))

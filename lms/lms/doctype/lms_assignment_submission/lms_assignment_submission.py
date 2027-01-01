@@ -19,6 +19,7 @@ from lms.lms.access.submission import (
 	submission_query_conditions,
 )
 from lms.lms.assessment_marks import grade_assignment_by_marks
+from lms.lms.assignment_attachment import delete_replaced_attachment, validate_file_content
 from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
@@ -31,7 +32,7 @@ from lms.lms.utils import get_lms_route
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg", ".m4a", ".aac", ".oga", ".opus", ".weba")
 # The files each file assignment takes; the upload picker filters the same in the browser.
 FILE_EXTENSIONS = {
-	"Document": (".doc", ".docx"),
+	"Document": (".doc", ".docx", ".odt"),
 	"PDF": (".pdf",),
 	"Image": (
 		*(".png", ".jpg", ".jpeg", ".jfif", ".gif", ".webp", ".svg", ".bmp"),
@@ -93,7 +94,8 @@ class LMSAssignmentSubmission(Document):
 
 	def validate_file(self) -> None:
 		"""A file assignment is answered with a file of its type, through the API too."""
-		extensions = FILE_EXTENSIONS.get(frappe.db.get_value("LMS Assignment", self.assignment, "type"))
+		kind = frappe.db.get_value("LMS Assignment", self.assignment, "type")
+		extensions = FILE_EXTENSIONS.get(kind)
 		path = (self.assignment_attachment or "").split("?", 1)[0].lower()
 		if extensions and not path.endswith(extensions):
 			frappe.throw(
@@ -102,6 +104,8 @@ class LMSAssignmentSubmission(Document):
 				),
 				title=_("Wrong File Type"),
 			)
+		if extensions:
+			validate_file_content(self, kind)
 
 	def sanitize_rich_text_fields(self) -> None:
 		"""Drop form controls the framework's allowlist keeps: `comments` is mailed as
@@ -180,6 +184,7 @@ class LMSAssignmentSubmission(Document):
 
 	def on_update(self) -> None:
 		self.validate_private_attachments()
+		delete_replaced_attachment(self)
 		self.complete_lessons_on_pass()
 
 	def complete_lessons_on_pass(self) -> None:

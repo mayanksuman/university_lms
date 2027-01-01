@@ -622,6 +622,7 @@ const getType = (): string[] | undefined => {
 		return [
 			'.doc',
 			'.docx',
+			'.odt',
 			'.xml',
 			'application/msword',
 			'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
