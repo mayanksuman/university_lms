@@ -43,6 +43,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.assignment_kit.kit.download_kit",
 	"lms.lms.assignment_kit.kit.get_kit_files",
 	"lms.lms.assignment_kit.review.get_kit_review",
+	"lms.lms.deadline_exemption.get_exemptions",
 	"lms.lms.grading_lock.next_ungraded_submission",
 	"lms.lms.group_work.marks.get_group_grading",
 	"lms.lms.group_work.roster.get_groups",

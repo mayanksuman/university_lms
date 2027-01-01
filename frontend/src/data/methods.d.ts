@@ -157,6 +157,8 @@ declare module './sdk/types' {
 		'lms.lms.dashboard.course_student.get_course_student_detail': { params: { course: string; enrollment: string }; result: Record<string, any> }
 		'lms.lms.dashboard.course_student.send_course_reminder': { params: { course: string; enrollment: string }; result: Record<string, any> }
 		'lms.lms.dashboard.course_student.issue_course_certificate': { params: { course: string; enrollment: string }; result: Record<string, any> }
+		'lms.lms.deadline_exemption.get_exemptions': { params: { batch: string; enrollment: string }; result: Record<string, Record<string, any>> }
+		'lms.lms.deadline_exemption.reopen_assessment': { params: { batch: string; enrollment: string; assessment: string }; result: null }
 		'lms.lms.discussions.images.serve_image': { params: { file_url: string }; result: unknown }
 		'lms.lms.discussions.threads.get_topics': { params: { doctype: string; docname: string }; result: Array<{ name: string; title: string; creation: string; reply_count: number; user: { username: string; full_name: string; user_image: string | null } | null }> }
 		'lms.lms.discussions.threads.open_thread': { params: { doctype: string; docname: string }; result: Record<string, string> }

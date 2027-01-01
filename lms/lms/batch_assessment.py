@@ -12,6 +12,7 @@ from frappe.model.document import Document
 from frappe.utils import get_datetime, now_datetime
 
 from lms.lms.access.batch import can_edit_batch, is_batch_staff
+from lms.lms.deadline_exemption import setting_for
 from lms.lms.people import EDITOR, GRADER, can_grade, is_grader
 from lms.lms.quizzes.review import hide_answers
 from lms.lms.submission_batch import taken_in
@@ -26,12 +27,12 @@ def apply_batch_window(details: dict, doctype: str, name: str, batch: str | None
 	"""`details`, with its schedule fields replaced by the window of `batch` (default: the
 	session learner's) when that batch sets one."""
 	if batch:
-		setting = {"batch": batch, "assessment_type": doctype, "assessment_name": name}
-		row = frappe.db.get_value(SETTING, setting, ["schedule_start", "schedule_end"], as_dict=True)
+		row = setting_for(batch, doctype, name, frappe.session.user)
 	else:
 		row = taken_in(doctype, name, frappe.session.user)
 	if row and (row.schedule_start or row.schedule_end):
 		details.update(enable_scheduling=1, schedule_start=row.schedule_start, schedule_end=row.schedule_end)
+		details["reopened"] = row.get("reopened")
 	if doctype == QUIZ:
 		hide_answers(details, name)
 	return details
@@ -94,7 +95,8 @@ def batch_graders(batch: str) -> list[str]:
 def delete_batch_settings(doc: Document, method: str | None = None) -> None:
 	"""LMS Batch on_trash: the settings link to the batch, so they go first."""
 	settings = frappe.get_all(SETTING, {"batch": doc.name}, pluck="name")
-	frappe.db.delete("LMS Batch Assessment Evaluator", {"parent": ["in", settings]})
+	for doctype in ("LMS Batch Assessment Evaluator", "LMS Batch Assessment Exemption"):
+		frappe.db.delete(doctype, {"parent": ["in", settings]})
 	frappe.db.delete(SETTING, {"batch": doc.name})
 
 

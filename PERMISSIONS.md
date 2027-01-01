@@ -130,7 +130,7 @@ Read: `get_quiz_with_questions`; `get_exercise`, and a hidden test's expected ou
 ## 9. An assessment's settings in B `settings`
 
 Read: `get_batch_assessment_settings`. Change: `save_batch_assessment_setting`; a Grader moves
-only the close of an open assessment.
+only the close of an open assessment. Only its editors reopen a closed one for a single learner who has not submitted.
 
 | State | L | T | T' | I | I' | M | O |
 |---|---|---|---|---|---|---|---|

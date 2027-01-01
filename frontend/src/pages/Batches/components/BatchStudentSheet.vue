@@ -166,6 +166,12 @@
 								<span v-if="row.pending" class="text-[12px] text-ink-gray-4">
 									{{ row.pending }}
 								</span>
+								<DeadlineExemption
+									v-if="row.pending"
+									:batch="batchName"
+									:enrollment="enrollment"
+									:assessment="row.key"
+								/>
 							</li>
 						</ul>
 					</template>
@@ -363,6 +369,7 @@ import { Badge, toast } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 import { useFrappeGetCall } from '@/data'
 import StudentSheetLayout from '@/components/Dashboard/StudentSheetLayout.vue'
+import DeadlineExemption from '@/components/DeadlineExemption.vue'
 import { TRACK_LABELS, TRACK_THEMES } from '@/utils/dashboard/filters'
 import {
 	allCoursesFinished,

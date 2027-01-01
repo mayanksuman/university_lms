@@ -217,7 +217,8 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 	count_quiz_attempt()
 	minutes = cint(details.duration)
 	deadline = now_datetime() + timedelta(minutes=minutes) if minutes else None
-	if deadline and details.enable_scheduling and details.schedule_end:
+	# fork: a quiz reopened for the learner runs its full duration
+	if deadline and details.enable_scheduling and details.schedule_end and not details.reopened:
 		deadline = min(deadline, get_datetime(details.schedule_end))
 	attempt = frappe.get_doc(
 		{

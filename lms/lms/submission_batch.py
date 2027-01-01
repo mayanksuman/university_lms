@@ -27,13 +27,14 @@ from lms.lms.schedule_utils import get_schedule_block_reason
 @memoize_for_request
 def batches_taking(doctype: str, name: str, member: str) -> list[frappe._dict]:
 	"""The member's batches that list the assessment, latest start first: when they joined, and
-	the batch's own window if it sets one."""
+	the batch's own window if it sets one, and until when it was reopened for them."""
 	if not running_batches(doctype, name):  # the access check has usually asked already
 		return []
 	listed = frappe.qb.DocType("LMS Assessment")
 	batch = frappe.qb.DocType("LMS Batch")
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	setting = frappe.qb.DocType("LMS Batch Assessment Setting")
+	exemption = frappe.qb.DocType("LMS Batch Assessment Exemption")
 	return (
 		frappe.qb.from_(enrollment)
 		.join(batch)
@@ -46,6 +47,8 @@ def batches_taking(doctype: str, name: str, member: str) -> list[frappe._dict]:
 			& (setting.assessment_type == listed.assessment_type)
 			& (setting.assessment_name == listed.assessment_name)
 		)
+		.left_join(exemption)
+		.on((exemption.parent == setting.name) & (exemption.member == enrollment.member))
 		.select(
 			batch.name,
 			batch.start_date,
@@ -53,6 +56,7 @@ def batches_taking(doctype: str, name: str, member: str) -> list[frappe._dict]:
 			enrollment.creation.as_("joined"),
 			setting.schedule_start,
 			setting.schedule_end,
+			exemption.open_until,
 		)
 		.where(
 			(enrollment.member == member)
@@ -67,7 +71,9 @@ def batches_taking(doctype: str, name: str, member: str) -> list[frappe._dict]:
 
 def taken_in(doctype: str, name: str, member: str) -> frappe._dict | None:
 	"""The row of batches_taking they take it in now."""
-	found = batches_taking(doctype, name, member)
+	from lms.lms.deadline_exemption import reopen
+
+	found = [reopen(row, doctype, name, member) for row in batches_taking(doctype, name, member)]
 	if len(found) > 1:
 		named = _named_in_request() if member == frappe.session.user else None
 		for batch in found:

@@ -14,6 +14,7 @@
   "schedule_start",
   "schedule_end",
   "close_announced",
+  "exemptions",
   "section_break_reminders",
   "deadline",
   "reminders_sent",
@@ -79,6 +80,12 @@
    "label": "Close Announced",
    "description": "The close its learners were told about (lms/lms/closing_notice.py).",
    "read_only": 1
+  },
+  {
+   "fieldname": "exemptions",
+   "fieldtype": "Table",
+   "label": "Exemptions",
+   "options": "LMS Batch Assessment Exemption"
   },
   {
    "fieldname": "section_break_reminders",
