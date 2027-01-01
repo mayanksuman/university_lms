@@ -22,6 +22,7 @@ from lms.lms.assessment_marks import grade_assignment_by_marks
 from lms.lms.assignment_attachment import delete_replaced_attachment, validate_file_content
 from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
+from lms.lms.grading_lock import settle_grader
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
@@ -64,8 +65,10 @@ class LMSAssignmentSubmission(Document):
 		batch: DF.Link | None
 		comments: DF.TextEditor | None
 		course: DF.Link | None
+		evaluated_on: DF.Datetime | None
 		evaluator: DF.Link | None
 		evaluator_annotations: DF.LongText | None
+		evaluator_name: DF.Data | None
 		lesson: DF.Link | None
 		max_marks: DF.Float
 		member: DF.Link
@@ -129,7 +132,7 @@ class LMSAssignmentSubmission(Document):
 			frappe.throw(_("Grade a submission Pass, Fail or Not Graded."))
 		if self.changed(("status", "obtained_marks")):
 			grade_assignment_by_marks(self)
-		self.evaluator = frappe.session.user
+		settle_grader(self)
 
 	def validate_answer_change(self) -> None:
 		"""Only the member edits the answer, and not once it is graded."""
@@ -272,7 +275,7 @@ class LMSAssignmentSubmission(Document):
 				"email_content": self.comments,
 				"document_type": self.doctype,
 				"document_name": self.name,
-				"from_user": self.evaluator,
+				"from_user": frappe.session.user,
 				"type": "Alert",
 				"link": get_lms_route(f"assignment-submission/{self.assignment}/{self.name}"),
 			}
@@ -306,6 +309,8 @@ def get_submission(name: str) -> dict:
 			"assignment_attachment",
 			"comments",
 			"evaluator_annotations",
+			"evaluator_name",
+			"evaluated_on",
 			"course",
 			"batch",
 		],

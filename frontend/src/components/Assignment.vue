@@ -187,7 +187,7 @@
 							:key="attachment"
 							:file="attachment"
 							:submission="submissionDoc"
-							:can-grade="canGradeSubmission"
+							:can-grade="canGradeSubmission && !isGradeLocked"
 						/>
 
 						<div
@@ -240,10 +240,17 @@
 							<div class="text-sm-semibold text-ink-gray-9">
 								{{ __('Grading') }}
 							</div>
+							<GradingLockNotice
+								v-if="submissionDoc"
+								v-model:locked="isGradeLocked"
+								v-model:waiting="isGradeWaiting"
+								:submission="submissionDoc"
+							/>
 							<AssignmentMarksInput
 								v-if="submissionDoc && assignmentDoc.max_marks"
 								:submission="submissionDoc"
 								:assignment="assignmentDoc"
+								:disabled="isGradeLocked || isGradeWaiting"
 							/>
 							<FormControl
 								v-else-if="submissionDoc"
@@ -251,6 +258,7 @@
 								:label="__('Grade')"
 								type="select"
 								:options="submissionStatusOptions"
+								:disabled="isGradeLocked || isGradeWaiting"
 							/>
 							<div>
 								<InputLabel
@@ -267,7 +275,7 @@
 											isDirty = true
 										}
 									"
-									:editable="true"
+									:editable="!isGradeLocked"
 									:fixedMenu="true"
 									:uploadArgs="{
 										private: true,
@@ -334,6 +342,7 @@ import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.v
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
 import AssignmentMarksInput from '@/components/AssignmentMarksInput.vue'
+import GradingLockNotice from '@/components/GradingLockNotice.vue'
 import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
@@ -375,6 +384,8 @@ interface SubmissionDoc {
 	assignment_attachment?: string | null
 	comments?: string | null
 	evaluator_annotations?: string | null
+	evaluator_name?: string | null
+	evaluated_on?: string | null
 	can_grade_own?: boolean
 }
 
@@ -394,6 +405,8 @@ const answerLabelId = useId()
 const commentsLabelId = useId()
 const user = inject<SessionUser>('$user')!
 const isDirty = ref(false)
+const isGradeLocked = ref<boolean>(false)
+const isGradeWaiting = ref<boolean>(false)
 
 const props = withDefaults(
 	defineProps<{

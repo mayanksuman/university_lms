@@ -40,6 +40,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.access.assessment.get_assessment_access",
 	"lms.lms.access.assessment.get_deletable_assessments",
 	"lms.lms.batch_assessment.get_batch_assessment_settings",
+	"lms.lms.grading_lock.get_grading_lock",
 	"lms.lms.pdf_viewer.get_course_pdf_viewer",
 	"lms.lms.profile.get_badges",
 	"lms.lms.branding.get_branding",

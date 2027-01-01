@@ -205,6 +205,7 @@ declare module './sdk/types' {
 		'lms.lms.evaluations.requests.get_evaluation_outcome': { params: { request: string }; result: Record<string, any> }
 		'lms.lms.evaluations.requests.get_evaluation_attempts': { params: { request: string }; result: Array<Record<string, any>> }
 		'lms.lms.evaluator_annotations.save_annotations': { params: { submission: string; annotations: string }; result: null }
+		'lms.lms.grading_lock.get_grading_lock': { params: { submission: string }; result: Record<string, any> }
 		'lms.lms.home.admin.admin_home': { params: {}; result: Record<string, any> }
 		'lms.lms.home.learner.my_learning_home': { params: {}; result: Array<Record<string, any>> }
 		'lms.lms.home.learner.discover_home': { params: {}; result: Record<string, any> }
