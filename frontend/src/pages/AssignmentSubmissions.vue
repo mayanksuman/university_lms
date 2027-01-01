@@ -1,5 +1,8 @@
 <template>
 	<SubmissionsPage :config="config" :can-delete="canDelete">
+		<template #actions="{ scope }">
+			<DownloadSubmissions v-if="scope" :assignment="scope" />
+		</template>
 		<template #cell="{ column, value }">
 			<Badge
 				v-if="column.key === 'status'"
@@ -17,6 +20,7 @@ import { Badge } from 'frappe-ui'
 import type { BadgeProps } from 'frappe-ui'
 import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import DownloadSubmissions from '@/components/Submissions/DownloadSubmissions.vue'
 import SubmissionsPage from '@/components/Submissions/SubmissionsPage.vue'
 import { can, useCan } from '@/data'
 import type { ListRow, SubmissionsConfig } from '@/types'

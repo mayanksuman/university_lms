@@ -23,6 +23,7 @@
 				:doctype="config.scopeCrumb.doctype"
 				:name="scopeValue || null"
 			/>
+			<slot name="actions" :scope="scopeValue" />
 		</template>
 		<template #filters>
 			<template v-for="field in config.filters" :key="field.key">

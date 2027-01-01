@@ -260,6 +260,7 @@ declare module './sdk/types' {
 		'lms.lms.statistics.get_totals': { params: {}; result: Record<string, any> }
 		'lms.lms.student_view.enroll_self': { params: { doctype: string; name: string }; result: boolean | 0 | 1 }
 		'lms.lms.student_view.reset_own_progress': { params: { doctype: string; name: string }; result: null }
+		'lms.lms.submission_archive.download_submissions': { params: { assignment: string; fmt?: 'zip' | 'zst' }; result: null }
 		'lms.lms.trial_feedback.can_email_support': { params: {}; result: boolean | 0 | 1 }
 		'lms.lms.trial_feedback.email_support': { params: { issue: string }; result: null }
 		'lms.lms.uploads.upload_file': { params: {}; result: unknown | null }
