@@ -104,6 +104,25 @@ export interface QuizSubmissionResult {
 	unanswered?: number
 	/** Each question of the attempt, in order; `correct` is null when not answered. */
 	answers?: QuizAnswerResult[]
+	/** Fork: with the last attempt at a graded quiz only (lms/lms/quizzes/review.py). */
+	review?: QuizReviewQuestion[] | null
+}
+
+export interface QuizReviewQuestion {
+	question: string
+	type: 'Choices' | 'User Input' | 'Open Ended'
+	answer: string
+	/** null: open-ended, or not answered. */
+	is_correct: boolean | null
+	marks: number | null
+	marks_out_of: number
+	options: {
+		text: string
+		correct: boolean
+		chosen: boolean
+		explanation: string | null
+	}[]
+	accepted: string[]
 }
 
 export interface QuizAnswerResult {

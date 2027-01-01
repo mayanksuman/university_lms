@@ -175,6 +175,7 @@
 				</ol>
 			</div>
 		</template>
+		<QuizReview v-if="result.review?.length" :questions="result.review" />
 		<p v-if="endedNote" class="text-p-base text-ink-gray-7">
 			{{ endedNote }}
 		</p>
@@ -202,6 +203,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Button } from 'frappe-ui'
+import QuizReview from '@/components/Quiz/QuizReview.vue'
 import { attemptsLeftLabel } from '@/utils/quizSummary'
 import type { QuizAnswerResult, QuizSubmissionResult } from '@/types'
 

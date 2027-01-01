@@ -57,7 +57,9 @@
 				size="sm"
 				:label="__('Show Answers')"
 				:description="
-					__('Display correct answers after each question is attempted.')
+					__(
+						'Display correct answers after each question is attempted. In a batch\'s assessments, only once, after the last attempt.'
+					)
 				"
 			/>
 			<BooleanSwitch

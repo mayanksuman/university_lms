@@ -31,6 +31,7 @@ from lms.lms.quizzes.answers import _answer_counts, _answer_list, _attach_answer
 from lms.lms.quizzes.grading import create_submission, process_results, save_progress_after_quiz
 from lms.lms.quizzes.marks import round_marks
 from lms.lms.quizzes.proctoring import _build_proctoring_record, _parse_json_arg
+from lms.lms.quizzes.review import review_of
 from lms.lms.quizzes.violations import _save_violation_events
 from lms.lms.schedule_utils import assert_within_schedule, enrich_schedule_payload, validate_schedule_fields
 from lms.lms.student_view import MODES
@@ -152,8 +153,7 @@ class LMSQuiz(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, Docume
 						"If you want open ended questions then make sure each question in the quiz is of open ended type."
 					)
 				)
-			else:
-				self.show_answers = 0
+			# fork: "Show Answers" stays on, for the review after the last attempt (quizzes/review.py)
 
 	def autoname(self) -> None:
 		if not self.name:
@@ -193,6 +193,7 @@ QuizSubmitResult = TypedDict(
 		"wrong": int,
 		"unanswered": int,
 		"answers": list[dict],
+		"review": list[dict] | None,
 	},
 )
 
@@ -293,6 +294,7 @@ def record_attempt(
 		"answers": _answer_list(data["results"])
 		if quiz_details.show_answers and not data["is_open_ended"]
 		else [],
+		"review": review_of(submission, data["results"]),  # fork: with the last attempt only
 	}
 
 

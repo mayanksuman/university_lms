@@ -18,6 +18,7 @@ from frappe.model.document import Document
 from frappe.query_builder import Order
 from frappe.utils import getdate
 
+from lms.lms.access.assessment_placements import running_batches
 from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.learner_methods import allow_learners
 from lms.lms.schedule_utils import get_schedule_block_reason
@@ -27,6 +28,8 @@ from lms.lms.schedule_utils import get_schedule_block_reason
 def batches_taking(doctype: str, name: str, member: str) -> list[frappe._dict]:
 	"""The member's batches that list the assessment, latest start first: when they joined, and
 	the batch's own window if it sets one."""
+	if not running_batches(doctype, name):  # the access check has usually asked already
+		return []
 	listed = frappe.qb.DocType("LMS Assessment")
 	batch = frappe.qb.DocType("LMS Batch")
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")

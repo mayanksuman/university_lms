@@ -20,6 +20,7 @@ from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import MaximumAttem
 from lms.lms.learner_methods import allow_learners
 from lms.lms.private_media import get_questions_by_name
 from lms.lms.quizzes.grading import check_choice_answers, check_input_answers
+from lms.lms.quizzes.review import checks_live
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.submission_batch import is_from_earlier_batch, mine, told_batch
 
@@ -261,7 +262,7 @@ def check_answer(quiz: str, question: str, answers: list[str | None]) -> AnswerC
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 	is_staff = can_administer_assessment("LMS Quiz", quiz)
-	if not is_staff and not frappe.get_cached_value("LMS Quiz", quiz, "show_answers"):
+	if not is_staff and not checks_live(quiz):  # fork: never on a graded quiz
 		frappe.throw(_("Live answer checking is not enabled for this quiz."), frappe.PermissionError)
 	attempt = get_open_attempt(quiz, for_update=True)
 	if attempt:

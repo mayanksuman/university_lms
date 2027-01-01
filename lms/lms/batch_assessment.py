@@ -13,6 +13,7 @@ from frappe.utils import get_datetime, now_datetime
 
 from lms.lms.access.batch import can_edit_batch, is_batch_staff
 from lms.lms.people import EDITOR, GRADER, can_grade, is_grader
+from lms.lms.quizzes.review import hide_answers
 from lms.lms.submission_batch import taken_in
 
 SETTING = "LMS Batch Assessment Setting"
@@ -31,6 +32,8 @@ def apply_batch_window(details: dict, doctype: str, name: str, batch: str | None
 		row = taken_in(doctype, name, frappe.session.user)
 	if row and (row.schedule_start or row.schedule_end):
 		details.update(enable_scheduling=1, schedule_start=row.schedule_start, schedule_end=row.schedule_end)
+	if doctype == QUIZ:
+		hide_answers(details, name)
 	return details
 
 
