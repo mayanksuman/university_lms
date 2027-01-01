@@ -132,6 +132,7 @@
 				<Link
 					v-model="doc.payment_for_document"
 					class="w-56"
+					:key="doc.payment_for_document_type"
 					:doctype="doc.payment_for_document_type"
 					:aria-label="documentTypeLabel(doc.payment_for_document_type)"
 					:required="required('payment_for_document')"

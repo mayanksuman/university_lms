@@ -18,6 +18,7 @@
 				<Link
 					v-if="assessmentType"
 					v-model="assessment"
+					:key="assessmentType"
 					:doctype="assessmentType"
 					:label="__('Assessment')"
 					placeholder=" "

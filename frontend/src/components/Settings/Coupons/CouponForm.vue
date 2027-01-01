@@ -121,6 +121,7 @@
 						/>
 						<Link
 							v-model="item.reference_name"
+							:key="item.reference_doctype"
 							:doctype="item.reference_doctype"
 							:aria-label="__('Document name')"
 							:required="true"
