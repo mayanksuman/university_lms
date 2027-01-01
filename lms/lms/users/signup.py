@@ -16,6 +16,7 @@ from frappe.www.login import sanitize_redirect
 from lms.lms.compat import get_signup_limit, get_signup_roles
 from lms.lms.pricing import get_country_code
 from lms.lms.roles import Role
+from lms.lms.roll_number import refuse_at_signup
 from lms.lms.utils import get_lms_route
 
 MIN_USERNAME_LENGTH = 4
@@ -114,6 +115,7 @@ def sign_up(
 	verify_terms: bool = False,
 	user_category: str = "",
 	redirect_to: str | None = None,
+	roll_number: str = "",
 ) -> tuple[int, str]:
 	"""Answers the same for every address: an account's existence, and whether it
 	is disabled, are not for a guest to learn. No mail goes to an existing
@@ -134,6 +136,10 @@ def sign_up(
 	if existing := frappe.db.get("User", {"email": email}):
 		log_signup("Sign-up refused: the address has an account", "Failed", existing.name)
 		return reply
+	# After the lookup, so a registered address still answers as any other.
+	roll_number = roll_number.strip()
+	if roll_number and (refusal := refuse_at_signup(roll_number)):
+		return 0, refusal
 
 	user = insert_signup(
 		{
@@ -142,6 +148,7 @@ def sign_up(
 			"verify_terms": verify_terms,
 			"user_category": user_category,
 			"country": "",
+			"roll_number": roll_number,
 		}
 	)
 	if not user:

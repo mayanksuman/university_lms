@@ -263,6 +263,13 @@
 			"hidden": 1
 		},
 		{
+			"fieldname": "roll_number",
+			"fieldtype": "Data",
+			"insert_after": "branch",
+			"label": "Roll Number",
+			"unique": 1
+		},
+		{
 			"fieldname": "branch",
 			"fieldtype": "Data",
 			"insert_after": "college",

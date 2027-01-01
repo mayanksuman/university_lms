@@ -118,6 +118,7 @@ USER_FIELDS = {
 	"headline",
 	"city",
 	"college",
+	"roll_number",
 	"branch",
 }
 

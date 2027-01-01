@@ -40,7 +40,16 @@ class MemberRow(TypedDict):
 	roles: list[str]
 
 
-MEMBER_PROFILE_FIELDS = ("first_name", "last_name", "username", "phone", "mobile_no", "location", "bio")
+MEMBER_PROFILE_FIELDS = (
+	"first_name",
+	"last_name",
+	"username",
+	"roll_number",
+	"phone",
+	"mobile_no",
+	"location",
+	"bio",
+)
 
 
 @frappe.whitelist(methods=["GET"])

@@ -38,6 +38,12 @@
 						class="w-full"
 					/>
 				</div>
+				<FormControl
+					v-if="!isEdit"
+					v-model="member.roll_number"
+					:label="__('Roll Number')"
+					type="text"
+				/>
 				<div class="flex flex-col gap-2">
 					<div class="text-p-sm-medium text-ink-gray-7">
 						{{ __('Roles') }}
@@ -86,6 +92,7 @@ const member = reactive({
 	email: '',
 	first_name: '',
 	last_name: '',
+	roll_number: '',
 })
 
 const roles = reactive(noRoles())
@@ -96,6 +103,7 @@ const resetForm = () => {
 	member.email = ''
 	member.first_name = ''
 	member.last_name = ''
+	member.roll_number = ''
 	applyDefaultRoles()
 }
 
@@ -138,6 +146,7 @@ const addMember = async (close?: () => void) => {
 				email: member.email.trim(),
 				first_name: member.first_name.trim() || undefined,
 				last_name: member.last_name.trim() || undefined,
+				profile: { roll_number: member.roll_number },
 			}
 		)
 
