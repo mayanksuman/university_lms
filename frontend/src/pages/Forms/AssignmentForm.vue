@@ -39,6 +39,7 @@
 					doctype="LMS Course"
 					placeholder=" "
 				/>
+				<MarkingFields :doc="assignment" />
 				<BooleanSwitch
 					v-model="assignment.enable_scheduling"
 					size="sm"
@@ -130,6 +131,7 @@ import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
+import MarkingFields from '@/components/MarkingFields.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import Link from '@/components/Controls/Link.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
@@ -192,6 +194,8 @@ interface AssignmentFields {
 	type: string
 	question: string
 	course: string
+	max_marks?: number
+	passing_percentage?: number
 	enable_scheduling: number
 	schedule_start: string | null
 	schedule_end: string | null
@@ -248,6 +252,8 @@ watch(
 		assignment.type = doc.type
 		assignment.question = doc.question
 		assignment.course = doc.course || ''
+		assignment.max_marks = doc.max_marks
+		assignment.passing_percentage = doc.passing_percentage
 		assignment.enable_scheduling = doc.enable_scheduling ? 1 : 0
 		assignment.schedule_start = doc.schedule_start || null
 		assignment.schedule_end = doc.schedule_end || null

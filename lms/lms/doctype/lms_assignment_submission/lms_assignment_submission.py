@@ -18,6 +18,7 @@ from lms.lms.access.submission import (
 	set_submission_scope,
 	submission_query_conditions,
 )
+from lms.lms.assessment_marks import grade_assignment_by_marks
 from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
@@ -41,7 +42,7 @@ FILE_EXTENSIONS = {
 }
 # What the member files, and what a reviewer sets.
 ANSWER_FIELDS = ("answer", "assignment_attachment")
-GRADE_FIELDS = ("status", "comments", "evaluator_annotations", "evaluator")
+GRADE_FIELDS = ("status", "obtained_marks", "comments", "evaluator_annotations", "evaluator")
 GRADES = ("Pass", "Fail", "Not Graded")
 
 
@@ -64,8 +65,10 @@ class LMSAssignmentSubmission(Document):
 		evaluator: DF.Link | None
 		evaluator_annotations: DF.LongText | None
 		lesson: DF.Link | None
+		max_marks: DF.Float
 		member: DF.Link
 		member_name: DF.Data | None
+		obtained_marks: DF.Float
 		question: DF.TextEditor | None
 		status: DF.Literal["Pass", "Fail", "Not Graded", "Not Applicable"]
 		type: DF.Literal["Document", "PDF", "URL", "Image", "Text", "Audio"]
@@ -119,6 +122,8 @@ class LMSAssignmentSubmission(Document):
 		require_grader(self)
 		if self.changed(("status",)) and self.status not in GRADES:
 			frappe.throw(_("Grade a submission Pass, Fail or Not Graded."))
+		if self.changed(("status", "obtained_marks")):
+			grade_assignment_by_marks(self)
 		self.evaluator = frappe.session.user
 
 	def validate_answer_change(self) -> None:
@@ -242,10 +247,12 @@ class LMSAssignmentSubmission(Document):
 					},
 				)
 
-	def grade(self, status: str, comments: str | None = None) -> None:
+	def grade(self, status: str, comments: str | None = None, obtained_marks: float | None = None) -> None:
 		"""Pass or fail the submission, with comments, as the caller. validate checks the caller."""
 		require_grader(self)
 		self.update({"status": status, "comments": comments})
+		if obtained_marks is not None:
+			self.obtained_marks = obtained_marks
 		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a grader of this submission
 		self.save(ignore_permissions=True)
 
@@ -286,6 +293,8 @@ def get_submission(name: str) -> dict:
 			"member",
 			"member_name",
 			"status",
+			"obtained_marks",
+			"max_marks",
 			"answer",
 			"assignment_attachment",
 			"comments",
@@ -344,10 +353,12 @@ def save_own_submission(
 
 
 @frappe.whitelist(methods=["POST"])
-def grade_submission(name: str, status: str, comments: str | None = None) -> None:
+def grade_submission(
+	name: str, status: str, comments: str | None = None, obtained_marks: float | None = None
+) -> None:
 	"""Grade an assignment submission Pass, Fail or Not Graded, with comments. For its
 	reviewers."""
-	frappe.get_doc("LMS Assignment Submission", name).grade(status, comments)
+	frappe.get_doc("LMS Assignment Submission", name).grade(status, comments, obtained_marks)
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:

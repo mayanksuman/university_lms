@@ -231,12 +231,22 @@
 							></div>
 						</div>
 
+						<SubmissionMarks
+							v-if="!canGradeSubmission"
+							:submission="submissionDoc"
+						/>
+
 						<div v-if="canGradeSubmission" class="space-y-4 pt-2">
 							<div class="text-sm-semibold text-ink-gray-9">
 								{{ __('Grading') }}
 							</div>
+							<AssignmentMarksInput
+								v-if="submissionDoc && assignmentDoc.max_marks"
+								:submission="submissionDoc"
+								:assignment="assignmentDoc"
+							/>
 							<FormControl
-								v-if="submissionDoc"
+								v-else-if="submissionDoc"
 								v-model="submissionDoc.status"
 								:label="__('Grade')"
 								type="select"
@@ -323,6 +333,8 @@ import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
 import AssignmentPdfReview from '@/components/AssignmentPdfReview.vue'
+import AssignmentMarksInput from '@/components/AssignmentMarksInput.vue'
+import SubmissionMarks from '@/components/SubmissionMarks.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import LoadError from '@/components/LoadError.vue'
 import { firstLoadError } from '@/utils/loadError'
@@ -348,6 +360,8 @@ interface AssignmentDetails extends ScheduledAssessment {
 	title: string
 	question: string
 	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video'
+	max_marks?: number
+	passing_percentage?: number
 }
 
 interface SubmissionDoc {
@@ -355,6 +369,8 @@ interface SubmissionDoc {
 	username: string
 	member_name?: string
 	status: SubmissionStatus
+	obtained_marks?: number
+	max_marks?: number
 	answer?: string | null
 	assignment_attachment?: string | null
 	comments?: string | null
@@ -565,12 +581,14 @@ const saveChanges = async (): Promise<unknown> => {
 	}
 	const isGradeChanged =
 		submissionDoc.value?.status != saved?.status ||
+		submissionDoc.value?.obtained_marks != saved?.obtained_marks ||
 		(comments.value || '') != (saved?.comments || '')
 	if (isOwnSubmission.value && !(canGradeSubmission.value && isGradeChanged))
 		return
 	return sendSubmission('grade_submission', {
 		name: currentSubmission.value,
 		status: submissionDoc.value?.status,
+		obtained_marks: submissionDoc.value?.obtained_marks,
 		comments: comments.value,
 	})
 }

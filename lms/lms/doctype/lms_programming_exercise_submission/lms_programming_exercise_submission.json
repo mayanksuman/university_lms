@@ -8,6 +8,8 @@
   "exercise",
   "exercise_title",
   "status",
+  "obtained_marks",
+  "max_marks",
   "column_break_jkjs",
   "member",
   "member_name",
@@ -53,6 +55,21 @@
    "fieldtype": "Select",
    "label": "Status",
    "options": "\nPassed\nFailed"
+  },
+  {
+   "fieldname": "obtained_marks",
+   "fieldtype": "Float",
+   "label": "Obtained Marks",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "exercise.max_marks",
+   "fieldname": "max_marks",
+   "fieldtype": "Float",
+   "label": "Max Marks",
+   "precision": "2",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_jkjs",

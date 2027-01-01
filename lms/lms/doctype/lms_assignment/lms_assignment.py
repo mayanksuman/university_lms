@@ -12,6 +12,7 @@ from lms.lms.access.assessment import (
 )
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import SharedWithStaffOnly
+from lms.lms.assessment_marks import validate_marking
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.assessments import RenamableAssessment
@@ -37,6 +38,8 @@ class LMSAssignment(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, 
 		enable_scheduling: DF.Check
 		general_access: DF.Literal["Restricted", "All staff"]
 		grade_assignment: DF.Check
+		max_marks: DF.Float
+		passing_percentage: DF.Int
 		question: DF.TextEditor
 		schedule_end: DF.Datetime | None
 		schedule_start: DF.Datetime | None
@@ -55,6 +58,7 @@ class LMSAssignment(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, 
 
 	def validate(self) -> None:
 		validate_schedule_fields(self)
+		validate_marking(self)
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:

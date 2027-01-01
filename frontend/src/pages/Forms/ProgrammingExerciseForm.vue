@@ -151,6 +151,7 @@
 				:options="languageOptions"
 				:required="true"
 			/>
+			<MarkingFields :doc="exercise" variant="outline" />
 		</div>
 	</fieldset>
 </template>
@@ -163,6 +164,7 @@ import { Badge, FormControl, toast } from 'frappe-ui'
 import { useFrappe, useFrappeGetDoc, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
 import { ProgrammingExercise, TestCase } from '@/types'
+import MarkingFields from '@/components/MarkingFields.vue'
 import ChildTable from '@/components/Controls/ChildTable.vue'
 import ExerciseCodeEditor from '@/components/ProgrammingExercises/ExerciseCodeEditor.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -231,6 +233,8 @@ type ExerciseForm = {
 	title: string
 	language: 'Python' | 'JavaScript'
 	problem_statement: string
+	max_marks?: number
+	passing_percentage?: number
 	starter_code: string
 }
 
@@ -262,6 +266,8 @@ const formPayload = () => ({
 	title: exercise.value.title,
 	language: exercise.value.language,
 	problem_statement: exercise.value.problem_statement,
+	max_marks: exercise.value.max_marks,
+	passing_percentage: exercise.value.passing_percentage,
 	starter_code: exercise.value.starter_code,
 	test_cases: completeRows().map((row, index) => ({
 		input: row.input,
@@ -343,6 +349,8 @@ watch(
 			title: doc.title,
 			language: doc.language,
 			problem_statement: doc.problem_statement,
+			max_marks: doc.max_marks,
+			passing_percentage: doc.passing_percentage,
 			starter_code: doc.starter_code ?? '',
 		}
 		testCaseRows.value = (doc.test_cases || []).map((row: TestCase) => ({

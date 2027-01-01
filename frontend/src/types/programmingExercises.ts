@@ -6,6 +6,8 @@ export interface ProgrammingExercise {
 	language: ExerciseLanguage
 	test_cases_count: number
 	problem_statement: string
+	max_marks?: number
+	passing_percentage?: number
 	starter_code?: string
 	test_cases: [TestCase]
 }

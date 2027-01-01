@@ -16,6 +16,7 @@
 			>
 				{{ __(submissionStatus) }}
 			</Badge>
+			<slot name="status" />
 			<Button
 				v-if="!readOnly"
 				variant="ghost"

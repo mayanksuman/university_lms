@@ -9,6 +9,7 @@ from frappe.utils import cstr
 from lms.lms.access.assessment import assessment_has_permission
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import SharedWithStaffOnly
+from lms.lms.assessment_marks import validate_marking
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lessons.assessments import RenamableAssessment
 from lms.lms.utils import generate_slug
@@ -29,6 +30,8 @@ class LMSProgrammingExercise(RenamableAssessment, SharedWithStaffOnly, AuthoredD
 		authors: DF.TableMultiSelect[LMSContentAuthor]
 		general_access: DF.Literal["Restricted", "All staff"]
 		language: DF.Literal["Python", "JavaScript", "Rust", "Go"]
+		max_marks: DF.Float
+		passing_percentage: DF.Int
 		problem_statement: DF.TextEditor
 		starter_code: DF.Code | None
 		test_cases: DF.Table[LMSTestCase]
@@ -54,6 +57,7 @@ class LMSProgrammingExercise(RenamableAssessment, SharedWithStaffOnly, AuthoredD
 
 	def validate(self) -> None:
 		self.validate_test_cases()
+		validate_marking(self)
 
 	def validate_test_cases(self) -> None:
 		if not self.test_cases:

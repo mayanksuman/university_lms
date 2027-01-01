@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cstr
+from frappe.utils import cstr, flt
 
 from lms.lms.access.assessment import can_access_assessment, can_administer_assessment
 from lms.lms.access.submission import (
@@ -15,6 +15,7 @@ from lms.lms.access.submission import (
 	set_submission_scope,
 	submission_query_conditions,
 )
+from lms.lms.assessment_marks import grade_exercise_by_marks
 from lms.lms.code_runner import code_to_store, refuse_paused_runs, run_test_cases
 from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
@@ -39,9 +40,11 @@ class LMSProgrammingExerciseSubmission(Document):
 		exercise: DF.Link
 		exercise_title: DF.Data | None
 		full_code: DF.Check
+		max_marks: DF.Float
 		member: DF.Link
 		member_image: DF.Attach | None
 		member_name: DF.Data | None
+		obtained_marks: DF.Float
 		status: DF.Literal["", "Passed", "Failed"]
 		test_cases: DF.Table[LMSTestCaseSubmission]
 	# end: auto-generated types
@@ -52,7 +55,7 @@ class LMSProgrammingExerciseSubmission(Document):
 	def validate(self) -> None:
 		"""The verdict and the code it was scored on come from record_run, never a request."""
 		before = self.get_doc_before_save()
-		unrun = before.get_verdict() if before else ("", self.code or "", [])
+		unrun = before.get_verdict() if before else ("", self.code or "", [], 0)
 		if not self.flags.recorded_run and self.get_verdict() != unrun:
 			frappe.throw(
 				_("A run on the code runner sets the status, test cases and code."), frappe.PermissionError
@@ -60,7 +63,7 @@ class LMSProgrammingExerciseSubmission(Document):
 
 	def get_verdict(self) -> tuple:
 		rows = [(row.input, row.output, row.expected_output, row.status) for row in self.test_cases]
-		return (self.status or "", self.code or "", rows)
+		return (self.status or "", self.code or "", rows, flt(self.obtained_marks))
 
 	def record_run(self, rows: list[dict], code: str) -> None:
 		"""Store a run the server made and scored: its rows, status and code."""
@@ -68,6 +71,7 @@ class LMSProgrammingExerciseSubmission(Document):
 		self.set("test_cases", rows)
 		self.status = "Passed" if rows and all(row["status"] == "Passed" for row in rows) else "Failed"
 		self.code = code
+		grade_exercise_by_marks(self)
 
 
 class ExerciseCase(TypedDict):
@@ -210,7 +214,16 @@ def get_submission(name: str) -> dict:
 	return {
 		**{
 			field: doc.get(field)
-			for field in ("name", "exercise", "member_name", "status", "code", "full_code")
+			for field in (
+				"name",
+				"exercise",
+				"member_name",
+				"status",
+				"obtained_marks",
+				"max_marks",
+				"code",
+				"full_code",
+			)
 		},
 		# email-ids: reviewers may get `member` again once no user ID is an email.
 		"username": frappe.db.get_value("User", doc.member, "username"),

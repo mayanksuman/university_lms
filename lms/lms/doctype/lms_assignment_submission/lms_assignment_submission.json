@@ -20,6 +20,8 @@
   "section_break_ydgh",
   "column_break_oqqy",
   "status",
+  "obtained_marks",
+  "max_marks",
   "question",
   "column_break_tbnv",
   "comments",
@@ -88,6 +90,22 @@
    "label": "Status",
    "options": "Pass\nFail\nNot Graded\nNot Applicable",
    "permlevel": 1
+  },
+  {
+   "fieldname": "obtained_marks",
+   "fieldtype": "Float",
+   "label": "Obtained Marks",
+   "non_negative": 1,
+   "permlevel": 1,
+   "precision": "2"
+  },
+  {
+   "fetch_from": "assignment.max_marks",
+   "fieldname": "max_marks",
+   "fieldtype": "Float",
+   "label": "Max Marks",
+   "precision": "2",
+   "read_only": 1
   },
   {
    "fieldname": "comments",

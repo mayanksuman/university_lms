@@ -12,6 +12,8 @@
   "authors",
   "type",
   "grade_assignment",
+  "max_marks",
+  "passing_percentage",
   "course",
   "column_break_hmwv",
   "question",
@@ -73,6 +75,24 @@
    "fieldname": "grade_assignment",
    "fieldtype": "Check",
    "label": "Grade Assignment"
+  },
+  {
+   "default": "0",
+   "description": "0 means no marks: only pass or fail counts.",
+   "fieldname": "max_marks",
+   "fieldtype": "Float",
+   "label": "Max Marks",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "default": "30",
+   "depends_on": "eval:doc.max_marks > 0",
+   "description": "The share of max marks a submission needs to pass.",
+   "fieldname": "passing_percentage",
+   "fieldtype": "Int",
+   "label": "Passing Percentage",
+   "non_negative": 1
   },
   {
    "fieldname": "section_break_sjti",
