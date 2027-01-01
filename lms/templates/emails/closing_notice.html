@@ -1,0 +1,9 @@
+<p>{{ _("You have not submitted this yet, and it closes soon:") }}</p>
+<ul>
+	{% for row in rows %}
+	<li>
+		<a href="{{ row.url }}">{{ row.title | e }}</a> ({{ row.batch_title | e }})<br>
+		{{ row.window }}
+	</li>
+	{% endfor %}
+</ul>

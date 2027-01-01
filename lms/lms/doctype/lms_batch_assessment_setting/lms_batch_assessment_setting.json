@@ -13,6 +13,7 @@
   "column_break_window",
   "schedule_start",
   "schedule_end",
+  "close_announced",
   "section_break_reminders",
   "deadline",
   "reminders_sent",
@@ -71,6 +72,13 @@
    "fieldname": "schedule_end",
    "fieldtype": "Datetime",
    "label": "Submissions Close"
+  },
+  {
+   "fieldname": "close_announced",
+   "fieldtype": "Datetime",
+   "label": "Close Announced",
+   "description": "The close its learners were told about (lms/lms/closing_notice.py).",
+   "read_only": 1
   },
   {
    "fieldname": "section_break_reminders",
