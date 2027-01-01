@@ -94,7 +94,7 @@
 			/>
 			<SettingSwitch
 				v-model="doc.evaluation"
-				:label="__('Evaluation')"
+				:label="__('Evaluation for Certificates')"
 				:info="
 					__(
 						'Evaluators are the Graders in People, who take turns. Adding a course adds its Graders.'
