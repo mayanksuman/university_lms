@@ -21,7 +21,8 @@ def my_learning_home() -> list[dict]:
 	if user == "Guest":
 		return []
 	items = [*_courses(user), *_batches(user)]
-	items.sort(key=lambda item: item["modified"], reverse=True)
+	# Fork: batches first.
+	items.sort(key=lambda item: (item["type"] == "Batch", item["modified"]), reverse=True)
 	return items
 
 

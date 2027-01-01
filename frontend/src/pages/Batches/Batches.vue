@@ -149,7 +149,7 @@ const isAdmin = computed(() => Boolean(user.data?.can_list_all_batches))
 // A signed-in learner most often comes back for a batch they are in, and a
 // batch that has started is no longer under Upcoming.
 const currentTab = ref(
-	isAdmin.value ? 'upcoming' : user.data ? 'enrolled' : 'upcoming'
+	isAdmin.value ? 'active' : user.data ? 'enrolled' : 'upcoming'
 )
 const orderBy = ref('start_date')
 const readOnlyMode = window.read_only_mode
@@ -406,7 +406,7 @@ const batchTabs = computed(() => {
 // Roles can land after setup, leaving staff on `enrolled`, which they have no tab for.
 watch(batchTabs, (tabs) => {
 	if (!tabs.some((tab) => tab.value === currentTab.value)) {
-		currentTab.value = tabs[0].value
+		currentTab.value = isAdmin.value ? 'active' : tabs[0].value
 	}
 })
 

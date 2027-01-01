@@ -297,10 +297,10 @@ const drafts = computed(() => ownItems.value.filter((item) => !item.published))
 
 // Courses and batches are different things, so each has its own tab. Drafts sit among them,
 // marked on their cards.
-const tab = ref<Kind>('Course')
+const tab = ref<Kind>('Batch')
 const tabs = [
-	{ label: __('Courses'), value: 'Course' },
 	{ label: __('Batches'), value: 'Batch' },
+	{ label: __('Courses'), value: 'Course' },
 ]
 const shown = computed(() =>
 	items.value.filter((item) => item.type === tab.value)
@@ -308,12 +308,12 @@ const shown = computed(() =>
 // One row: the ones touched last. The list pages hold the rest, so home never grows into a list.
 const SHOWN_ON_HOME = 3
 const onHome = computed(() => shown.value.slice(0, SHOWN_ON_HOME))
-// Someone who has only batches lands on them.
+// Someone who has only courses lands on them.
 watch(
 	homeFetched,
 	() => {
 		const kinds = new Set(items.value.map((item) => item.type))
-		if (!kinds.has('Course') && kinds.has('Batch')) tab.value = 'Batch'
+		if (!kinds.has('Batch') && kinds.has('Course')) tab.value = 'Course'
 	},
 	{ immediate: true }
 )

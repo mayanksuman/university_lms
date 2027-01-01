@@ -505,6 +505,9 @@ const getSidebarItems = (forMobile = false) => {
 					icon: 'TrendingUp',
 					to: 'Statistics',
 					activeFor: ['Statistics'],
+					condition: () =>
+						userResource?.data?.is_instructor ||
+						userResource?.data?.is_moderator,
 				},
 				{
 					label: 'Contact Us',
