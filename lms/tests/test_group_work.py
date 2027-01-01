@@ -284,6 +284,9 @@ class TestHandingIn(GroupWorkCase):
 		frappe.db.set_value("LMS Batch", self.batch, "end_date", add_days(nowdate(), -1))
 		with self.assertRaises(frappe.PermissionError):
 			served(self.sia)
+		frappe.db.set_value("LMS Batch", self.batch, {"end_date": add_days(nowdate(), 1), "frozen": 1})
+		with self.assertRaises(frappe.PermissionError):
+			served(self.sia)
 
 
 class TestGroupMarks(GroupWorkCase):
