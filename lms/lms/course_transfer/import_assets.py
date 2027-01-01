@@ -70,7 +70,7 @@ def get_referenced_asset_urls(zip_file: zipfile.ZipFile) -> Iterator[str | None]
 			continue
 		lesson = read_json_from_zip(zip_file, member) or {}
 		for block in get_editorjs_blocks(lesson.get("content")):
-			if block.get("type") == "upload":
+			if block.get("type") in ("upload", "attachment"):  # fork: Link File
 				yield block.get("data", {}).get("file_url")
 
 

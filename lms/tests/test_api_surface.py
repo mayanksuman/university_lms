@@ -68,6 +68,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.evaluations.requests.get_evaluation_attempts",
 	"lms.lms.evaluations.requests.get_evaluation_outcome",
 	"lms.lms.discussions.images.serve_image",
+	"lms.lms.assignment_files.serve_file",
 	"lms.lms.course_to_continue.get_course_to_continue",
 	"lms.lms.evaluations.availability.get_evaluator_details",
 	"lms.lms.dashboard.course.get_lesson_completion_stats",

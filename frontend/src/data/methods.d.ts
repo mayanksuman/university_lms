@@ -73,6 +73,7 @@ declare module './sdk/types' {
 		'lms.lms.ai.api.check_questions_state': { params: { session: string }; result: Record<string, any> }
 		'lms.lms.ai.voice.confirm_code': { params: { code: string }; result: boolean | 0 | 1 }
 		'lms.lms.archive_review.get_archive_files': { params: { submission: string }; result: Record<string, any> }
+		'lms.lms.assignment_files.serve_file': { params: { assignment: string; file_url: string }; result: unknown }
 		'lms.lms.assignment_kit.grading.rerun_tests': { params: { submission?: string | null; assignment?: string | null }; result: number }
 		'lms.lms.assignment_kit.grading.get_test_results': { params: { submission: string }; result: Record<string, any> | null }
 		'lms.lms.assignment_kit.kit.upload_base_kit': { params: { assignment: string }; result: Record<string, any> }

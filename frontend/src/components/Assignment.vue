@@ -62,6 +62,10 @@
 						v-safe-html:rich="assignmentDoc.question"
 						class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal"
 					></div>
+					<AssignmentReferenceFiles
+						v-if="!isKit"
+						:modelValue="assignmentDoc.reference_files"
+					/>
 					<RubricPreview :assignment="assignmentDoc" />
 				</div>
 
@@ -427,11 +431,13 @@ import AssignmentMarksInput from '@/components/AssignmentMarksInput.vue'
 import GradingLockNotice from '@/components/GradingLockNotice.vue'
 import NextUngradedButton from '@/components/NextUngradedButton.vue'
 import PaneResizer from '@/components/PaneResizer.vue'
+import AssignmentReferenceFiles from '@/components/AssignmentReferenceFiles.vue'
 import GradedRubric from '@/components/GradedRubric.vue'
 import RubricGrading from '@/components/RubricGrading.vue'
 import RubricPreview from '@/components/RubricPreview.vue'
 import { activeRubric } from '@/utils/rubric'
 import { forManualPart, gradedPart } from '@/utils/assignmentKit'
+import type { ReferenceFile } from '@/components/AssignmentReferenceFiles.vue'
 import type { ManualPart } from '@/utils/assignmentKit'
 import { useArchiveColumns } from '@/composables/useArchiveColumns'
 import { useSubmissionFilesClosed } from '@/composables/useSubmissionFilesClosed'
@@ -483,6 +489,7 @@ interface AssignmentDetails extends ScheduledAssessment {
 		| 'Video'
 	max_marks?: number
 	passing_percentage?: number
+	reference_files?: ReferenceFile[]
 	use_rubric?: number
 	rubric?: string | null
 }

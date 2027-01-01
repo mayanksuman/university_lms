@@ -82,7 +82,7 @@ const embedCard = (child: HTMLElement): HTMLDivElement => {
 // the blocks. getEditorTools passes { getContext } instead; this turns it back
 // into an object that reads the live context, so upstream code using
 // `this.config` (the uploader's uploadContext) sees current values too.
-const liveConfig = (
+export const liveConfig = (
 	config: Record<string, unknown>
 ): Record<string, unknown> => {
 	const getContext = config.getContext

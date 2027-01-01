@@ -10,6 +10,7 @@ import { Program } from '@/utils/program'
 import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import { Assignment } from '@/utils/assignment'
 import { PdfUpload } from '@/utils/pdfUpload'
+import { Attachment } from '@/utils/attachment'
 import { Markdown } from '@/utils/markdownParser'
 import { useSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/user'
@@ -157,6 +158,10 @@ export function getEditorTools(
 		upload: {
 			class: PdfUpload,
 			// A function, so blocks read the live context (see utils/pdfUpload.ts).
+			config: { getContext: () => uploadContext },
+		},
+		attachment: {
+			class: Attachment,
 			config: { getContext: () => uploadContext },
 		},
 		table: {

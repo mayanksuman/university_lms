@@ -27,6 +27,7 @@ from lms.lms.access.lesson import (
 from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.embeds import get_rejected_embeds
 from lms.lms.files import get_private_path
+from lms.lms.lesson_links import remove_dropped_link_files
 from lms.lms.lessons.assessments import lesson_assessment_rows
 from lms.lms.lessons.completion import get_lesson_course
 from lms.lms.lessons.content import get_editorjs_blocks, sanitize_editorjs
@@ -158,6 +159,7 @@ class CourseLesson(Document):
 		return stored
 
 	def on_update(self) -> None:
+		remove_dropped_link_files(self)
 		self.validate_quiz_id()
 		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
 		self.restamp_removed_quizzes(placed | {self.quiz_id})

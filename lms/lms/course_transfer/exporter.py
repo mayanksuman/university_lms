@@ -170,7 +170,7 @@ def get_course_assets(
 		assets.append(course.image)
 	for lesson in lessons:
 		for block in get_editorjs_blocks(lesson.content):
-			if block.get("type") == "upload":
+			if block.get("type") in ("upload", "attachment"):  # fork: Link File
 				url = block.get("data", {}).get("file_url")
 				assets.append(url)
 	for instructor in instructors:

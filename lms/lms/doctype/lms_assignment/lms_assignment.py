@@ -13,6 +13,11 @@ from lms.lms.access.assessment import (
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.assessment_marks import validate_marking
+from lms.lms.assignment_files import (
+	attach_assignment_files,
+	serve_assignment_files,
+	validate_assignment_files,
+)
 from lms.lms.assignment_kit.kit import validate_kit
 from lms.lms.batch_assessment import apply_batch_window
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
@@ -64,6 +69,10 @@ class LMSAssignment(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, 
 		validate_schedule_fields(self)
 		validate_marking(self)
 		validate_kit(self)
+		validate_assignment_files(self)
+
+	def on_update(self) -> None:
+		attach_assignment_files(self)
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
@@ -91,5 +100,7 @@ def get_assignment(name: str) -> dict:
 	if not can_read_as_staff("LMS Assignment", name):
 		doc.answer = None
 	return without_user_ids(
-		enrich_schedule_payload(apply_batch_window(doc.as_dict(), "LMS Assignment", name))
+		enrich_schedule_payload(
+			apply_batch_window(serve_assignment_files(doc.as_dict()), "LMS Assignment", name)
+		)
 	)

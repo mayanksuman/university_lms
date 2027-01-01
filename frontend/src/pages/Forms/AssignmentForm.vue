@@ -103,6 +103,11 @@
 						maxHeight="18rem"
 					/>
 				</div>
+				<AssignmentReferenceFiles
+					v-if="assignment.type !== 'Assignment Kit'"
+					v-model="assignment.reference_files"
+					:editable="canEdit"
+				/>
 			</fieldset>
 		</template>
 		<template #actions>
@@ -148,6 +153,7 @@ import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
+import AssignmentReferenceFiles from '@/components/AssignmentReferenceFiles.vue'
 import RubricBuilder from '@/components/RubricBuilder.vue'
 import MarkingFields from '@/components/MarkingFields.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
@@ -222,6 +228,7 @@ interface AssignmentFields {
 	course: string
 	max_marks?: number
 	passing_percentage?: number
+	reference_files?: string | null
 	use_rubric?: number
 	rubric?: unknown
 	enable_scheduling: number
@@ -282,6 +289,7 @@ watch(
 		assignment.course = doc.course || ''
 		assignment.max_marks = doc.max_marks
 		assignment.passing_percentage = doc.passing_percentage
+		assignment.reference_files = doc.reference_files
 		assignment.use_rubric = doc.use_rubric
 		assignment.rubric = doc.rubric
 		assignment.enable_scheduling = doc.enable_scheduling ? 1 : 0
