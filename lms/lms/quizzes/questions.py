@@ -4,7 +4,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from lms.lms.roles import Member
 
@@ -136,7 +136,7 @@ def get_question_bank(
 	# number, but the bank offers the question's, which is what a new row starts on.
 	for q in questions:
 		q["already_in_quiz"] = q["name"] in in_quiz
-		# cint, not `or 1`: a question deliberately worth 0 marks (the field is
+		# flt, not `or 1`: a question deliberately worth 0 marks (the field is
 		# non_negative, not > 0) would otherwise be offered to the quiz as worth 1.
-		q["default_marks"] = cint(q["marks"]) if q.get("marks") is not None else 1
+		q["default_marks"] = flt(q["marks"]) if q.get("marks") is not None else 1
 	return questions

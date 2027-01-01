@@ -35,8 +35,8 @@
 				<FormControl
 					type="number"
 					variant="outline"
-					min="1"
-					step="1"
+					min="0"
+					step="any"
 					:modelValue="marksInput"
 					:aria-label="__('Marks')"
 					@update:modelValue="(val) => (marksInput = val)"
@@ -223,10 +223,9 @@ const openMarksInput = () => {
 // A stray blur racing the unmount would commit the value Escape just cancelled.
 const commitMarks = () => {
 	if (!marksCustom.value) return
-	const val = Number(marksInput.value)
-	// Integers only: both marks columns are Int, so 2.5 displayed as entered, fed
-	// calculateTotalMarks a fraction, and then stored as 2.
-	if (Number.isInteger(val) && val > 0) setMarks(val)
+	// Two decimals, as the server stores them.
+	const val = Math.round(Number(marksInput.value) * 100) / 100
+	if (val > 0) setMarks(val)
 	marksCustom.value = false
 }
 

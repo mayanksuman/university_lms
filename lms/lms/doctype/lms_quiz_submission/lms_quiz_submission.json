@@ -43,9 +43,10 @@
   },
   {
    "fieldname": "score",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "in_list_view": 1,
    "label": "Score",
+   "precision": "2",
    "reqd": 1
   },
   {
@@ -94,9 +95,10 @@
   {
    "fetch_from": "quiz.total_marks",
    "fieldname": "score_out_of",
-   "fieldtype": "Int",
+   "fieldtype": "Float",
    "label": "Score Out Of",
    "non_negative": 1,
+   "precision": "2",
    "read_only": 1,
    "reqd": 1
   },

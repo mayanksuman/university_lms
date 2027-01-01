@@ -14,7 +14,7 @@ class LMSQuizQuestion(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
-		marks: DF.Int
+		marks: DF.Float
 		parent: DF.Data
 		parentfield: DF.Data
 		parenttype: DF.Data

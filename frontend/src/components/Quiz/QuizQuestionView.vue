@@ -44,7 +44,7 @@
 				:aria-labelledby="questionTextId"
 				class="flex flex-col gap-1.5"
 			>
-				<template v-for="index in MAX_OPTIONS" :key="index">
+				<template v-for="index in optionOrder" :key="index">
 					<OptionRow
 						v-if="details[`option_${index}`]"
 						:letter="optionLetter(index)"
@@ -226,11 +226,16 @@ const isChoiceCorrect = computed(
 	() => !props.verdicts.some((verdict) => verdict == 0 || verdict == 2)
 )
 
+const optionOrder = computed(
+	() =>
+		props.details.option_order ??
+		Array.from({ length: MAX_OPTIONS }, (_, i) => i + 1)
+)
+
 // Each answer is keyed by its place among the answers shown, A for the first.
 const optionLetter = (index: number): string => {
-	let place = 0
-	for (let i = 1; i <= index; i++) if (props.details[`option_${i}`]) place++
-	return String.fromCharCode(64 + place)
+	const shown = optionOrder.value.filter((i) => props.details[`option_${i}`])
+	return String.fromCharCode(65 + shown.indexOf(index))
 }
 
 const optionState = (index: number) => {

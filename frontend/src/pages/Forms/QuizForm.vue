@@ -987,7 +987,8 @@ const calculateTotalMarks = () => {
 		? Number(quizDetails.doc?.limit_questions_to) || 0
 		: 0
 	const counted = limit ? rows.slice(0, limit) : rows
-	return counted.reduce((total, row) => total + (Number(row.marks) || 0), 0)
+	const total = counted.reduce((sum, row) => sum + (Number(row.marks) || 0), 0)
+	return Math.round(total * 100) / 100
 }
 
 // A new quiz's title changes on every keystroke, so its heading stays fixed.

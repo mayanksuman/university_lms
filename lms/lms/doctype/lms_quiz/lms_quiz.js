@@ -21,7 +21,7 @@ function set_total_marks(frm) {
 	const questions = frm.doc.questions || [];
 	const counted = limit ? questions.slice(0, limit) : questions;
 	const total_marks = counted.reduce(
-		(total, question) => total + cint(question.marks),
+		(total, question) => total + flt(question.marks),
 		0
 	);
 	frm.set_value("total_marks", total_marks);

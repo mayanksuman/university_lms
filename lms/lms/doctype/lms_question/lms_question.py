@@ -65,7 +65,7 @@ class LMSQuestion(SharedWithStaffOnly, AuthoredDocument, Document):
 		is_correct_8: DF.Check
 		is_correct_9: DF.Check
 		key_idea: DF.Int
-		marks: DF.Int
+		marks: DF.Float
 		multiple: DF.Check
 		option_10: DF.SmallText | None
 		option_1: DF.SmallText | None

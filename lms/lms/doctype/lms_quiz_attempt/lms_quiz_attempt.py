@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import json
+import random
 import secrets
 from datetime import timedelta
 from typing import TypedDict, cast
@@ -87,9 +88,14 @@ class LMSQuizAttempt(Document):
 
 	def get_start_payload(self) -> dict:
 		questions = self.question_names
+		details = get_questions_by_name(questions)
+		if frappe.get_cached_value("LMS Quiz", self.quiz, "shuffle_questions"):
+			for name, question in details.items():
+				# Seeded by the attempt, so resuming it shows the same order.
+				question["option_order"] = random.Random(self.name + name).sample(range(1, 11), 10)
 		return {
 			"questions": questions,
-			"questions_by_name": get_questions_by_name(questions),
+			"questions_by_name": details,
 			"seconds_left": self.seconds_left,
 			"checked": [question for question in self.checked_answers if question in questions],
 		}

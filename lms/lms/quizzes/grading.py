@@ -16,6 +16,7 @@ from frappe.utils.html_utils import sanitize_html
 
 from lms.lms.access.lesson import get_locked_lessons
 from lms.lms.lessons.completion import get_lesson_course, save_progress
+from lms.lms.quizzes.marks import partial_marks
 from lms.lms.quizzes.question_media import (
 	QUESTION_CORRECTNESS_FIELDS,
 	QUESTION_OPTION_FIELDS,
@@ -77,9 +78,12 @@ def process_results(results: list, quiz_details: dict) -> dict[str, Any]:
 				correct = bool(matches_a_possibility(answer_key, result["answer"][0]))
 			else:
 				correct = verify_answer(answer_key, result["answer"])
+			partial_credit = partial_marks(answer_key, result["answer"], question_details.marks)
 			result["answer"] = ", ".join(result["answer"])
 			if correct:
 				result["marks"] = question_details.marks
+			elif partial_credit:
+				result["marks"] = partial_credit
 			else:
 				result["marks"] = -quiz_details.marks_to_cut if quiz_details.enable_negative_marking else 0
 			result["is_correct"] = 1 if correct else 0
@@ -187,7 +191,7 @@ def get_corrupted_image_msg() -> str:
 def create_submission(
 	quiz: str,
 	results: list,
-	score_out_of: int,
+	score_out_of: float,
 	passing_percentage: float,
 	violation_count: int = 0,
 	submission_reason: str = "manual",

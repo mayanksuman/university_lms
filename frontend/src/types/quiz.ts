@@ -8,6 +8,8 @@ export type QuizQuestionDetails = {
 	question: string
 	type: QuizQuestionType
 	multiple?: 0 | 1
+	/** The option numbers in the order this attempt shows them, when the quiz shuffles. */
+	option_order?: number[]
 } & {
 	[key: `option_${number}` | `explanation_${number}`]: string | null | undefined
 }

@@ -22,6 +22,7 @@ from lms.lms.ai.quiz_pick import picked_for
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import complete_lessons_after_grading
+from lms.lms.quizzes.marks import format_marks, round_marks
 from lms.lms.users.public import without_user_ids
 from lms.lms.utils import get_lms_route
 
@@ -47,8 +48,8 @@ class LMSQuizSubmission(Document):
 		quiz: DF.Link | None
 		quiz_title: DF.Data | None
 		result: DF.Table[LMSQuizResult]
-		score: DF.Int
-		score_out_of: DF.Int
+		score: DF.Float
+		score_out_of: DF.Float
 		submission_reason: DF.Data | None
 		violation_count: DF.Int
 	# end: auto-generated types
@@ -78,14 +79,14 @@ class LMSQuizSubmission(Document):
 		changed = [
 			row
 			for row in self.result
-			if row.name in stored and cint(row.marks) != cint(stored[row.name].marks)
+			if row.name in stored and round_marks(row.marks) != round_marks(stored[row.name].marks)
 		]
 		if not changed:
 			return
 		require_grader(self)
 		if any(row.question_type != "Open Ended" for row in changed):
 			frappe.throw(_("Only open-ended answers are graded by hand."))
-		if any(cint(row.marks) < 0 for row in changed):
+		if any(round_marks(row.marks) < 0 for row in changed):
 			frappe.throw(_("Marks cannot be negative."))
 
 	def sanitize_result_html(self) -> None:
@@ -118,7 +119,7 @@ class LMSQuizSubmission(Document):
 
 		complete_lessons_after_grading(self.member, "LMS Quiz", self.quiz)
 
-	def grade(self, marks: dict[str, int]) -> None:
+	def grade(self, marks: dict[str, float]) -> None:
 		"""Set the marks of open-ended answers, by result row. Choice and input answers
 		were marked on submit. validate_grading checks the caller."""
 		require_grader(self)
@@ -128,7 +129,7 @@ class LMSQuizSubmission(Document):
 		for name, value in marks.items():
 			if name not in rows:
 				frappe.throw(_("Only open-ended answers are graded by hand."))
-			rows[name].marks = cint(value)
+			rows[name].marks = value
 		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a grader of this submission; staff hold no write DocPerm here
 		self.save(ignore_permissions=True)
 
@@ -198,15 +199,16 @@ class LMSQuizSubmission(Document):
 	def validate_marks(self) -> None:
 		self.score = 0
 		for row in self.result:
-			if cint(row.marks) > cint(row.marks_out_of):
+			row.marks = round_marks(row.marks)
+			if row.marks > round_marks(row.marks_out_of):
 				frappe.throw(
 					_(
 						"Marks for question number {0} cannot be greater than the marks allotted for that question."
 					).format(row.idx)
 				)
 			else:
-				self.score += cint(row.marks)
-		self.score = max(0, self.score)
+				self.score += row.marks
+		self.score = max(0, round_marks(self.score))
 
 	def set_percentage(self) -> None:
 		if self.score_out_of:
@@ -218,11 +220,11 @@ class LMSQuizSubmission(Document):
 			notification = frappe._dict(
 				{
 					"subject": _("You have got a score of {0} for the quiz {1}").format(
-						(frappe.bold(self.score)), frappe.bold(self.quiz_title)
+						(frappe.bold(format_marks(self.score))), frappe.bold(self.quiz_title)
 					),
 					"email_content": _(
 						"There has been an update on your submission. You have got a score of {0} for the quiz {1}"
-					).format(frappe.bold(self.score), frappe.bold(self.quiz_title)),
+					).format(frappe.bold(format_marks(self.score)), frappe.bold(self.quiz_title)),
 					"document_type": self.doctype,
 					"document_name": self.name,
 					"for_user": self.member,
@@ -265,7 +267,7 @@ class MaximumAttemptsExceededError(frappe.DuplicateEntryError):
 
 
 @frappe.whitelist(methods=["POST"])
-def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
+def grade_quiz_submission(submission: str, marks: dict[str, float]) -> dict:
 	"""Grade the open-ended answers of a submission: marks by result row. For its reviewers.
 	Returns the saved submission."""
 	doc = frappe.get_doc("LMS Quiz Submission", submission)

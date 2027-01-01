@@ -28,6 +28,7 @@ from lms.lms.private_media import (
 )
 from lms.lms.quizzes.answers import _answer_counts, _answer_list, _attach_answer_files
 from lms.lms.quizzes.grading import create_submission, process_results, save_progress_after_quiz
+from lms.lms.quizzes.marks import round_marks
 from lms.lms.quizzes.proctoring import _build_proctoring_record, _parse_json_arg
 from lms.lms.quizzes.violations import _save_violation_events
 from lms.lms.schedule_utils import assert_within_schedule, enrich_schedule_payload, validate_schedule_fields
@@ -66,7 +67,7 @@ class LMSQuiz(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, Docume
 		general_access: DF.Literal["Restricted", "All staff"]
 		lesson: DF.Link | None
 		limit_questions_to: DF.Int
-		marks_to_cut: DF.Int
+		marks_to_cut: DF.Float
 		max_attempts: DF.Int
 		max_violations: DF.Int
 		passing_percentage: DF.Int
@@ -77,7 +78,7 @@ class LMSQuiz(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, Docume
 		show_submission_history: DF.Check
 		shuffle_questions: DF.Check
 		title: DF.Data
-		total_marks: DF.Int
+		total_marks: DF.Float
 	# end: auto-generated types
 
 	def throw_length_exceeded_error(self, df: "DocField", max_length: int | None, value: object) -> None:
@@ -136,12 +137,8 @@ class LMSQuiz(RenamableAssessment, SharedWithStaffOnly, AuthoredDocument, Docume
 				self.passing_percentage = 100
 			return
 
-		if self.limit_questions_to:
-			self.total_marks = sum(
-				question.marks for question in self.questions[: cint(self.limit_questions_to)]
-			)
-		else:
-			self.total_marks = sum(cint(question.marks) for question in self.questions)
+		counted = self.questions[: cint(self.limit_questions_to) or None]
+		self.total_marks = round_marks(sum(round_marks(question.marks) for question in counted))
 
 	def validate_open_ended_questions(self) -> None:
 		types = [question.type for question in self.questions]
@@ -185,8 +182,8 @@ def _validate_quiz_results(results: list) -> None:
 QuizSubmitResult = TypedDict(
 	"QuizSubmitResult",
 	{
-		"score": int,
-		"score_out_of": int,
+		"score": float,
+		"score_out_of": float,
 		"submission": str,
 		"pass": bool,
 		"percentage": float,

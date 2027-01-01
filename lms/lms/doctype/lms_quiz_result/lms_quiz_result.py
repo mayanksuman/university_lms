@@ -16,8 +16,8 @@ class LMSQuizResult(Document):
 
 		answer: DF.SmallText | None
 		is_correct: DF.Check
-		marks: DF.Int
-		marks_out_of: DF.Int
+		marks: DF.Float
+		marks_out_of: DF.Float
 		parent: DF.Data
 		parentfield: DF.Data
 		parenttype: DF.Data
