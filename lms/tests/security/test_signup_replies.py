@@ -106,6 +106,19 @@ class TestSignupReplies(BaseTestUtils):
 		with self.assertRaises(frappe.ValidationError):
 			self._sign_up(f"su-off-{self.hash}@example.com")
 
+	def test_sign_up_works_inside_a_request(self):
+		"""The limiter reads the site's own limit only inside a request, and must
+		find one on version-16, whose Website Settings has no field for it."""
+		set_request(method="POST", path="/api/method/lms.lms.user.sign_up")
+		frappe.local.request_ip = f"10.0.1.{frappe.generate_hash(length=2)}"
+		email = f"su-request-{self.hash}@example.com"
+		try:
+			with patch(OUTGOING, return_value=None):
+				self._sign_up(email)
+		finally:
+			del frappe.local.request
+		self.assertTrue(frappe.db.exists("User", email))
+
 	def test_sign_up_is_rate_limited_per_minute(self):
 		"""The limiter counts only inside a request; a sign-up page call is one.
 		The limit is patched: version-16's Website Settings has no field for it."""

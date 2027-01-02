@@ -31,6 +31,8 @@ def add_lms_student_role(doc, method):
 def get_signup_limit() -> int:
 	"""Website Settings' sign-ups per minute, the field frappe develop limits its
 	own sign-up by; version-16 has no such field, so its sites get develop's default."""
+	if not frappe.get_meta("Website Settings").has_field("max_signups_per_minute"):
+		return 500  # fork: reading a field that isn't there is an error
 	return cint(frappe.db.get_single_value("Website Settings", "max_signups_per_minute")) or 500
 
 
